@@ -14,7 +14,7 @@ namespace Cell.Sim.Rules
         // ---- kidney work ----
         public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315;
         // ---- skin and fibroblast ----
-        public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, RepairWound = 325;
+        public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, SkinGrowGapAA = 323, SkinGrowGapFA = 324, RepairWound = 325;
         // ---- blood stem cell ----
         public const int StemMakeProgenitor = 330, StemGrowAA = 331, StemGrowFA = 332, StemAbsorbAmino = 333;
         // ---- progenitor ----
@@ -49,9 +49,13 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = 400, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoO2Conc) } });
 
             // skin: young cells grow a second body; a mature cell divides once (its daughter replaces it); no growth after maturity
-            t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Ge(Op.BodyPermille, 0, 2000) } });
+            t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.SkinCrowdedLevel) } });   // H3
             t.Add(new Rule { Id = SkinGrowAA, Name = "SkinGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.Age, 0, Budget.SkinRenewAge) } });
             t.Add(new Rule { Id = SkinGrowFA, Name = "SkinGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 20, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.Age, 0, Budget.SkinRenewAge) } });
+            // H3: gap filler. While the skin is short of cells (Crowding below the design), a cell without a second body grows one; a cell
+            // past SkinRenewAge then divides again by SkinRenew. Reads only its own pool's Crowding and its own body.
+            t.Add(new Rule { Id = SkinGrowGapAA, Name = "SkinGrowGapAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.SkinGapCrowding), Cond.Lt(Op.BodyPermille, 1, 2000) } });
+            t.Add(new Rule { Id = SkinGrowGapFA, Name = "SkinGrowGapFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 20, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.SkinGapCrowding), Cond.Lt(Op.BodyPermille, 2, 2000) } });
 
             // fibroblast: lowers the Damage signal of its pool (wound repair) while there is any
             t.Add(new Rule { Id = RepairWound, Name = "RepairWound", Fn = Fn.Repair, Quantum = 20, AtpCost = 5, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, 1) } });

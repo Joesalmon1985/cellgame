@@ -41,6 +41,14 @@ namespace Cell.Sim
         /// <summary>A skin cell grows a second body while younger than this and divides once when it reaches it; every cell then has
         /// exactly one daughter, so births per day equal deaths per day (count / lifespan) whatever this age is.</summary>
         public const int SkinRenewAge = 3800;
+        /// <summary>H3: Skin tissue Crowding below which any skin cell without a second body grows one (and then divides by SkinRenew once
+        /// past SkinRenewAge): a gap filler. Design crowding = (43 skin + 20 fibroblasts + 5 vessel cells) * 1000 / capacity 90 = 755; one
+        /// skin cell missing reads 744. Without it the skin cells that start older than SkinRenewAge die undivided and the count falls
+        /// about 12 % in the first 3 days, then stays there (R0 = 1).</summary>
+        public const int SkinGapCrowding = 750;
+        /// <summary>H3: a mature skin cell renews (divides at SkinRenewAge) only while Skin Crowding is below this (design 755; 4 extra
+        /// cells read 800), so an overshoot from the gap filler dies back. Replaces the body-size condition, which Divide checks anyway.</summary>
+        public const int SkinCrowdedLevel = 800;
 
         // ---- Marrow line ----
         public const int ProgenitorBurst = 8;
