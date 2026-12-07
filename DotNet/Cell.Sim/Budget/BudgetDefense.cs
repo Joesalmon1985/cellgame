@@ -57,7 +57,7 @@ namespace Cell.Sim
         /// <summary>Carrying capacity per pool: no growth above it.</summary>
         public const long PathogenCapPerPool = 4000000;
         /// <summary>Share of every tissue pool's load drained to the Lymph tissue pool per tick, per 1024 (lymph flow carries antigen to the nodes).</summary>
-        public const int PathogenDrain1024 = 2;
+        public const int PathogenDrain1024 = 4;
         /// <summary>Entry from the environment into the Skin tissue pool per tick with no skin barrier at all; it scales down linearly to 0 at
         /// barrier PathogenBarrierClosed (C's WaterSkin.BarrierPermille).</summary>
         public const int PathogenEnvPerTick = 2, PathogenBarrierClosed = 800;

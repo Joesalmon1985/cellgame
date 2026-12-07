@@ -159,6 +159,21 @@ namespace Cell.Tests.Defense
             Assert.That(cr == -1 || cr > cc, "clearance takes longer without lymphocytes");
         }
 
+        [TestCase(2UL)]
+        [TestCase(3UL)]
+        public void S05AndS06HoldOnOtherSeeds(ulong seed)
+        {
+            var b = Run("bleed" + seed, () => new DefenseRun(seed, Bleed(), 11));
+            var i = Run("infection" + seed, () => new DefenseRun(seed, Infection(), 4));
+            int stop = DefenseRun.ZeroFromThenOn(b.SurfaceGlucose, Injury), redAt10 = (int)b.Red[Injury + 10 * Day - 1], cleared = Cleared(i);
+            TestContext.WriteLine($"seed {seed}: bleed stops at tick {stop}; red cells {b.Red0} -> min {DefenseRun.Min(b.Red, Injury)} -> {redAt10} at injury+10 days ({redAt10 * 1000 / b.Red0} permille); infection cleared at tick {cleared}; dead {b.W.OrganismDead}/{i.W.OrganismDead}");
+            AssertBalanced(b); AssertBalanced(i);
+            Assert.That(stop, Is.GreaterThan(0).And.LessThanOrEqualTo(Injury + Day));
+            Assert.That(Math.Abs(redAt10 - b.Red0) * 10, Is.LessThanOrEqualTo(b.Red0));
+            Assert.That(cleared, Is.GreaterThan(0));
+            Assert.That(b.W.OrganismDead || i.W.OrganismDead, Is.False);
+        }
+
         // ------------------------------------------------------------------ mechanism details
 
         [Test]
