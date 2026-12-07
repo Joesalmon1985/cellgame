@@ -157,18 +157,28 @@ namespace Cell.Run
 
         static long Max(long[] a, int from, int to, Recorder r) { long m = long.MinValue; for (int t = from; t <= Math.Min(to, r.LastTick); t++) m = Math.Max(m, a[t]); return m; }
 
+        static long UrineDay(Recorder r, int d) => (d + 1) * Day <= r.LastTick && d >= 0 ? r.UrineWaterOut[(d + 1) * Day] - r.UrineWaterOut[d * Day] : -1;
+
         static void Dehydration(List<LineResult> L, Recorder r, Simulation sim)
         {
             FastWindow(sim.Scenario, EvKind.Water, out int ds, out int rw);
             if (ds < 0) { L.Add(new LineResult("C3", "S03 dehydration lines", "no water schedule with an end found", "n/a")); return; }
-            int d0 = ds / Day;
-            long before = d0 >= 1 ? r.UrineWaterOut[d0 * Day] - r.UrineWaterOut[(d0 - 1) * Day] : -1;
-            long during = (d0 + 1) * Day <= r.LastTick ? r.UrineWaterOut[(d0 + 1) * Day] - r.UrineWaterOut[d0 * Day] : -1;
-            L.Add(new LineResult("C3a", "Urine water per day falls during the dry days", $"day {d0}: {before}, day {d0 + 1}: {during}", before < 0 || during < 0 ? "n/a" : LineResult.Met(during < before)));
-            L.Add(new LineResult("C3b", "The organism survives", sim.W.OrganismDead ? $"dead at tick {sim.W.DeathTick} ({sim.W.DeathCause})" : "alive", LineResult.Met(!sim.W.OrganismDead)));
-            if (rw < 0 || rw > r.LastTick) { L.Add(new LineResult("C3c", "Body water back in band within 2 days of drinking", "no drinking resumes inside the run", "n/a")); return; }
-            int tb = FirstTick(r, rw, rw + 2 * Day, t => InBand(r, 3, t));
-            L.Add(new LineResult("C3c", "Body water back in band within 2 days of drinking", tb < 0 ? "not within 2 days" : $"in band at tick {tb}", LineResult.Met(tb >= 0)));
+            // first full dry day: the day after the last drink; dry days run up to the first drink again
+            int d0 = (ds + Day - 1) / Day, d1 = rw > 0 ? rw / Day : d0 + 1;
+            long before = d0 >= 1 ? UrineDay(r, d0 - 1) : -1;
+            var dry = new List<string>(); bool falls = before >= 0, any = false;
+            for (int d = d0; d < d1; d++) { long u = UrineDay(r, d); if (u < 0) continue; any = true; dry.Add($"day {d}: {u}"); if (u >= before) falls = false; }
+            L.Add(new LineResult("C3a", "Urine water per day falls during the dry days", $"day {d0 - 1} (drinking): {before}; dry {string.Join(", ", dry)}", before < 0 || !any ? "n/a" : LineResult.Met(falls)));
+            L.Add(new LineResult("C3b", "The organism survives", sim.W.OrganismDead ? $"dead at tick {sim.W.DeathTick} ({sim.W.DeathCause})" : $"alive at day {r.LastTick / Day}", LineResult.Met(!sim.W.OrganismDead)));
+            double minW = double.MaxValue; int minT = 0;
+            for (int t = ds; t <= Math.Min(r.LastTick, rw > 0 ? rw : r.LastTick); t++) { double v = Pct(r.BodyWater[t], r.BodyWater[0]); if (v < minW) { minW = v; minT = t; } }
+            if (rw < 0 || rw > r.LastTick) { L.Add(new LineResult("C3c", "Body water back in band within 2 days of drinking", $"lowest {P(minW)} at tick {minT}; no drinking resumes inside the run", "n/a")); return; }
+            // back in band: from the first tick in band on, it stays in band to the end of the 2-day window
+            int lastOut = -1; for (int t = rw; t <= Math.Min(rw + 2 * Day, r.LastTick); t++) if (!InBand(r, 3, t)) lastOut = t;
+            int tb = lastOut < 0 ? rw : lastOut + 1;
+            bool ok = tb <= Math.Min(rw + 2 * Day, r.LastTick) && rw + 2 * Day <= r.LastTick;
+            L.Add(new LineResult("C3c", "Body water back in band within 2 days of drinking", $"lowest {P(minW)} at tick {minT}; drinking again at tick {rw}; " + (tb <= Math.Min(rw + 2 * Day, r.LastTick) ? $"in band from tick {tb} ({(tb - rw) / 60.0:F1} h after) to the end of the window, at {P(Pct(r.BodyWater[Math.Min(rw + 2 * Day, r.LastTick)], r.BodyWater[0]))}" : $"still out of band at tick {Math.Min(rw + 2 * Day, r.LastTick)} ({P(Pct(r.BodyWater[Math.Min(rw + 2 * Day, r.LastTick)], r.BodyWater[0]))})"),
+                rw + 2 * Day > r.LastTick ? "n/a (run too short)" : LineResult.Met(ok)));
         }
 
         /// <summary>Rate rise as ACCEPTANCE defines it: mean over the challenge window against the mean over the 60 ticks before.</summary>
@@ -235,11 +245,31 @@ namespace Cell.Run
             var ev = First(sim.Scenario, EvKind.Exertion);
             if (ev == null) { L.Add(new LineResult("C7", "S07 lines", "no exertion event", "n/a")); return; }
             int s = ev.Start, e = ev.Start + Math.Max(1, ev.Duration);
+            if (e + 120 > r.LastTick) { L.Add(new LineResult("C7", "S07 lines", "run ends before exertion end + 2 hours", "n/a")); return; }
+            bool noNeurons = false;
+            foreach (var x in sim.Scenario.Events) if (x.Kind == EvKind.Removal && x.Type == Budget.TNeuron && x.Start <= s) noNeurons = true;
             double br = Rise(r.Breath, s, e), hr = Rise(r.Pump, s, e);
-            L.Add(new LineResult("C7a", "Breathing and heart rates rise", $"breathing {P(br)}, heart {P(hr)}", double.IsNaN(br) || double.IsNaN(hr) ? "n/a" : LineResult.Met(br > 0 && hr > 0)));
-            long pre = r.VenLactate[Math.Max(0, s - 1)], peak = Max(r.VenLactate, s, e, r);
-            int back = FirstTick(r, e, e + 120, t => r.VenLactate[t] * 10 <= pre * 11);
-            L.Add(new LineResult("C7b", "Lactate rises and returns within 2 hours", $"venous lactate conc. before {pre}, peak {peak}, back within 110 % at tick {(back < 0 ? "never" : back.ToString())}", LineResult.Met(peak > pre && back >= 0)));
+            string rates = $"breathing {Mean(r.Breath, s - 60, s):F1} -> {Mean(r.Breath, s, e):F1} ({P(br)}), heart {Mean(r.Pump, s - 60, s):F1} -> {Mean(r.Pump, s, e):F1} ({P(hr)})";
+            int mdPeak = 0, mdMax = 0, mdT = -1;
+            for (int t = s; t <= e + 120; t++) { if (r.MuscleDmgSum[t] > mdPeak) { mdPeak = r.MuscleDmgSum[t]; mdT = t; } mdMax = Math.Max(mdMax, r.MuscleDmgMax[t]); }
+            int m0 = r.Count(s, Budget.TSkeletalMuscle), m1 = r.Count(e + 120, Budget.TSkeletalMuscle);
+            string dmg = $"Muscle-compartment muscle damage before {r.MuscleDmgSum[Math.Max(0, s - 1)]}, peak sum {mdPeak} (largest one cell {mdMax}) at tick {mdT}, " +
+                         $"muscle tissue O2 conc. {r.MuscleO2[s - 1]} -> min {MinL(r.MuscleO2, s, e + 120)}; skeletal muscle count {m0} -> {m1} at exertion end + 2 h";
+            if (noNeurons)
+            {
+                L.Add(new LineResult("C7a", "Breathing and heart rates rise (no-neuron control: shown for comparison, not a line)", rates, "n/a (control)"));
+                L.Add(new LineResult("C7c", "Without neurons muscle cells take damage", dmg + (sim.W.OrganismDead ? $"; organism death recorded at tick {sim.W.DeathTick} ({sim.W.DeathCause}), cells kept running" : ""), LineResult.Met(mdPeak > r.MuscleDmgSum[Math.Max(0, s - 1)] || m1 < m0)));
+                return;
+            }
+            L.Add(new LineResult("C7a", "Breathing and heart rates rise", rates, double.IsNaN(br) || double.IsNaN(hr) ? "n/a" : LineResult.Met(br > 0 && hr > 0)));
+            // the venous lactate series is noisy tick to tick (about +-5 %), so as for the rates: window mean against the mean of the 60 ticks before
+            double pre = MeanL(r.VenLactate, s - 60, s), win = MeanL(r.VenLactate, s, e); long peak = Max(r.VenLactate, s, e, r);
+            int back = FirstTick(r, e, e + 120, t => r.VenLactate[t] <= pre * 1.1);
+            L.Add(new LineResult("C7b", "Lactate rises and returns within 2 hours", $"venous lactate conc. mean {pre:F0} in the 60 ticks before, {win:F0} during ({P(win / pre * 100 - 100)} change), peak {peak}; at or below 110 % of before at tick {(back < 0 ? "never" : back + $" ({back - e} ticks after the exertion ends)")}; Muscle tissue lactate {r.MuscleLactate[s - 1]} -> peak {Max(r.MuscleLactate, s, e, r)}", LineResult.Met(win > pre && back >= 0)));
+            L.Add(new LineResult("C7c-ref", "With neurons (reference for the no-neuron control): muscle damage", dmg, "n/a (reference)"));
         }
+
+        static double MeanL(long[] a, int from, int to) { from = Math.Max(0, from); if (to <= from) return double.NaN; double x = 0; for (int t = from; t < to; t++) x += a[t]; return x / (to - from); }
+        static long MinL(long[] a, int from, int to) { long m = long.MaxValue; for (int t = from; t <= to; t++) m = Math.Min(m, a[t]); return m; }
     }
 }

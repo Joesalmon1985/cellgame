@@ -34,7 +34,7 @@ namespace Cell.Run
 
         static int Usage()
         {
-            Console.Error.WriteLine("usage: cell-run run|bench|budget|report|ablate [--fixture placeholder|adult|budget-partial] [--scenario 1|file] [--days N] [--seed S] [--out dir] [--compare] [--check]");
+            Console.Error.WriteLine("usage: cell-run run|bench|budget|report|ablate [--fixture placeholder|adult|budget-partial] [--scenario 1|file] [--days N] [--seed S] [--out dir] [--compare] [--check] [--no-neurons (scenario 7 control)]");
             Console.Error.WriteLine("  run ... --out dir            also records hourly series and writes report.html + CSV into dir");
             Console.Error.WriteLine("  bench [--bodies N [--verify]] [--table [--rows 1,2,4,8,16,32] [--verify-all|--no-verify]]   (fixture default: adult if registered)");
             Console.Error.WriteLine("  report [--scenario id] [--seed S] [--days N] [--name run-name]   -> out/cell/<run-name>/report.html");
@@ -61,10 +61,7 @@ namespace Cell.Run
         {
             var reg = Registry.Default;
             var w = Setup.BuildWorld(reg, Opt(o, "fixture", "placeholder"), seed);
-            sc = new ScenarioBuilder();
-            string scen = Opt(o, "scenario", "1");
-            if (File.Exists(scen)) ScenarioText.Parse(File.ReadAllText(scen), sc);
-            else reg.Scenario(int.Parse(scen, CultureInfo.InvariantCulture)).Define(sc);
+            sc = Setup.Scenario(reg, Opt(o, "scenario", "1"), out _, o.ContainsKey("no-neurons"));
             return new Simulation(w, sc);
         }
 
