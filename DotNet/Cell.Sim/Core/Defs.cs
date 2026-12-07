@@ -109,8 +109,8 @@ namespace Cell.Sim
         public Iface Exterior;                 // None, Air (Pulmonary), GutLumen, Urine, BodySurface, Maternal, TestDish
         public readonly List<int> Links = new List<int>(); // Standalone graphs: tissue<->tissue passive exchange partners (higher id side owns the link)
         public CompBudget B;                   // filled by the registry
-        /// <summary>True when the exterior interface keeps a pool inside the accounted world (lumen, maternal, dish).</summary>
-        public bool HasExteriorPool => Exterior == Iface.GutLumen || Exterior == Iface.Maternal || Exterior == Iface.TestDish;
+        /// <summary>True when the exterior interface keeps a pool inside the accounted world (gut lumen, maternal supply).</summary>
+        public bool HasExteriorPool => Exterior == Iface.GutLumen || Exterior == Iface.Maternal;
     }
 
     // ---------------- Registration attributes and file interfaces ----------------
