@@ -96,8 +96,8 @@ namespace Cell.Sim.Rules
             t.Add(Give(LiverExportGlucoseLow, "LiverExportGlucoseLow", S.Glucose, Target.OwnPool, 1500, 4, GluBelow(Budget.FuelGlucoseUptakeFloor), Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogenLow, "LiverReleaseGlycogenLow", Budget.RGlycogenRelease, 1500, GluBelow(Budget.FuelGlucoseUptakeFloor)));
             t.Add(Recipe(LiverGluconeo, "LiverGluconeo", Budget.RGluconeoAmino, 100, Low, Cond.Ge(Op.CellSlot, S.AminoAcid, 100)));
-            t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 600, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
-            t.Add(Take(LiverTakeGlucose, "LiverTakeGlucose", S.Glucose, Target.OwnPool, 600, 4, GluAtLeast(Budget.FuelGlucoseTake), Cond.Lt(Op.CellSlot, S.Glucose, 1200)));
+            t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 1200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
+            t.Add(Take(LiverTakeGlucose, "LiverTakeGlucose", S.Glucose, Target.OwnPool, 1200, 4, GluAtLeast(Budget.FuelGlucoseTake), Cond.Lt(Op.CellSlot, S.Glucose, 1200)));
 
             // ===== Skeletal muscle (upkeep 1350; mix fat 70 %, glucose 30 %). Fed: glucose first; otherwise fat first. =====
             t.Add(Burn(MuscleBurnGlucoseFed, "MuscleBurnGlucoseFed", Budget.RAerobicGlucose, 150, AtpLt(4000), Fed));
