@@ -25,6 +25,9 @@ namespace Cell.Sim
         /// <summary>O2 amount per volume unit in the Lung capillary pool at equilibrium with Air at 100% of normal O2.</summary>
         public const int AirO2Conc = 60;
         public const int NormalAirO2Percent = 100;
+        /// <summary>A11: plasma-to-tissue O2 exchange runs at this share (per 1024) of the capillary rate (little dissolved O2);
+        /// red cells unload the rest directly to tissue. Other substances use the full rate.</summary>
+        public const int PlasmaO2CapShare1024 = 64;
 
         // ---- Gas rule thresholds and quanta (GasRules.cs reads these; owner A) ----
         /// <summary>Small structural cells (vessel lining, alveolar) burn fuel when ATP falls below this.</summary>
@@ -76,7 +79,7 @@ namespace Cell.Sim
             Upkeep = 1300, ActionAtp = 100, BodyAA = 3000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 30,
             VolO2 = 150, VolCO2 = 300, VolWater = 50, VolUrea = 20, VolLactate = 0, ExRate = 1024,
-            O2Crit = 1750, WaterCrit = 175000, CO2Crit = 18000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
+            O2Crit = 1900, WaterCrit = 175000, CO2Crit = 18000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
             Start = new[] { S.ATP, 6000, S.Lactate, 1200, S.O2, 150 * 30, S.CO2, 300 * 35, S.Water, 250000, S.AminoAcid, 30 },
         };
         public static readonly TypeBudget Glia = new TypeBudget

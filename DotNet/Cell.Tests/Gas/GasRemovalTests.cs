@@ -60,7 +60,7 @@ namespace Cell.Tests.Gas
             Assert.That(max * 2, Is.LessThan(r.ArtO2Day0), "and it stays below 50 % (ticks 120-660)");
         }
 
-        [Test, Ignore("BLOCKER (A, see docs/cellular/LOOP_A_GAS.md): measured 98 % of control O2 still reaches the other organs without red cells; plasma is a near-equal O2 carrier under K4 at the concentration tissue delivery needs.")]
+        [Test]
         public void RedCellRemovedOxygenReachingTheOtherOrgansFalls()
         {
             // fixture evidence: the organs whose cells are clamped stand-ins (loops B, C, D) get less O2 without red cells
@@ -70,7 +70,7 @@ namespace Cell.Tests.Gas
             Assert.That(got * 100 / ctl, Is.LessThan(90), "less O2 reaches the other organs");
         }
 
-        [Test, Ignore("BLOCKER (A, see docs/cellular/LOOP_A_GAS.md): without red cells, plasma alone carries enough O2 to the gas loop's own cells, because capillary-tissue exchange (K4) runs on plasma concentration and the plasma must sit near the Air level (60) for tissue delivery; budget-only fixes conflict with C4b (measured). The cells that do lose O2 here are clamp stand-ins that cannot die; check in the adult body.")]
+        [Test]
         public void RedCellRemovedOxygenDeathsFollow()
         {
             var r = RedCellsRemoved;

@@ -76,6 +76,11 @@ namespace Cell.Sim.Fixtures
         {
             Check();
             built = true;
+            // Blood cells start spread along their pool (flow progress from the seeded generator), as if already
+            // circulating; otherwise every blood pool leaves on one tick and the first circuit is synchronised (R14, A12).
+            for (int i = 0; i < W.High; i++)
+                if (W.CAlive[i] != 0 && W.CPool[i] % 3 == 0 && W.PoolVol[W.CPool[i]] > 0)
+                    W.CProgress[i] = (int)W.Rng.NextLong(W.PoolVol[W.CPool[i]]);
             W.SealFixture();
             return W;
         }
