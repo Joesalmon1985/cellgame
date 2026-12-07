@@ -16,6 +16,7 @@ namespace Cell.Sim.Types
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.LiverExportKetone).Rule(R.LiverTakeFattyKeto).Rule(R.LiverTakeFatty).Rule(R.LiverTakeAmino).Rule(R.LiverTakeLactate).Rule(R.LiverCori)
              .Rule(R.LiverExportGlucose).Rule(R.LiverReleaseGlycogen).Rule(R.LiverExportGlucoseLow).Rule(R.LiverReleaseGlycogenLow)
+             .Rule(Cell.Sim.Rules.IntegrationRules.LiverCoriFasting)   // I12
              .Rule(R.LiverKeto).Rule(R.LiverGluconeo)
              .Rule(R.LiverStoreGlycogen).Rule(R.LiverTakeGlucose)
              .Rule(R.LiverTopUpFat).Rule(R.LiverTopUpGlucose);

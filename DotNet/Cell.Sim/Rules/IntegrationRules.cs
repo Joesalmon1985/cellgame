@@ -22,8 +22,14 @@ namespace Cell.Sim.Rules
         /// suppressed by insulin, MuscleTakeFatty).</summary>
         public const int MuscleTakeFattyShort = 706;
 
+        /// <summary>I12: with Insulin low (fasting) the liver still turns its own lactate into glucose (Cori), but after its
+        /// glucose export and glycogen release, so passive lactate cannot take every liver action (see I8).</summary>
+        public const int LiverCoriFasting = 707;
+
         public void Define(RuleTable t)
         {
+            t.Add(new Rule { Id = LiverCoriFasting, Name = "LiverCoriFasting", Fn = Fn.Store, Recipe = Budget.RGluconeoLactate, Quantum = 100,
+                Conds = new[] { Cond.Ge(Op.CellSlot, S.Lactate, 200), Cond.Lt(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinBasal) } });
             t.Add(new Rule { Id = MuscleTakeFattyShort, Name = "MuscleTakeFattyShort", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 150, AtpCost = 4,
                 Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 50), Cond.Lt(Op.CellSlot, S.FattyAcid, 50) } });
             t.Add(new Rule { Id = HeartMetabLactate, Name = "HeartMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });

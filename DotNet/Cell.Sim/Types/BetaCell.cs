@@ -14,8 +14,7 @@ namespace Cell.Sim.Types
             t.Rule(R.BetaBurnGlucose).Rule(R.BetaTakeGlucose)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.BetaSecreteInsulin).Rule(R.BetaSecreteBasal)
-             .Rule(R.BetaTopUp)
-             .Rule(Cell.Sim.Rules.IntegrationRules.GliaMetabLactate).Rule(Cell.Sim.Rules.IntegrationRules.GliaAbsorbLactate);   // I10: lactate fallback
+             .Rule(R.BetaTopUp);
         }
     }
 }
