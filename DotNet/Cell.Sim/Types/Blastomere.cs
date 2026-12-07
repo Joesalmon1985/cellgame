@@ -16,7 +16,7 @@ namespace Cell.Sim.Types
             t.Rule(R.Metabolise).Rule(R.AbsorbGlucose).Rule(R.AbsorbAmino).Rule(R.AbsorbFatty)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.Divide).Rule(R.HoldToDivide)
-             .Rule(R.MoveInward).Rule(R.BecomeTrophoblast)
+             .Rule(R.MoveInward).Rule(R.BecomeTrophoblast).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.CommitEndoderm).Rule(R.CommitMesoderm).Rule(R.CommitEctoderm)
              .Rule(R.GrowAA).Rule(R.GrowFA);
         }
