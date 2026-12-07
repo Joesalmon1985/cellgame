@@ -1,0 +1,75 @@
+using System;
+using System.IO;
+using System.Text;
+using Cell.Sim;
+using Cell.Sim.Fixtures;
+using Cell.Sim.Scenarios;
+using NUnit.Framework;
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Fix N diagnostics (explicit, not in the suite): the brain during S04 on the adult. GAS_PROBE_PCT (60),
+    /// GAS_PROBE_SEED (1), GAS_PROBE_FROM/TO (ticks), GAS_PROBE_EVERY. Writes out/cell/adult/gas-probe-PCT-sSEED.txt: per tick
+    /// brain blood/tissue O2, red cells in Brain, lung/heart drive, breath and pump work, and each brain neuron's O2, ATP, lactate, damage.</summary>
+    public class GasAdultProbe
+    {
+        static int Env(string n, int d) { var v = Environment.GetEnvironmentVariable(n); return string.IsNullOrEmpty(v) ? d : int.Parse(v); }
+
+        [Test, Explicit]
+        public void BrainDuringS04()
+        {
+            int pct = Env("GAS_PROBE_PCT", 60), seed = Env("GAS_PROBE_SEED", 1);
+            int from = Env("GAS_PROBE_FROM", 200), to = Env("GAS_PROBE_TO", 1000), every = Env("GAS_PROBE_EVERY", 1);
+            var w = AdultFixture.BuildAdult((ulong)seed);
+            ScenarioBuilder sc; if (pct >= 100) sc = AdultWorld.Scenario(1); else { sc = new ScenarioBuilder(); S04LowOxygen.Define(sc, pct); } // 100: S01
+            var sim = new Simulation(w, sc);
+            var sb = new StringBuilder();
+            int brB = w.BloodPool(Budget.CBrain), brT = brB + 1, lungT = w.BloodPool(Budget.CLung) + 1, heartT = w.BloodPool(Budget.CHeart) + 1;
+            sb.AppendLine("tick artO2 | brainBlood O2 CO2 | brainTis O2 lac glu | rbc o2/rbc | driveLung driveHeart | breath pump | neurons: O2/ATP/lac/dmg ...");
+            int lastN = w.CountByType[Budget.TNeuron];
+            for (int t = 1; t <= to && !w.OrganismDead; t++)
+            {
+                sim.StepTick();
+                bool show = t >= from && (t - from) % every == 0;
+                int nNow = w.CountByType[Budget.TNeuron];
+                if (nNow != lastN) { show = true; lastN = nNow; }
+                if (!show) continue;
+                int rc = 0; long ro = 0;
+                for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CPool[i] == brB && w.CType[i] == Budget.TRedCell) { rc++; ro += w.Inv[i * World.CS + S.O2]; }
+                sb.Append($"{t,4} {AdultWorld.ArterialO2(w) / Math.Max(1, w.PoolVol[w.BloodPool(Budget.CArterial)])} | {AdultWorld.Conc(w, brB, S.O2)} {AdultWorld.Conc(w, brB, S.CO2)} | {AdultWorld.Conc(w, brT, S.O2)} {AdultWorld.Conc(w, brT, S.Lactate)} {AdultWorld.Conc(w, brT, S.Glucose)} | {rc} {(rc > 0 ? ro / rc : 0)} | {w.Signal(lungT, Sig.NeuralDrive)} {w.Signal(heartT, Sig.NeuralDrive)} | heartTisO2 {AdultWorld.Conc(w, heartT, S.O2)} lungTisO2 {AdultWorld.Conc(w, lungT, S.O2)} | {w.BreathWorkPrev} {w.PumpWorkPrev} |");
+                for (int i = 0; i < w.High; i++)
+                {
+                    if (w.CAlive[i] == 0 || w.CType[i] != Budget.TNeuron) continue;
+                    int b = i * World.CS;
+                    sb.Append($" {(w.CPool[i] == brT ? "" : "*")}{w.Inv[b + S.O2]}/{w.Inv[b + S.ATP]}/{w.Inv[b + S.Lactate]}/{w.CDamage[i]}");
+                }
+                sb.AppendLine();
+            }
+            sb.AppendLine($"dead {w.OrganismDead} tick {w.DeathTick} cause {w.DeathCause}; neuron deaths {w.Ledger.DeathsOf(Budget.TNeuron)}");
+            sb.Append(AdultProbe.Snapshot(w));
+            File.WriteAllText(Path.Combine(AdultProbe.OutDir, $"gas-probe-{pct}-s{seed}.txt"), sb.ToString());
+        }
+    }
+}
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Fix N diagnostic (explicit): death causes of brain neurons and glia after Brain vessel-lining removal in the gas fixture.</summary>
+    public class GasVesselRemovalCauseProbe
+    {
+        [Test, Explicit]
+        public void BrainCellDeathCauses()
+        {
+            var sc = new Cell.Sim.ScenarioBuilder { Days = 3 }; sc.Removal(60, Cell.Sim.Budget.TVesselLining, Cell.Sim.Budget.CBrain);
+            var r = new Cell.Tests.Gas.GasLoopTests.Run(1, sc, 3 * Cell.Sim.Budget.TicksPerDay);
+            var sb = new System.Text.StringBuilder();
+            foreach (int t in new[] { Cell.Sim.Budget.TNeuron, Cell.Sim.Budget.TGlia })
+            {
+                sb.Append(r.W.Reg.TypeById[t].Name + ":");
+                for (int c = 1; c < Cell.Sim.CauseInfo.Count; c++) { int k = r.W.Ledger.Deaths[t * Cell.Sim.CauseInfo.Count + c]; if (k > 0) sb.Append($" {(Cell.Sim.Cause)c}={k}"); }
+                sb.AppendLine();
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AdultProbe.OutDir, "gas-vessel-causes.txt"), sb.ToString());
+        }
+    }
+}
