@@ -135,3 +135,32 @@ All 18 pass. Measured on seeds 1-3:
   - `KidneyTissueO2FallsWhenRedCellMassFalls` (H) fails because its adult has no scenario (no meals) and the whole body starves by tick 1243 (`GasRestDriveProbe`).
   - `SkeletalMuscle_WorksMoreOnDemand...` (G12) fails with rest 992, drive 833.
 
+## Third follow-up: heart fuel in a fast (N11), after merging `cellular-life` 0ce09da (fast-forward)
+- **Cause:**
+  - G measured that with fat cells removed in S02, both heart cells die of Energy at tick 1324. The heart tissue holds 5,400 lactate at the time. `GasHeartFuelProbe` reproduces this on seed 1.
+  - Heart cells exchange lactate with a volume of 50, so a cell held about 270 lactate.
+  - The integration burn (`HeartMetabLactate`, quantum 300) therefore yielded about 4,000 ATP per action. That is less than the 3,500 upkeep plus the 750 contraction, so the heart lost ATP on every cycle.
+  - The gated uptake (`HeartAbsorbLactate`) was futile: the next tick's exchange (rate 1024) returned the load to the pool.
+  - Once lactate burning worked, a second fault appeared. `MuscleAbsorbGlucose` fired on a few units of tissue glucose every tick. The heart used its one action on that and stopped contracting (tick 1968).
+- **Change (N11):**
+  - Heart `VolLactate` 50 -> 300.
+  - Own `HeartBurnLactate`: quantum 800, fires when ATP is below `MuscleAtpLow`, after the glucose and fat burns.
+  - The heart takes glucose only while its tissue holds at least 1000 per volume.
+- **Outcome on seed 1:**
+
+  | | before N11 | after N11 |
+  | --- | --- | --- |
+  | S02, fat cells removed: organism dies at tick | 1324 | 2044 (all heart muscle dead) |
+  | S02 control | alive 6 days | alive 6 days |
+
+  - At death in the removal run, arterial glucose is 33 %. The heart dies because the whole body runs out of fuel.
+  - `cell-run ablate`, fat-cell row: **met**. Glucose < 25 % at tick 2083 in the removal run; never in the control. The run is still recorded after death.
+- **Gates:**
+  - C4a: breathing +170/+170/+200 %, heart +52 %, no neuron deaths.
+  - C4b: 27/28/27 ticks.
+  - S01 runs 30 days on seeds 1-3 with no neuron or heart deaths. All types are within 15 % of day 0.
+  - C2 passes.
+  - C7 breathing and heart rise on all seeds (15->38 / 10->20 / 10->22, heart 16->23 / 16->23 / 17->25).
+  - The C7 lactate and no-neuron lines fail as they did before N11. Seed 1 lactate now rises.
+  - `cell-check` passes 107 of 107.
+
