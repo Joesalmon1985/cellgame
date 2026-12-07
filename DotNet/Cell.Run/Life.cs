@@ -47,6 +47,16 @@ namespace Cell.Run
                 if (o.ContainsKey("mutstep")) spec.MutStep = Program.OptI(o, "mutstep", 100);
                 applied = EvoSetup.ApplyEvo(w, spec, seed);
             }
+            // LC21 somatic mutation (Life world, mutation-enabled mode): from conception, every division of an adult-tissue cell has
+            // a chance (permille) of a daughter mutation in its growth-inhibition sensitivity (crowd_sense, step up to 100 permille).
+            int somatic = Program.OptI(o, "somatic", 0);
+            if (somatic > 0 && evo == "none" && loadPath.Length == 0)
+            {
+                var cfg = new EvoConfig { Mode = EvoMode.M2, MutPermille = somatic, MutStep = 100, Seed = seed };
+                cfg.MutableGenes.Add(Gene.CrowdSense);
+                for (int t = 1; t < reg.TypeById.Length; t++) { var tdef = reg.TypeById[t]; if (tdef != null && tdef.B.Family != "Embryo") cfg.MutableTypes.Add(t); }
+                w.EnableEvo(cfg);
+            }
             int nT = w.CountByType.Length;
             var names = Enumerable.Range(0, nT).Select(t => reg.TypeById[t]?.Name ?? ("T" + t)).ToArray();
             var typesUsed = Enumerable.Range(0, nT).Where(t => reg.TypeById[t] != null).ToArray();
@@ -217,7 +227,7 @@ namespace Cell.Run
             int unbalanced = sim.Days.Count(d => !d.Check.Balanced);
             var su = new StringBuilder();
             su.AppendLine($"source_commit: {Program.Opt(o, "commit", "not recorded (pass --commit)")}");
-            su.AppendLine($"fixture: {fixture}   scenario: {scen} ({sc.Name})   seed: {seed}   evo: {evo}{(preset?.Evo != null ? $" (mut {preset.Evo.MutPermille} permille, step {preset.Evo.MutStep}, genes {string.Join("+", preset.Evo.MutGenes.Select(g => Gene.Names[g]))}, type {preset.Evo.TypeName})" : "")}");
+            su.AppendLine($"fixture: {fixture}   scenario: {scen} ({sc.Name})   seed: {seed}   evo: {evo}{(somatic > 0 ? $"   somatic: {somatic} permille per division (crowd_sense)" : "")}{(preset?.Evo != null ? $" (mut {preset.Evo.MutPermille} permille, step {preset.Evo.MutStep}, genes {string.Join("+", preset.Evo.MutGenes.Select(g => Gene.Names[g]))}, type {preset.Evo.TypeName})" : "")}");
             su.AppendLine($"requested_days: {days}   simulated_days: {w.Tick / 1440.0:F2}   stopped_by_wall_limit: {stoppedWall}   runtime_s: {sw.Elapsed.TotalSeconds:F1}");
             su.AppendLine($"organism: {(w.OrganismDead ? $"DEAD at tick {w.DeathTick} (day {w.DeathTick / 1440.0:F2}): {w.DeathCause}" : "alive")}");
             su.AppendLine($"live_cells_end: {w.Live}   max_generation_ever: {maxGenEver}   mutations: {mutations}");

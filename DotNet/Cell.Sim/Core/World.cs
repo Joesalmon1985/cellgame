@@ -16,6 +16,8 @@ namespace Cell.Sim
         public readonly Graph Graph;
         public int Tick;
         public Rng Rng;
+        /// <summary>LC21 ageing (Life world only): irreversible wear per cell (a floor under CDamage) and its own generator.</summary>
+        public int[] CWear; public Rng AgeRng;
 
         // ---- compartments ----
         public readonly CompartmentDef[] Comps;   // local index -> def (sorted by id)
@@ -70,6 +72,7 @@ namespace Cell.Sim
         public World(Registry reg, Graph graph, ulong seed, int capacity)
         {
             Reg = reg; Graph = graph; Rng = Rng.Create(seed); Cap = capacity;
+            if (graph == Graph.Life) { CWear = new int[capacity]; AgeRng = Rng.Create(seed + Budget.LifeAgeSeedOffset); }   // LC21
             var comps = new List<CompartmentDef>(reg.CompsOf(graph));
             Comps = comps.ToArray(); NC = Comps.Length; NP = NC * 3;
             LocalOfComp = new int[reg.CompById.Length];
@@ -189,6 +192,7 @@ namespace Cell.Sim
             else return -1;
             CType[i] = (short)type; CPool[i] = pool; CAlive[i] = 1; CLastCause[i] = 0;
             CDamage[i] = 0; CAge[i] = 0; CProgress[i] = 0; CBornTick[i] = Tick; CMature[i] = 1;
+            if (CWear != null) CWear[i] = 0;
             int life = tLife[type];
             CDeathAge[i] = life > 0 ? life - life * Budget.LifespanJitterPermille / 1000 + Rng.NextInt(2 * life * Budget.LifespanJitterPermille / 1000 + 1) : 0;
             Array.Clear(Inv, i * CS, CS);
@@ -296,6 +300,7 @@ namespace Cell.Sim
             ulong h = 14695981039346656037UL;
             void Mix(ulong v) { h ^= v; h *= 1099511628211UL; }
             Mix((ulong)Tick); Mix(Rng.S0); Mix(Rng.S1); Mix(Rng.S2); Mix(Rng.S3);
+            if (CWear != null) { Mix(AgeRng.S0); Mix(AgeRng.S1); Mix(AgeRng.S2); Mix(AgeRng.S3); }
             for (int k = 0; k < PoolAmt.Length; k++) Mix((ulong)PoolAmt[k]);
             for (int k = 0; k < PoolSig.Length; k++) Mix((ulong)(uint)PoolSig[k]);
             for (int k = 0; k < Pathogen.Length; k++) Mix((ulong)Pathogen[k]);
@@ -303,7 +308,7 @@ namespace Cell.Sim
             {
                 if (CAlive[i] == 0) continue;
                 Mix((ulong)i); Mix((ulong)CType[i]); Mix((ulong)CPool[i]); Mix((ulong)CDamage[i]); Mix((ulong)CAge[i]); Mix((ulong)CDeathAge[i]); Mix((ulong)CProgress[i]); Mix(CLastCause[i]); Mix((ulong)CBornTick[i]);
-                if (Graph == Graph.Life) Mix(CMature[i]);   // LC10: other worlds hash as before
+                if (Graph == Graph.Life) { Mix(CMature[i]); Mix((ulong)CWear[i]); }   // LC10, LC21: other worlds hash as before
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
             Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent); if (Graph == Graph.Life) Mix(CordOpen ? 1UL : 0UL);
