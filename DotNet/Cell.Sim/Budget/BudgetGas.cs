@@ -45,6 +45,8 @@ namespace Cell.Sim
         /// relay level and drive, and the Neural drive level at which a muscle switches to its driven rate.</summary>
         /// <summary>S04: low-oxygen challenge start tick, duration (12 hours) and air O2 percent.</summary>
         public const int S04Start = 240, S04Duration = 720, S04LowPercent = 60;
+        /// <summary>I2: resting drive per idle neuron action into the Lung pool, and the drive level at which breathing muscle keeps its resting rhythm ahead of fuel storage.</summary>
+        public const int NeuronToneDrive = 3, BreathToneLevel = 10;
         public const int SenseO2Low = 34000, SenseCO2High = 20000, SenseDrive = 40, RelayLevel = 260, RelayDrive = 64, DriveToMuscle = 60;
 
         // ---- Gas concentration scale (amount per volume unit) of the designed steady state ----

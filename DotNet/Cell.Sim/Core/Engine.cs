@@ -329,7 +329,14 @@ namespace Cell.Sim
                 long vol = PoolVol[p];
                 long prog = CProgress[i] + poolOutflow[p];
                 int hops = 0;
-                while (vol > 0 && prog >= vol && hops < 4) { prog -= vol; p = NextBloodPool(p); vol = PoolVol[p]; hops++; }
+                // I1: the progress left over after leaving a pool is the unused part of this tick's flow; rescale it to the
+                // next pool's outflow, so a small capillary (volume below the arterial outflow) is not skipped in the same tick.
+                while (vol > 0 && prog >= vol && hops < 4)
+                {
+                    long left = prog - vol, outOld = poolOutflow[p];
+                    p = NextBloodPool(p); vol = PoolVol[p]; hops++;
+                    prog = outOld > 0 ? left * poolOutflow[p] / outOld : 0;
+                }
                 if (prog > int.MaxValue) prog = 0;
                 CProgress[i] = (int)prog; CPool[i] = p;
             }

@@ -16,9 +16,10 @@ namespace Cell.Sim.Types
             t.Rule(R.MuscleBurnGlucoseFed).Rule(R.MuscleBurnFat).Rule(R.MuscleBurnGlucose).Rule(R.MuscleGlycolysis).Rule(R.MuscleUseGlycogen)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.MuscleContractDemand)
+             .Rule(Cell.Sim.Rules.GasRules.BreatheDriven).Rule(Cell.Sim.Rules.IntegrationRules.BreatheTone)
              .Rule(R.MuscleTakeFatty).Rule(R.MuscleTakeGlucose).Rule(R.MuscleTakeGlucoseFed).Rule(R.MuscleStoreGlycogen)
              .Rule(R.MuscleFastLactate).Rule(R.MuscleFastGlycogen)
-             .Rule(Cell.Sim.Rules.GasRules.BreatheDriven).Rule(R.MuscleContractDriven)
+             .Rule(R.MuscleContractDriven)
              .Rule(R.MuscleTopUpFat).Rule(R.MuscleTopUpGlucose)
              .Rule(Cell.Sim.Rules.GasRules.BreatheRest).Rule(R.MuscleContractRest);
         }
