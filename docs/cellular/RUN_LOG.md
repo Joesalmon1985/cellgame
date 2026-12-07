@@ -24,3 +24,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 10:46 | 4384928 (cell/integration eb019ad, not merged: 3 red) | — | G (cell/fix-fuel, cellgame-g), H (cell/fix-blood, cellgame-h), N (cell/fix-gas, cellgame-n), all until 12:50 | merge G, H, N into cell/integration one at a time; then cellular-life when green |
 | 11:15 | cell/integration d280a41 | cell/fix-gas into cell/integration (verified: 100/103, the 3 known S05 reds; GasAdultTests 6/6 C4a/C4b seeds 1-3) | G, H | merge G and H into cell/integration |
 | 11:15 | 30c42b8 | — | G, H (until 12:50), F2 (cell/challenges, cellgame-f2, S03 then S07, until 13:15) | merge G, H, F2 into cell/integration |
+| 11:25 | cell/integration 0e80a0d | cell/fix-blood into cell/integration (verified: 103/104; S05 fixture tests green; 1 new red: brain vessel-lining removal, glia dies of Waste) | G, F2, N2 (fix brain VL removal, until 12:30) | then H2 for adult S05 sepsis; merge G |
