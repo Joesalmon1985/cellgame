@@ -16,6 +16,9 @@ namespace Cell.Sim
         //      blastomeres without growth (cleavage divisions do not grow the embryo) ----
         public const int EmbryoBodyAA = 500, EmbryoBodyFA = 150;
         public const int ZygoteBodies = 16;
+        /// <summary>Extra structural amino acids in the zygote so body wear during cleavage cannot leave a cell a few units short of
+        /// two bodies (Divide needs exactly two): about 10 per final blastomere.</summary>
+        public const int ZygoteWearMargin = 160;
 
         // ---- the genome's numbers (rules in Rules/EmbryoRules.cs) ----
         /// <summary>A cell burns glucose while its ATP is below this (ATP buffer for division and growth).</summary>
@@ -64,7 +67,7 @@ namespace Cell.Sim
 
         // ---- S00 maternal supply: from implantation, every tick into the Maternal exterior pool of the outer compartment ----
         public const int ImplantTick = 90;
-        public static readonly long[] MaternalPerTick = { 3000, 0, 40000, 800, 400, 120, 0, 0, 0, 0, 2 };   // O2, CO2, Water, Glucose, AA, FA, Glycogen, StoredFat, Urea, Lactate, Mineral
+        public static readonly long[] MaternalPerTick = { 3000, 0, 30000, 800, 400, 120, 0, 0, 0, 0, 2 };   // O2, CO2, Water, Glucose, AA, FA, Glycogen, StoredFat, Urea, Lactate, Mineral
         public const int S00Days = 4;
 
         /// <summary>Embryo fluid: like interstitial fluid with more O2 (the zygote's first hours run on it).</summary>
@@ -74,7 +77,7 @@ namespace Cell.Sim
         public static readonly CompBudget EmbryoOuter = new CompBudget
         {
             Id = CEmbryoOuter, Name = "EmbryoOuter", BloodVol = 100, TissueVol = 1000, ExteriorVol = 500, Capacity = 16, LinkRate = 512, CapRate = 256,
-            BloodStart = new long[] { S.Water, 5000 * 100 }, TissueStart = EmbryoFluid(1000), ExteriorStart = new long[] { S.Water, 5000L * 500 },
+            BloodStart = new long[] { S.Water, 5000 * 100 }, TissueStart = EmbryoFluid(1000),   // the Maternal pool starts empty: the mother supplies it from implantation
         };
         public static readonly CompBudget EmbryoInner = new CompBudget { Id = CEmbryoInner, Name = "EmbryoInner", TissueVol = 1000, Capacity = 12, LinkRate = 512, TissueStart = EmbryoFluid(1000) };
         public static readonly CompBudget EmbryoEctoderm = new CompBudget { Id = CEmbryoEctoderm, Name = "EmbryoEctoderm", TissueVol = 1000, Capacity = 16, LinkRate = 512, TissueStart = EmbryoFluid(1000) };
@@ -100,7 +103,7 @@ namespace Cell.Sim
             MixGlucose = 1000, TurnoverAAPerDay = 10,
             VolO2 = 30, VolCO2 = 20, VolWater = 1, VolUrea = 20, VolLactate = 20, ExRate = 512,
             O2Crit = 5, WaterCrit = 2500, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.BodyAA, (ZygoteBodies - 1) * EmbryoBodyAA, S.BodyFA, (ZygoteBodies - 1) * EmbryoBodyFA,
+            Start = new[] { S.BodyAA, (ZygoteBodies - 1) * EmbryoBodyAA + ZygoteWearMargin, S.BodyFA, (ZygoteBodies - 1) * EmbryoBodyFA,
                 S.ATP, 2000, S.Glucose, 1200, S.O2, 600, S.Water, 5000 * ZygoteBodies, S.AminoAcid, 200, S.FattyAcid, 60 },
         };
         public static readonly TypeBudget Trophoblast = EmbryoCell(TTrophoblast, "Trophoblast");
