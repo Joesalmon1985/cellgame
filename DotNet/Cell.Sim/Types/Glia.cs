@@ -12,7 +12,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "Glia"; t.Roles = Role.None;
-            t.Rule(R.GliaMetabGlucose).Rule(R.GliaAbsorbGlucose).Rule(R.GliaExportLactate).Rule(R.GliaGlycolysis).Rule(R.GliaAbsorbAmino)
+            t.Rule(R.GliaMetabGlucose).Rule(Cell.Sim.Rules.IntegrationRules.GliaMetabLactate).Rule(R.GliaAbsorbGlucose).Rule(Cell.Sim.Rules.IntegrationRules.GliaAbsorbLactate).Rule(R.GliaExportLactate).Rule(R.GliaGlycolysis).Rule(R.GliaAbsorbAmino)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA);
         }
     }

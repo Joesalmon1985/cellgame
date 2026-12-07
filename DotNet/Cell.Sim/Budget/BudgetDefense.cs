@@ -10,7 +10,7 @@ namespace Cell.Sim
         /// The lymphocytes need about 400 O2 per tick. In the defence fixture (no lung; red cells load from clamped arterial plasma) red
         /// cells unloaded 295 per tick here at share 60 and 366 at share 120, so the fixture clamps Lymph tissue O2 instead (D5);
         /// the integrated adult must check Lymph O2 delivery.</summary>
-        public static readonly CompBudget Lymph = new CompBudget { Id = CLymph, Name = "Lymph", BloodVol = 30, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 170, BloodStart = Plasma(30), TissueStart = Interstitial(300) };
+        public static readonly CompBudget Lymph = new CompBudget { Id = CLymph, Name = "Lymph", BloodVol = 30, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 170, BloodStart = GasBlood(30, 40, 15), TissueStart = GasTissue(300, 25, 15) };
 
         /// <summary>Platelet: light agent while in transit (D14), lifespan 1 day (compressed). At an open breach it is used up in the
         /// plug (Physiology/DefenseClot.cs).</summary>
@@ -38,7 +38,7 @@ namespace Cell.Sim
             MixGlucose = 800, MixFat = 200, TurnoverAAPerDay = 5,
             VolO2 = 40, VolCO2 = 10, VolWater = 1, VolUrea = 20, VolLactate = 20,
             O2Crit = 5, WaterCrit = 3500, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 150, S.Glucose, 20, S.O2, 40, S.Water, 5000, S.AminoAcid, 20, S.FattyAcid, 5 },
+            Start = new[] { S.ATP, 150, S.Glucose, 20, S.O2, 400, S.Water, 5000, S.AminoAcid, 20, S.FattyAcid, 5 },
         };
 
         // ---- Bleeding and clotting (Physiology/DefenseClot.cs) ----
