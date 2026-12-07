@@ -9,6 +9,7 @@ namespace Cell.Sim
         public Op Op0, Op1; public byte I0, I1; public Cmp C0, C1; public int V0, V1;
         public int Slot, Quantum, AtpCost, Channel, TargetType, Burst, TargetLocal;
         public Target Target; public Recipe Recipe;
+        public Recipe ByRecipe; public int ByQuantum;   // R32 (G25): by-product of own-pool Move work; null = none
 
         public static CRule Compile(Rule r, int quantum, World w)
         {
@@ -21,6 +22,12 @@ namespace Cell.Sim
             if (r.Conds.Length > 0) { c.Op0 = r.Conds[0].Op; c.I0 = r.Conds[0].Index; c.C0 = r.Conds[0].Cmp; c.V0 = r.Conds[0].Value; }
             if (r.Conds.Length > 1) { c.Op1 = r.Conds[1].Op; c.I1 = r.Conds[1].Index; c.C1 = r.Conds[1].Cmp; c.V1 = r.Conds[1].Value; }
             if (r.Fn == Fn.Metabolise || r.Fn == Fn.Synthesise || r.Fn == Fn.Store) c.Recipe = w.Reg.RecipeById[r.Recipe] ?? throw new InvalidOperationException("rule " + r.Id + ": no recipe " + r.Recipe);
+            if (r.ByRecipe > 0)
+            {
+                if (r.Fn != Fn.Move || r.Target != Target.OwnPool) throw new InvalidOperationException("rule " + r.Id + ": a by-product recipe needs an own-pool Move");
+                c.ByRecipe = w.Reg.RecipeById[r.ByRecipe] ?? throw new InvalidOperationException("rule " + r.Id + ": no recipe " + r.ByRecipe);
+                c.ByQuantum = r.ByQuantum;
+            }
             if (r.Target == Target.Compartment || r.Target == Target.CompartmentBlood)
                 c.TargetLocal = r.TargetComp < w.LocalOfComp.Length ? w.LocalOfComp[r.TargetComp] : -1; // -1: compartment absent in this graph -> action unavailable
             if ((r.Fn == Fn.Absorb || r.Fn == Fn.Transport) && r.Slot >= S.PoolCount) throw new InvalidOperationException("rule " + r.Id + ": Absorb/Transport slot must be a pool substance");
@@ -493,6 +500,7 @@ namespace Cell.Sim
                         if ((tRole[t] & (int)Role.Pump) != 0) PumpWork += q;
                         else if (p / 3 == PulmonaryLocal) BreathWork += q;
                         else Work[p / 3] += q;
+                        if (r.ByRecipe != null && r.ByQuantum > 0) ApplyRecipe(i, b, p, r.ByRecipe, r.ByQuantum, 0);   // R32: by-product, if the cell holds the inputs
                         return true;
                     }
                     int dst = ResolvePool(p, r.Target, r.TargetLocal);

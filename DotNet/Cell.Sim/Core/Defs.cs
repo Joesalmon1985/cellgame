@@ -61,6 +61,9 @@ namespace Cell.Sim
         public int Channel;       // Signal/Connect: signal channel
         public int TargetType;    // Differentiate
         public int Burst;         // Differentiate: 0 = the cell itself changes type; n > 0 = n daughters of TargetType, cell keeps its type
+        /// <summary>R32 (G25): optional by-product recipe run when a Move action on the own pool (work) succeeds: up to
+        /// ByQuantum units, limited by the cell's inputs, no extra ATP cost, exactly conserved like any recipe. 0 = none.</summary>
+        public int ByRecipe, ByQuantum;
     }
 
     /// <summary>A rule switched on in a type, with the type's own quantum (0 = rule default).</summary>
