@@ -40,6 +40,9 @@ namespace Cell.Sim.Rules
         public const int BetaBurnFat = 295, BetaTakeFatty = 296;
         /// <summary>G16: fasting ketone stand-in at twice the quantum, gated by O2 headroom for the full quantum (see G9).</summary>
         public const int LiverKetoBig = 297;
+        /// <summary>G17: fat cells export fatty acid up to a higher tissue level once Insulin is low (a fast), so fat release is
+        /// stronger in a fast than overnight.</summary>
+        public const int FatExportFattyFast = 298;
         public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
         public const int LiverReleaseGlycogenFast = 289, LiverReleaseGlycogenCounter = 290, BetaSecreteMid = 275, BetaSecreteTrickle = 276;
 
@@ -148,6 +151,7 @@ namespace Cell.Sim.Rules
             t.Add(Burn(FatBurnGlucose, "FatBurnGlucose", Budget.RAerobicGlucose, 4, AtpLt(200)));
             t.Add(Recipe(FatLipolysis, "FatLipolysis", Budget.RFatRelease, Budget.FatReleaseQuantum, Unfed, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FatReleaseQuantum)));
             t.Add(Recipe(FatOwnLipolysis, "FatOwnLipolysis", Budget.RFatRelease, 10, AtpLt(200), Cond.Lt(Op.CellSlot, S.FattyAcid, 2)));
+            t.Add(Give(FatExportFattyFast, "FatExportFattyFast", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, Low, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyReleaseFast)));   // G17
             t.Add(Give(FatExportFatty, "FatExportFatty", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, Unfed, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyRelease)));
             t.Add(Recipe(FatStore, "FatStore", Budget.RFatStore, 100, Fed, Cond.Ge(Op.CellSlot, S.ATP, 250)));
             t.Add(Take(FatTakeFatty, "FatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, Fed, Cond.Ge(Op.PoolConc, S.FattyAcid, 1000)));

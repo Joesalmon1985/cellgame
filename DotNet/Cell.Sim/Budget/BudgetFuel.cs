@@ -55,7 +55,7 @@ namespace Cell.Sim
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
-        public const int FuelFattyRelease = 120000;   // G13: 30000 -> 120000 (stronger fat release under low insulin)
+        public const int FuelFattyRelease = 30000, FuelFattyReleaseFast = 120000;   // G17: fast (Insulin low) release level
         /// <summary>Glycogen per cell above which liver and muscle stop storing.</summary>
         public const int LiverGlycogenCap = 100000, MuscleGlycogenCap = 24000;
         /// <summary>Neural drive level in a muscle's pool at or above which it contracts harder (breathing reflex, exertion).</summary>
