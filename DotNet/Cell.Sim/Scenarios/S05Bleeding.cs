@@ -12,7 +12,11 @@ namespace Cell.Sim.Scenarios
         {
             new S01Healthy().Define(b);
             b.Name = Name; b.Days = 11;
-            b.Injury(InjuryTick, Budget.CSkin, SkinCellsKilled, BloodPermille, Damage);
+            // H5: the 5 cells killed are skin cells (a Removal of type Skin in Skin). Injury's own cell kill takes the lowest slots of the Skin
+            // tissue pool, which in the adult are its 5 vessel-lining cells (placed first); with them gone the Skin got no blood flow, every
+            // skin cell starved and the open barrier led to sepsis. The blood loss and the breach are unchanged.
+            b.Removal(InjuryTick, Budget.TSkin, Budget.CSkin, SkinCellsKilled);
+            b.Injury(InjuryTick, Budget.CSkin, 0, BloodPermille, Damage);
         }
     }
 }

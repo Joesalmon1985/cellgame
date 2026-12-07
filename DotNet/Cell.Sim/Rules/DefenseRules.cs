@@ -6,7 +6,7 @@ namespace Cell.Sim.Rules
     [RuleSet(4)]
     public sealed class DefenseRules : IRuleSet
     {
-        public const int ImmuneGlucoseOx = 403, ImmuneFatOx = 404;
+        public const int ImmuneGlucoseOx = 403, ImmuneFatOx = 404, ImmuneLactateOx = 405, ImmuneAbsorbLactate = 406;
         public const int KillPathogen = 400, PhagocyteEnterTissue = 401, PhagocyteLeaveTissue = 402,
             LymphKillPathogen = 410, LymphDivideActive = 411, LymphGrowAAActive = 412, LymphGrowFAActive = 413,
             LymphDivideHomeo = 414, LymphGrowAAHomeo = 415, LymphGrowFAHomeo = 416;
@@ -16,6 +16,9 @@ namespace Cell.Sim.Rules
             // fuel for the small immune cells: burn only while holding O2 for the burn plus a margin over the O2 need threshold
             t.Add(new Rule { Id = ImmuneGlucoseOx, Name = "ImmuneGlucoseOx", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 3, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.ImmuneO2Reserve) } });
             t.Add(new Rule { Id = ImmuneFatOx, Name = "ImmuneFatOx", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 1, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.ImmuneO2Reserve) } });
+            // H7 fasting fallback: lactate (ketone stand-in) when ATP is low
+            t.Add(new Rule { Id = ImmuneLactateOx, Name = "ImmuneLactateOx", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.ImmuneO2Reserve) } });
+            t.Add(new Rule { Id = ImmuneAbsorbLactate, Name = "ImmuneAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 10, AtpCost = 1, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 5), Cond.Lt(Op.PoolConc, S.Glucose, Budget.FastingGlucoseConc) } });
 
             // phagocyte: kill pathogen in its own pool; leave the blood where the capillary carries a Damage signal (blood pools always read
             // Crowding 1000); go back to blood when the tissue has no Damage left and is not crowded

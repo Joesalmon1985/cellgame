@@ -7,10 +7,10 @@ namespace Cell.Sim.Rules
     public sealed class WaterRules : IRuleSet
     {
         // ---- fuel for small cells (skin, fibroblast, stem, progenitor): burn when ATP is low ----
-        public const int FatOxLow = 300, GlucoseOxLow = 301;
+        public const int FatOxLow = 300, GlucoseOxLow = 301, LactateOxLow = 308, SmallAbsorbLactate = 309;
         // ---- kidney tubule fuel (large ATP buffer) ----
         public const int KidneyFatOx = 302, KidneyGlucoseOx = 303, KidneyAminoOx = 304,
-            KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307;
+            KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307, KidneyLactateOx = 318, KidneyAbsorbLactate = 319;
         // ---- kidney work ----
         public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315, KidneyEpoMid = 316, KidneyEpoMild = 317;
         // ---- skin and fibroblast ----
@@ -30,6 +30,9 @@ namespace Cell.Sim.Rules
             // fuel (small cells): quantum per type
             t.Add(new Rule { Id = FatOxLow, Name = "FatOxLow", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 3, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.SmallCellO2Reserve) } });
             t.Add(new Rule { Id = GlucoseOxLow, Name = "GlucoseOxLow", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 10, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.SmallCellO2Reserve) } });
+            // H7 fasting fallback (small cells): burn lactate (the circulating ketone stand-in, B13) when ATP is low; take it from the own pool
+            t.Add(new Rule { Id = LactateOxLow, Name = "LactateOxLow", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 20, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.SmallCellO2Reserve) } });
+            t.Add(new Rule { Id = SmallAbsorbLactate, Name = "SmallAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 40, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 20), Cond.Lt(Op.PoolConc, S.Glucose, Budget.FastingGlucoseConc) } });
 
             // kidney fuel: keep a large ATP buffer; never burn the cell's O2 below its need threshold
             t.Add(new Rule { Id = KidneyFatOx, Name = "KidneyFatOx", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 50, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpLow), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
@@ -38,6 +41,9 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = KidneyAbsorbGlucose, Name = "KidneyAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1000, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300) } });
             t.Add(new Rule { Id = KidneyAbsorbFatty, Name = "KidneyAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 100) } });
             t.Add(new Rule { Id = KidneyAbsorbAmino, Name = "KidneyAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 600) } });
+            // H7 fasting fallback (kidney): lactate after fat, glucose and amino acids
+            t.Add(new Rule { Id = KidneyLactateOx, Name = "KidneyLactateOx", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 200, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpAmino), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
+            t.Add(new Rule { Id = KidneyAbsorbLactate, Name = "KidneyAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 300) } });
 
             // kidney work: urea and mineral are taken from the capillary across the tubule's own wall and sent to Urine;
             // water is shed to Urine only while blood water (capillary side) is at or above the set point: conserve below it.
@@ -48,8 +54,8 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = ExcreteMineral, Name = "ExcreteMineral", Fn = Fn.Transport, Slot = S.Mineral, Target = Target.Exterior, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.CellSlot, S.Mineral, 200) } });
             // Epo graded by how far kidney tissue O2 is below its designed normal (H1): deepest band first
             t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQHigh, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoHighConc) } });
-            t.Add(new Rule { Id = KidneyEpoMid, Name = "KidneyEpoMid", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMid, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMidConc) } });
-            t.Add(new Rule { Id = KidneyEpoMild, Name = "KidneyEpoMild", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMild, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMildConc) } });
+            t.Add(new Rule { Id = KidneyEpoMid, Name = "KidneyEpoMid", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMid, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMidConc), Cond.Ge(Op.Age, 0, Budget.EpoSettleAge) } });
+            t.Add(new Rule { Id = KidneyEpoMild, Name = "KidneyEpoMild", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMild, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMildConc), Cond.Ge(Op.Age, 0, Budget.EpoSettleAge) } });
 
             // skin: young cells grow a second body; a mature cell divides once (its daughter replaces it); no growth after maturity
             t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.SkinCrowdedLevel) } });   // H3

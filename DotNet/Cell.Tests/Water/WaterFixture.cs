@@ -123,7 +123,7 @@ namespace Cell.Tests.Water
         }
 
         /// <summary>Arterial O2 per volume unit held by the gas clamp (stands in for red-cell carriage from the lung).</summary>
-        public const long ArterialO2PerVol = 70;
+        public const long ArterialO2PerVol = 74;
 
         public static World Build(ulong seed, bool clamps = true, long arterialO2PerVol = ArterialO2PerVol)
         {

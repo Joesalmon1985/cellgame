@@ -78,6 +78,7 @@ namespace Cell.Tests.Adult
                 }
                 sb.AppendLine($"{name} t {t} red {w.CountByType[Budget.TRedCell]} kidneyTissueO2 mean {sum / n} min {mn} max {mx} bloodO2 {AdultWorld.Conc(w, kb, S.O2)} rbcKid {rk} o2/rbc {(rk > 0 ? ro / rk : 0)} tubules {nt} atp {(nt > 0 ? atp / nt : 0)} epoKid {w.Signal(kb, Sig.Epo)}");
                 sum = 0; n = 0; mn = long.MaxValue; mx = 0;
+                for (int c = 0; c < CauseInfo.Count; c++) { int k = w.Ledger.Deaths[Budget.TKidneyTubule * CauseInfo.Count + c]; if (k > 0) sb.AppendLine($"  tubule deaths {(Cause)c} {k} by tick {t}"); }
             }
         }
 
