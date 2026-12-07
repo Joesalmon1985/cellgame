@@ -57,7 +57,7 @@ namespace CellView
 
         static bool PresetExists(string name)
         {
-            foreach (var p in EvoSetup.Presets) if (p.Name == name) return true;
+            foreach (var p in SimHost.AllPresets) if (p.Name == name) return true;
             return false;
         }
 
@@ -281,7 +281,7 @@ namespace CellView
                 : "Each run builds the real simulated body from the preset and seed. In lineage view the variant lineage is purple and striped, the reference lineage green, other cells grey.", wrap);
             GUILayout.BeginHorizontal();
             menuScroll = GUILayout.BeginScrollView(menuScroll, GUILayout.Width(w * 0.42f));
-            foreach (var p in EvoSetup.Presets)
+            foreach (var p in SimHost.AllPresets)
             {
                 var old = GUI.color; if (p.Name == menuPreset) GUI.color = new Color(1f, 0.55f, 0.6f);
                 if (GUILayout.Button(Experiments.Title(p.Name, alien) + "\n" + p.Name + "  (" + p.Days + " days)", button, GUILayout.Height(40))) menuPreset = p.Name;
@@ -292,7 +292,7 @@ namespace CellView
             GUILayout.Label(Experiments.Title(menuPreset, alien), head);
             GUILayout.Label(Experiments.Describe(menuPreset, alien), wrap);
             GUILayout.Space(6);
-            GUILayout.Label((alien ? "Kernel note: " : "Kernel preset: ") + EvoSetup.Preset(menuPreset).Description, small);
+            GUILayout.Label((alien ? "Kernel note: " : "Kernel preset: ") + SimHost.PresetOf(menuPreset).Description, small);
             GUILayout.Space(10);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Seed", label, GUILayout.Width(40));

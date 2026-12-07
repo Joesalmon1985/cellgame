@@ -75,6 +75,18 @@ namespace CellView
                 Bio = "Three divisions in ten change the export gene by up to 300. Export erodes; most bodies die between day 72 and 120 when the fat reserve runs out and the heart muscle starves.",
                 Alien = "Three children in ten are born changed. Sharing wears away until the stores run dry and the Drumhearts fall silent.",
             },
+            ["S05-bleeding"] = new Text
+            {
+                TitleBio = "A bleeding skin wound", TitleAlien = "The Hide is torn",
+                Bio = "Healthy body; at tick 120 a skin wound loses a fifth of the blood. Platelets plug the breach, phagocytes enter the skin, fibroblasts repair.",
+                Alien = "The Hide tears and the red tide leaks. Plug-drifters seal the breach and menders knit it.",
+            },
+            ["S06-infection"] = new Text
+            {
+                TitleBio = "An infected skin wound", TitleAlien = "Blight in the Hide",
+                Bio = "Healthy body; at tick 120 a pathogen load enters the skin. Phagocytes and lymphocytes fight it, fibroblasts repair.",
+                Alien = "A blight settles in the Hide. Hunters and sentinels gather to devour it.",
+            },
             ["E06-high-control"] = new Text
             {
                 TitleBio = "Mutation control (gene disconnected)", TitleAlien = "Changed children who change nothing",

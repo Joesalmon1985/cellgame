@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Diagnostics;
 using Cell.Sim;
 using Cell.Sim.Scenarios;
@@ -53,13 +53,31 @@ namespace CellView
         public void Build(string preset, ulong seed)
         {
             Preset = preset; Seed = seed;
-            Sim = EvoSetup.Build(preset, seed);
+            var pre = PresetOf(preset);
+            Sim = EvoSetup.Build(pre, seed);
             W = Sim.W;
             Obs = Observer.Attach(W);
             Obs.ClearEvents();
             FrameEvents.Clear();
-            Chron = new Chronicle(W, Obs, EvoSetup.Preset(preset));
+            Chron = new Chronicle(W, Obs, pre);
             tickDebt = 0; TotalTicksStepped = 0; FastForward = Forward.None; StepPending = false; SinceTick = 0f;
+        }
+
+        /// <summary>Viewer scenario presets on the adult body (kernel scenarios through EvoSetup, no evolution): they make the
+        /// bleeding wound (platelet plug, phagocytes entering the skin, fibroblast repair) and the infection reachable.</summary>
+        public static readonly EvoPreset[] ScenarioPresets =
+        {
+            new EvoPreset { Name = "S05-bleeding", Description = "Healthy adult, scenario 5: a skin wound at tick 120 (blood loss, platelet plug, repair).", Scenario = "5", Days = 11 },
+            new EvoPreset { Name = "S06-infection", Description = "Healthy adult, scenario 6: a pathogen load in the skin at tick 120 (phagocytes, lymphocytes, repair).", Scenario = "6", Days = 4 },
+        };
+
+        /// <summary>Kernel presets, then the viewer scenario presets.</summary>
+        public static IEnumerable<EvoPreset> AllPresets { get { foreach (var p in EvoSetup.Presets) yield return p; foreach (var p in ScenarioPresets) yield return p; } }
+
+        public static EvoPreset PresetOf(string name)
+        {
+            foreach (var p in ScenarioPresets) if (string.Equals(p.Name, name, System.StringComparison.OrdinalIgnoreCase)) return p;
+            return EvoSetup.Preset(name);
         }
 
         public int Tick => W.Tick;                         // reads World.Tick
