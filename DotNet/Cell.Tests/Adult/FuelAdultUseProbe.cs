@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace Cell.Tests.Adult
 {
     /// <summary>Explicit diagnostic (fix agent G): glucose and lactate used per cell type and compartment in a window of an
-    /// adult scenario (env FU_SCEN 2, FU_FROM 2600, FU_TO 3000, FU_SEED 1). Use = the sum of each cell's per-tick decreases
+    /// adult scenario (env FU_SCEN 2, FU_FROM 2600, FU_TO 3000, FU_SEED 1, FU_REMOVE type removed at tick 60). Use = the sum of each cell's per-tick decreases
     /// of its glucose (or lactate) slot (one action per tick, so a decrease is a burn, a give or a conversion).
     /// Writes out/cell/adult/fueladult-use.txt.</summary>
     public class FuelAdultUseProbe
@@ -20,8 +20,11 @@ namespace Cell.Tests.Adult
         {
             int scen = Env("FU_SCEN", 2), from = Env("FU_FROM", 2600), to = Env("FU_TO", 3000); ulong seed = (ulong)Env("FU_SEED", 1);
             var w = AdultFixture.BuildAdult(seed);
-            var sim = new Simulation(w, AdultWorld.Scenario(scen));
-            sim.RunUntil(from);
+            var sb0 = AdultWorld.Scenario(scen); int rm = Env("FU_REMOVE", 0); if (rm > 0) sb0.Removal(60, rm);
+            var sim = new Simulation(w, sb0);
+            int art = w.BloodPool(Budget.CArterial); long g0 = AdultWorld.Conc(w, art, S.Glucose);
+            var trace = new StringBuilder();
+            for (int t = 1; t <= from; t++) { sim.StepTick(); if (t % 120 == 0) trace.Append($" {t}:{AdultWorld.Conc(w, art, S.Glucose) * 100 / g0}%"); }
             int nt = 20, nc = w.NC;
             var glu = new long[nt * nc]; var lac = new long[nt * nc];
             var pg = new int[w.Cap]; var pl = new int[w.Cap];
@@ -38,6 +41,7 @@ namespace Cell.Tests.Adult
                 }
             }
             var sb = new StringBuilder();
+            sb.AppendLine($"removed type {rm}; arterial glucose % of day 0 every 120 ticks:{trace}");
             sb.AppendLine($"scen {scen} seed {seed} ticks {from}-{to}: per tick glucose / lactate used, by type and compartment");
             int n = Math.Max(1, to - from);
             for (int ty = 1; ty < nt; ty++)
