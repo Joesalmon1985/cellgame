@@ -1,7 +1,7 @@
 # Fix G: glucose regulation and fasting on the adult
 
 Agent G, branch `cell/fix-fuel` (from `cell/integration` eb019ad, merged with `cell/integration` d280a41 after fix N), 7 Dec 2026.
-Decisions G1-G19 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
+Decisions G1-G24 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
 
 ## Result (clamp-free adult, merged with `cell/integration` 3b73982)
 
@@ -73,3 +73,26 @@ C7 also fails on breathing and heart rate (not G's lines).
   and progenitors and lymphocytes about 30 each; lactate or fatty-acid fallbacks would add margin.
 - **Not G's:** `GasRemovalTests.VesselLiningRemovedFromBrainBrainCellsStarveWithin3Days` fails at `cell/integration` 3b73982
   itself (13 Energy/Oxygen deaths, needs 15), before any G change in this round.
+
+## Round 3: removal rows on the adult (G20-G24)
+
+`cell-run ablate --fixture adult --seed 1 --days 3` (out/cell/ablate/ablate.md) after merging `cellular-life` 8b1301b; the
+four fuel rows are unchanged by this round (no model change; numbers below from `FuelAdultAblateProbe`, seed 1, 6 days).
+
+| Row | Table (before = after) | Measured | Why the signature does not show |
+|---|---|---|---|
+| Fat cell (S02) | NOT met: glucose never < 25 % in removal or control | organism dead at tick 1324 (all heart muscle, Energy), 3 h into the fast; arterial glucose 75 % | the heart loses its fatty acid (tissue 40,000 -> 600) and its tissue glucose runs to 0 although arterial glucose is 72-86 % (flow-limited); its lactate path does not use the 5,000 tissue lactate. Fat cells are necessary; the failure is cardiac |
+| Liver cell (S02) | NOT met: never in the window | glucose < 25 % at tick 281 (fed, 3.7 h after removal); all neurons dead at tick 734 | the window starts at the fast (tick 1141), after death. Urea falls (85-87 %): the liver makes urea, so "urea above band" is the wrong sign |
+| Gut lining (S01) | NOT met: glucose never critical, water never < 90 % | glucose 79-103 % for 6 days; glycogen 704k -> 9k; fat -38 %; body water 92 % | a total fast of 2 days without critical glucose is what C2 requires; water is held by the kidney (loop C) |
+| Beta cell (S01) | NOT met: glycogen 673,850 -> max 697,080 | the rise is ticks 60-80 only, on residual insulin (4,248 at removal); glycogen then falls after every meal to 252,830; glucose 709 % | glycogen is measured from the removal tick, insulin from tick 300 |
+
+No rule turns a dead cell's glycogen or stored fat into fuel: exchange skips both and no rule takes them from a pool.
+With no liver no other cell makes glucose.
+
+Requests:
+- **Ablate.cs owner:** measure the beta-cell glycogen line from the same tick as insulin (or from the first meal after removal);
+  start the liver line at removal (the body dies before the fast); replace "urea above band" for the liver.
+- **Heart owner (A/N/I):** the heart cannot run on glucose and lactate when fatty acid is gone (fat-cell row).
+- **Loop C owner:** body water without any intake holds at 92 % (gut row) and 95 % (C3).
+
+C7b (G24): three placements of F's muscle lactate rules each trade the S07 lactate line against the loop B Demand line; not adopted.
