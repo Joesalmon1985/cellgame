@@ -467,6 +467,10 @@ namespace CellView
             }
             foreach (var r in Regions)
                 if (!r.IsTrunk && r.CapLoop != null) AddPath(r.CapLoop, 2.2f, 2.2f, 2.0f, FluidCapillary);
+            // V6: the heart chamber joining the venous and arterial trunks at their heart ends (the way blood passes from the
+            // venous trunk to the lung branch and from the lung to the arterial trunk)
+            if (ArterialChannel != null && VenousChannel != null && ArterialChannel.Branches.Count > 0 && VenousChannel.Branches.Count > 0)
+                segs.Add(new Seg { A = VenousChannel.Branches[0].P[0], B = ArterialChannel.Branches[0].P[0], Width = 3.4f, Depth = 3.2f, Kind = FluidVenous });
 
             for (int k = 0; k < n; k++) { Height[k] = pre[k]; FluidKind[k] = 0; Groove[k] = 0f; FluidLevel[k] = pre[k]; }
             var depthAt = new float[n];
@@ -549,6 +553,13 @@ namespace CellView
         }
 
         public float HeightAt(float x, float z) => Sample(Height, x, z);
+
+        /// <summary>Fluid kind of the nearest grid cell (0 = dry ground).</summary>
+        public byte FluidKindAt(float x, float z)
+        {
+            int i = Mathf.Clamp(Mathf.RoundToInt((x - GridMin.x) / GridStep), 0, GridW - 1), j = Mathf.Clamp(Mathf.RoundToInt((z - GridMin.y) / GridStep), 0, GridH - 1);
+            return FluidKind[j * GridW + i];
+        }
 
         /// <summary>Fluid surface height where there is fluid, else the terrain height.</summary>
         public float FluidAt(float x, float z) => Mathf.Max(Sample(FluidLevel, x, z), Sample(Height, x, z));

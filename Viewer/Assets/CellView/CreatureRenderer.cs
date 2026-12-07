@@ -50,7 +50,7 @@ namespace CellView
     /// <summary>Per-instance shader parameters of one creature (see CellViewCreature.shader).</summary>
     public partial struct CreatureLook
     {
-        public Vector4 Overlay, P0, P1, P2, Face, NeedP, Glow;
+        public Vector4 Overlay, P0, P1, P2, Face, NeedP, Glow, P3;
         public float Scale;        // juvenile size x grow-in x morph (multiplies the type's size)
         public WellbeingResult Wb;
 
@@ -129,12 +129,13 @@ namespace CellView
     public sealed class CreatureRenderer : IDisposable
     {
         public const int BatchSize = 1023;
-        public const int PropCount = 7;
+        public const int PropCount = 8;
         static readonly int[] PropIds =
         {
             Shader.PropertyToID("_Overlay"), Shader.PropertyToID("_P0"), Shader.PropertyToID("_P1"), Shader.PropertyToID("_P2"),
-            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"),
+            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"), Shader.PropertyToID("_P3"),
         };
+        static readonly int MoteColorId = Shader.PropertyToID("_MoteColor");
 
         sealed class Batch
         {
@@ -200,7 +201,7 @@ namespace CellView
         public void BeginFrame()
         {
             for (int g = 0; g < groups.Length; g++) { used[g] = 0; var l = groups[g]; for (int i = 0; i < l.Count; i++) l[i].Count = 0; }
-            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0;
+            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0; MotesDrawn = 0;
             Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7); Array.Clear(ActCounts, 0, ActCounts.Length);
         }
 
@@ -220,7 +221,7 @@ namespace CellView
             int k = bt.Count++;
             bt.M[k] = m;
             bt.V[0][k] = look.Overlay; bt.V[1][k] = look.P0; bt.V[2][k] = look.P1; bt.V[3][k] = look.P2;
-            bt.V[4][k] = look.Face; bt.V[5][k] = look.NeedP; bt.V[6][k] = look.Glow;
+            bt.V[4][k] = look.Face; bt.V[5][k] = look.NeedP; bt.V[6][k] = look.Glow; bt.V[7][k] = look.P3;
             if (lod == 1) FarDrawn++;
         }
 
@@ -280,12 +281,18 @@ namespace CellView
                     else scale *= 0.55f + 0.45f * (prog - 0.5f) * 2f;
                     flash = Mathf.Max(flash, 1f - Mathf.Abs(prog - 0.5f) * 2f);
                 }
-                look.P2 = new Vector4((float)row.Gait, 0f, flash, 0f);
+                // gait by medium: in fluid every creature paddles or drifts; a swimmer out of the fluid crawls; fixed ones stay fixed
+                var gait = row.Gait;
+                if (p.Swimming[s] != 0) { if (gait != Gait.Anchored && gait != Gait.Cling) gait = Gait.Swim; }
+                else if (gait == Gait.Swim) gait = Gait.Crawl;
+                look.P2 = new Vector4((float)gait, 0f, flash, 0f);
+                look.P3 = new Vector4(p.GaitPhase[s], p.DissolveAmount(s), 0f, 0f);
                 if (overlay) look.Overlay = Overlay.ColorFor(w, s);
                 if (pattern != null) look.P2.w = pattern.PatternFor(w, s);   // lineage skin pattern (World.CLineage)
                 float sz = Rows[drawType].Size * scale * CreatureScale;
                 var pos = p.Pos[s];
-                var m = Matrix4x4.TRS(pos, Quaternion.Euler(0f, p.Yaw[s], 0f), new Vector3(sz, sz, sz));
+                var m = Matrix4x4.TRS(pos, Quaternion.Euler(p.Pitch[s], p.Yaw[s], 0f), new Vector3(sz, sz, sz));
+                if (p.DisStart[s] >= 0f) AddMotes(p, s, row);
                 float dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
                 int lod = dx * dx + dy * dy + dz * dz > lod2 ? 1 : 0;
                 Add(drawType, lod, m, look);
@@ -317,8 +324,53 @@ namespace CellView
             EndFrame();
         }
 
+        // ---- motes (V6 dissolve-and-reform) ----
+        public const int MotesPerCreature = 9;
+        Mesh moteMesh; Material moteMat;
+        readonly Matrix4x4[] moteM = new Matrix4x4[BatchSize];
+        readonly Vector4[] moteC = new Vector4[BatchSize];
+        readonly MaterialPropertyBlock moteMpb = new MaterialPropertyBlock();
+        public int MotesDrawn { get; private set; }
+
+        /// <summary>Bioluminescent motes streaming from where a creature dissolved to where it reforms (cosmetic; the motion is
+        /// the relocation the kernel made in one tick, shown where no route or no time exists).</summary>
+        void AddMotes(CreaturePopulation p, int s, AnatomyRow row)
+        {
+            float f = (p.Time - p.DisStart[s]) / Mathf.Max(p.DisDur[s], 1e-3f);
+            if (f < 0.2f || f > 0.85f || MotesDrawn + MotesPerCreature > BatchSize) return;
+            float u = Mathf.SmoothStep(0f, 1f, (f - 0.2f) / 0.65f);
+            var a = p.DisFrom[s]; var b = p.DisTo[s];
+            float span = Vector3.Distance(a, b);
+            var gc = row.GlowCol;
+            for (int k = 0; k < MotesPerCreature; k++)
+            {
+                float lag = k * 0.06f, uk = Mathf.Clamp01(u * 1.4f - lag);
+                float sw = Mathf.Sin(uk * Mathf.PI);
+                var off = new Vector3(Mathf.Sin(k * 2.4f + p.Time * 3f), 0f, Mathf.Cos(k * 1.7f + p.Time * 2.6f)) * (0.35f * sw);
+                var pos = Vector3.Lerp(a, b, uk) + Vector3.up * (0.6f + sw * Mathf.Min(6f, 0.12f * span + 1.2f)) + off;
+                float r = 0.09f + 0.05f * Mathf.Sin(k * 1.3f + p.Time * 9f);
+                moteM[MotesDrawn] = Matrix4x4.TRS(pos, Quaternion.identity, new Vector3(r, r, r));
+                moteC[MotesDrawn] = new Vector4(Mathf.Lerp(gc.r, 0.6f, 0.5f), Mathf.Lerp(gc.g, 1f, 0.5f), Mathf.Lerp(gc.b, 0.85f, 0.5f), 1.6f * sw + 0.3f);
+                MotesDrawn++;
+            }
+        }
+
+        static Mesh MakeMote()
+        {
+            var v = new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+            var t = new[] { 0, 4, 3, 0, 3, 5, 0, 5, 2, 0, 2, 4, 1, 3, 4, 1, 5, 3, 1, 2, 5, 1, 4, 2 };
+            var m = new Mesh { name = "CellView mote", hideFlags = HideFlags.DontSave, vertices = v, triangles = t, normals = v };
+            return m;
+        }
+
         public void Draw(CommandBuffer cb)
         {
+            if (MotesDrawn > 0)
+            {
+                if (moteMesh == null) { moteMesh = MakeMote(); moteMat = Looks.MakeMaterial("CellView/Mote", "CellView mote"); moteMat.enableInstancing = true; }
+                moteMpb.SetVectorArray(MoteColorId, moteC);
+                cb.DrawMeshInstanced(moteMesh, 0, moteMat, 0, moteM, MotesDrawn, moteMpb);
+            }
             for (int g = 0; g < groups.Length; g++)
             {
                 var mesh = Meshes[g];
@@ -359,6 +411,20 @@ namespace CellView
         {
             foreach (var m in Meshes) Looks.Destroy(m);
             Looks.Destroy(Mat);
+            if (moteMesh != null) { Looks.Destroy(moteMesh); Looks.Destroy(moteMat); }
+        }
+
+        /// <summary>Shown body height and foot offset (lowest mesh point, so feet rest on the ground) per type, world units.</summary>
+        public void BodyMetrics(out float[] height, out float[] foot)
+        {
+            height = new float[Rows.Length]; foot = new float[Rows.Length];
+            for (int t = 0; t < Rows.Length; t++)
+            {
+                if (Meshes[t * 2] == null) { height[t] = 1f; continue; }
+                float k = Rows[t].Size * CreatureScale;
+                height[t] = Infos[t].Height * k;
+                foot[t] = Infos[t].MinY * k;
+            }
         }
     }
 }

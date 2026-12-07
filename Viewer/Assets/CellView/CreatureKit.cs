@@ -151,7 +151,7 @@ namespace CellView
     {
         public const int NearVertexBudget = 6000, FarVertexBudget = 900;
 
-        public struct Info { public float Height, Radius; }
+        public struct Info { public float Height, Radius, MinY; }
 
         public static Mesh Build(AnatomyRow row, bool far, out Info info)
         {
@@ -227,7 +227,7 @@ namespace CellView
 
             var mesh = b.ToMesh("CellView creature " + row.Type + (far ? " far" : ""));
             var bb = b.Tight;
-            info = new Info { Height = Mathf.Max(0.2f, bb.max.y), Radius = Mathf.Max(bb.extents.x, bb.extents.z) };
+            info = new Info { Height = Mathf.Max(0.2f, bb.max.y), Radius = Mathf.Max(bb.extents.x, bb.extents.z), MinY = bb.min.y };
             return mesh;
         }
 

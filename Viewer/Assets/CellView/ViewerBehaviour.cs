@@ -5,7 +5,8 @@ using UnityEngine;
 namespace CellView
 {
     /// <summary>Thin Play-mode shell over <see cref="ViewerApp"/>: legacy Input, camera, IMGUI (W9).
-    /// Keys: Space pause, N or . single step, 1-6 speed (1, 4, 15, 60, 240 ticks/s, max), J run to the next day, K run to the
+    /// Keys: Space pause, N or . single step (waits for the last step's transitions), 1-9 and 0 speed (x0.05, x0.1, x0.25,
+    /// x0.5, x1, x4, x15, x60, x240 ticks/s, max; start x0.25), - and = one speed slower / faster, J run to the next day, K run to the
     /// next timeline event, WASD / arrows / left- or middle-drag pan, wheel or Z/X zoom, Q/E or right-drag rotate, R/F tilt,
     /// Home or O overview; left click (no drag) selects a creature, or the organ region under the cursor when no creature is
     /// there; C follows the selected creature, Escape clears the selection, L toggles biological / alien-world names,
@@ -152,8 +153,11 @@ namespace CellView
             if (Input.GetKeyDown(KeyCode.M)) menuOpen = !menuOpen;
             if (menuOpen && GUIUtility.keyboardControl != 0) return;   // typing a seed
             if (Input.GetKeyDown(KeyCode.Space)) h.Paused = !h.Paused;
-            if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) { h.Paused = true; h.StepSingle(); }
-            for (int i = 0; i < SimHost.Speeds.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) h.SpeedIndex = i;
+            if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) h.RequestStep();   // waits for the last step's transitions
+            // speeds: 1..9 and 0 pick from the table (1 = slowest, 0 = max); - and = step slower / faster
+            for (int i = 0; i < SimHost.Speeds.Length && i < 10; i++) if (Input.GetKeyDown(i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i)) h.SpeedIndex = i;
+            if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) h.SpeedIndex = Mathf.Max(0, h.SpeedIndex - 1);
+            if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) h.SpeedIndex = Mathf.Min(SimHost.Speeds.Length - 1, h.SpeedIndex + 1);
             if (Input.GetKeyDown(KeyCode.J)) h.StartForward(SimHost.Forward.NextDay);
             if (Input.GetKeyDown(KeyCode.K)) h.StartForward(SimHost.Forward.NextEvent);
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.O)) v.Overview();
@@ -203,7 +207,7 @@ namespace CellView
         bool OverPanel() => App != null && (App.Selection.Has || App.SelectedRegion >= 0) && Input.mousePosition.x > Screen.width - PanelW - 10f;
         bool OverLeft() => leftOpen && Input.mousePosition.x < LeftW + 10f;
 
-        static readonly string[] speedNames = { "1", "4", "15", "60", "240", "max" };
+        static string[] speedNames;
 
         static Texture2D Tex(Color c) { var t = new Texture2D(1, 1) { hideFlags = HideFlags.DontSave }; t.SetPixel(0, 0, c); t.Apply(); return t; }
 
@@ -232,11 +236,16 @@ namespace CellView
             GUILayout.BeginHorizontal();
             GUILayout.Space(8);
             if (GUILayout.Button(h.Paused ? "Play" : "Pause", button, GUILayout.Width(64), GUILayout.Height(28))) h.Paused = !h.Paused;
-            if (GUILayout.Button("Step", button, GUILayout.Width(52), GUILayout.Height(28))) { h.Paused = true; h.StepSingle(); }
+            if (GUILayout.Button(h.StepPending ? "Step..." : "Step", button, GUILayout.Width(56), GUILayout.Height(28))) h.RequestStep();
+            if (speedNames == null || speedNames.Length != SimHost.Speeds.Length)
+            {
+                speedNames = new string[SimHost.Speeds.Length];
+                for (int i = 0; i < speedNames.Length; i++) speedNames[i] = Playback.Label(i);
+            }
             for (int i = 0; i < speedNames.Length; i++)
             {
                 var old = GUI.color; if (i == h.SpeedIndex) GUI.color = new Color(1f, 0.5f, 0.55f);
-                if (GUILayout.Button(speedNames[i], button, GUILayout.Width(44), GUILayout.Height(28))) h.SpeedIndex = i;
+                if (GUILayout.Button(speedNames[i], button, GUILayout.Width(46), GUILayout.Height(28))) h.SpeedIndex = i;
                 GUI.color = old;
             }
             if (GUILayout.Button("Next day (J)", button, GUILayout.Width(100), GUILayout.Height(28))) h.StartForward(SimHost.Forward.NextDay);
@@ -251,7 +260,8 @@ namespace CellView
             GUILayout.Space(10);
             string status = h.Dead ? "ORGANISM DEAD (" + h.DeathCause + ")" : "alive";
             string rate = h.FastForward != SimHost.Forward.None ? "fast-forward " + (h.LastTps / 1000.0).ToString("0.0") + "k ticks/s"
-                : h.IsMaxSpeed ? (h.LastTps / 1000.0).ToString("0.0") + "k ticks/s" : h.SpeedTps + " ticks/s";
+                : h.IsMaxSpeed ? (h.LastTps / 1000.0).ToString("0.0") + "k ticks/s"
+                : h.SpeedTps < 1f ? Playback.Label(h.SpeedIndex) + " (1 tick per " + (1f / h.SpeedTps).ToString("0.#") + " s)" : Playback.Label(h.SpeedIndex) + " (" + h.SpeedTps.ToString("0") + " ticks/s)";
             GUILayout.Label(h.ClockText() + "   tick " + h.Tick + "   live " + h.W.Live + "   " + status + "   " + rate + "   " + Experiments.Title(h.Preset, alien) + " [" + h.Preset + ", seed " + h.Seed + "]", label, GUILayout.Height(28));
             GUILayout.EndHorizontal();
             GUILayout.EndArea();

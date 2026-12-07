@@ -15,6 +15,8 @@ namespace CellView
         public WorldLayout Layout { get; private set; }
         public Landscape Land { get; private set; }
         public CreaturePopulation Pop { get; private set; }
+        /// <summary>Shared route network (V6 M3, M6): built once from the layout and the kernel connection graph.</summary>
+        public RouteGraph Routes { get; private set; }
         public CreatureRenderer Renderer { get; private set; }
         public ObserverCamera View { get; private set; }
         public Terms Terms { get; } = new Terms();
@@ -50,8 +52,9 @@ namespace CellView
             app.Land = new Landscape(app.Layout);
             app.Living = new LivingLandscape(app.Layout);
             app.Charts = new Charts();
-            app.Pop = new CreaturePopulation(app.Layout, w, app.Host.Obs);
+            app.Routes = new RouteGraph(app.Layout);
             app.Renderer = new CreatureRenderer(w);
+            app.Pop = app.NewPopulation(w);
             app.Overlay = new CreatureOverlay(w, host.Obs);
             app.Renderer.Overlay = app.Overlay;
             app.View = new ObserverCamera(app.Layout.Bounds);
@@ -69,8 +72,8 @@ namespace CellView
             var mode = Overlay.Mode;
             Host.Build(preset, seed);
             var w = Host.W;
-            Pop = new CreaturePopulation(Layout, w, Host.Obs);
             Renderer.Rebind(w);
+            Pop = NewPopulation(w);
             Overlay = new CreatureOverlay(w, Host.Obs) { Mode = mode };
             Renderer.Overlay = Overlay;
             Selection.Clear(); SelectedRegion = -1; RegionLines.Clear();
@@ -81,11 +84,20 @@ namespace CellView
             RefreshPanel();
         }
 
-        /// <summary>Steps n ticks flat out (no time box) and brings the visual state in line. No animation.</summary>
+        CreaturePopulation NewPopulation(Cell.Sim.World w)
+        {
+            var p = new CreaturePopulation(Layout, w, Host.Obs, Routes);
+            Renderer.BodyMetrics(out p.BodyHeight, out p.FootOffset);
+            return p;
+        }
+
+        /// <summary>Steps n ticks flat out (no time box) and snaps the visual state to the kernel (queue emptied, every creature
+        /// at its home place in its kernel pool). No animation.</summary>
         public void AdvanceTicks(int n)
         {
             Host.Advance(n);
             SyncFromHost();
+            Pop.Reconcile();
         }
 
         void SyncFromHost()
@@ -99,8 +111,12 @@ namespace CellView
         /// <summary>One rendered frame: step the kernel at the current speed (time-boxed), sync, animate, fill instance buffers.</summary>
         public void Frame(float dt)
         {
+            // single step (V6 P3): waits until the previous step's transitions have been shown, then steps one tick
+            if (Host.StepPending && !Pop.Queue.TransitionsBusy(Pop.Time)) Host.StepSingle();
+            bool forwarding = Host.FastForward != SimHost.Forward.None;
             int n = Host.Update(dt);
             SyncFromHost();
+            if (forwarding && Host.FastForward == SimHost.Forward.None) Pop.Reconcile();   // fast-forward ended: snap to the kernel
             float tps = Host.Paused || Host.Dead ? 0f : (Host.IsMaxSpeed || Host.FastForward != SimHost.Forward.None ? n / Mathf.Max(dt, 1e-3f) : Host.SpeedTps);
             UpdateVisuals(dt, tps);
         }

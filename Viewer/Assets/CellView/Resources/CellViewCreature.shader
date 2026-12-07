@@ -34,6 +34,7 @@ Shader "CellView/Creature"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Face)      // brow lift, brow inner (+ worry, - furrow), lid droop, mouth corner
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Need)      // worst need id, severity 0..1, slump 0..1, satisfied 0..1
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Glow)      // organ glow rgb, eye brightness
+                UNITY_DEFINE_INSTANCED_PROP(float4, _P3)        // V6: gait phase (radians, advances with ground covered), transit dissolve 0..1, -, -
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct appdata
@@ -61,6 +62,7 @@ Shader "CellView/Creature"
                 float4 F  = UNITY_ACCESS_INSTANCED_PROP(Props, _Face);
                 float4 N  = UNITY_ACCESS_INSTANCED_PROP(Props, _Need);
                 float4 G  = UNITY_ACCESS_INSTANCED_PROP(Props, _Glow);
+                float4 P3 = UNITY_ACCESS_INSTANCED_PROP(Props, _P3);
 
                 float t = _Time.y, ph = P0.w;
                 float prog = P1.y, kind = prog >= 0 ? P1.x : 0;
@@ -94,7 +96,7 @@ Shader "CellView/Creature"
                 float gk = P2.x;
                 float swim = isk(gk, 1), anchored = gk >= 2.5 ? 1.0 : 0.0, crawl = isk(gk, 2);
                 float amp = P1.z * (1.0 - anchored);
-                float gph = t * (7.5 - 2.5 * crawl) * lively + ph;
+                float gph = P3.x + ph;          // V6: limbs move with the ground covered, not with time (no foot sliding)
                 float limp = 1.0 - 0.7 * integ * step(leg, 0.0);
                 p.z += leg * amp * 0.14 * sin(gph) * limp;
                 p.y += abs(leg) * amp * 0.055 * max(0.0, sin(gph + (leg > 0 ? 0.0 : 3.14159))) * limp;
@@ -147,6 +149,9 @@ Shader "CellView/Creature"
                 // slump: lean forward and sag
                 p.z += v.vertex.y * slump * 0.16; p.y *= 1.0 - 0.09 * slump;
                 // death: collapse and spread (sinking is in the instance matrix)
+                // V6 dissolve-and-reform: the body contracts into a glowing knot while it dissolves into motes
+                float transit = saturate(P3.y);
+                p *= 1.0 - 0.45 * transit;
                 float dead = isk(kind, 14) * saturate(prog);
                 p.y *= 1.0 - 0.72 * dead; p.xz *= 1.0 + 0.4 * dead;
 
@@ -157,11 +162,12 @@ Shader "CellView/Creature"
                 o.col = v.color;
                 o.lpos = v.vertex.xyz;
                 float flash = P2.z;
-                o.em = glowM * G.rgb + eyeM * v.color.rgb * G.a * 1.3 + flash * (glowM * 1.6 + 0.2 + eyeM) * float3(0.75, 0.9, 1.0);
+                o.em = glowM * G.rgb + eyeM * v.color.rgb * G.a * 1.3 + flash * (glowM * 1.6 + 0.2 + eyeM) * float3(0.75, 0.9, 1.0)
+                     + transit * float3(0.55, 0.95, 0.8) * 1.4;
                 // tints from need: bluish when short of oxygen, sickly green with waste
                 float3 tc = oxy > waste ? float3(0.45, 0.55, 1.0) : float3(0.55, 0.85, 0.35);
                 o.tint = float4(tc, saturate(oxy + waste) * 0.45);
-                o.misc = float4(P2.y, P1.w, P0.z, P2.w);
+                o.misc = float4(max(P2.y, transit), P1.w, P0.z, P2.w);
                 o.ovl = UNITY_ACCESS_INSTANCED_PROP(Props, _Overlay);
                 return o;
             }
