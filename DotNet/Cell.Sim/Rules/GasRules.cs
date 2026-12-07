@@ -10,12 +10,18 @@ namespace Cell.Sim.Rules
     {
         // small structural cells (vessel lining, alveolar)
         public const int SmallMetabGlucose = 100, SmallMetabFat = 101, SmallAbsorbGlucose = 102, SmallAbsorbFatty = 103, SmallAbsorbAmino = 104;
+        /// <summary>N9: vessel lining in a working organ (Demand in its own pool) sends Neural drive to the Brain pool: the stand-in for the
+        /// muscle afferent (ergoreceptor) signal of exercise. Brain neurons relay it to the Lung (<see cref="NeuronRelayToLung"/>), so
+        /// without neurons the exertion does not reach breathing or the heart. Uses the existing, decaying NeuralDrive channel.</summary>
+        public const int VesselExertionDrive = 105;
         // working muscle (heart muscle; breathing muscle stand-in)
         public const int MuscleMetabGlucose = 110, MuscleMetabFat = 111, MuscleAbsorbFatty = 112, MuscleAbsorbGlucose = 113, MuscleAbsorbAmino = 114;
         public const int HeartContractDriven = 115, HeartContractRest = 116;
         public const int BreatheDriven = 117, BreatheRest = 118;
         // neurons: fuel is lactate supplied by glia; reflex
         public const int NeuronMetabLactate = 120, NeuronAbsorbLactate = 121, NeuronRelayToHeart = 122, NeuronSenseLowO2 = 123, NeuronSenseHighCO2 = 124, NeuronAbsorbAmino = 125;
+        /// <summary>N9: a neuron whose own pool carries Neural drive (in the Brain: the exertion signal) relays it to the Lung.</summary>
+        public const int NeuronRelayToLung = 126;
         // glia: take glucose, burn some, ferment the rest to lactate and hand it to the neurons' pool
         public const int GliaAbsorbGlucose = 140, GliaMetabGlucose = 141, GliaGlycolysis = 142, GliaExportLactate = 143, GliaAbsorbAmino = 144;
 
@@ -24,6 +30,8 @@ namespace Cell.Sim.Rules
             // ---- small structural cells: upkeep 40-60 ATP/tick ----
             t.Add(new Rule { Id = SmallMetabGlucose, Name = "SmallMetabGlucose", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 10, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.SmallAtpLow) } });
             t.Add(new Rule { Id = SmallMetabFat, Name = "SmallMetabFat", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 3, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.SmallAtpLow) } });
+            t.Add(new Rule { Id = VesselExertionDrive, Name = "VesselExertionDrive", Fn = Fn.Connect, Target = Target.Compartment, TargetComp = CBrain, Channel = Sig.NeuralDrive, Quantum = Budget.ExertionDrive, AtpCost = 4,
+                Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Ge(Op.CellSlot, S.ATP, Budget.SmallAtpLow) } });
             t.Add(new Rule { Id = SmallAbsorbGlucose, Name = "SmallAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 60, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 20) } });
             t.Add(new Rule { Id = SmallAbsorbFatty, Name = "SmallAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 10, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 4) } });
             t.Add(new Rule { Id = SmallAbsorbAmino, Name = "SmallAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 40, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 10), Cond.Lt(Op.BodyPermille, 1, 1000) } });
@@ -52,6 +60,8 @@ namespace Cell.Sim.Rules
             // motor relay: drive arriving in the neuron's own pool is passed on to the heart (the two Lung motor neurons -> Heart; N2: no Heart neuron)
             t.Add(new Rule { Id = NeuronRelayToHeart, Name = "NeuronRelayToHeart", Fn = Fn.Connect, Target = Target.Compartment, TargetComp = CHeart, Channel = Sig.NeuralDrive, Quantum = Budget.RelayDrive, AtpCost = 20,
                 Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.RelayLevel) } });
+            t.Add(new Rule { Id = NeuronRelayToLung, Name = "NeuronRelayToLung", Fn = Fn.Connect, Target = Target.Compartment, TargetComp = CLung, Channel = Sig.NeuralDrive, Quantum = Budget.ExertionRelayDrive, AtpCost = 20,
+                Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.ExertionRelayLevel), Cond.Lt(Op.PoolSignal, Sig.NeuralDrive, Budget.RelayLevel) } });
             // sensing the blood across the neuron's own vessel wall: low O2 or high CO2 -> drive to the breathing muscle's pool (Lung)
             t.Add(new Rule { Id = NeuronSenseLowO2, Name = "NeuronSenseLowO2", Fn = Fn.Connect, Target = Target.Compartment, TargetComp = CLung, Channel = Sig.NeuralDrive, Quantum = Budget.SenseDrive, AtpCost = 20,
                 Conds = new[] { Cond.Lt(Op.PairedConc, S.O2, Budget.SenseO2Low) } });
@@ -67,6 +77,6 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = GliaAbsorbAmino, Name = "GliaAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 60, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 20), Cond.Lt(Op.BodyPermille, 1, 1000) } });
         }
 
-        const int CHeart = Budget.CHeart, CLung = Budget.CLung;
+        const int CHeart = Budget.CHeart, CLung = Budget.CLung, CBrain = Budget.CBrain;
     }
 }

@@ -39,7 +39,7 @@ namespace Cell.Sim
         /// <summary>Heart contraction work per action at rest and under Neural drive; ATP per resting action (driven costs scale with work).</summary>
         public const int HeartWorkRest = 15, HeartWorkDriven = 24, HeartContractAtp = 750;
         /// <summary>Breathing contraction work per action at rest and under Neural drive; ATP per resting action.</summary>
-        public const int BreathWorkRest = 10, BreathWorkDriven = 16, BreathContractAtp = 200;
+        public const int BreathWorkRest = 10, BreathWorkDriven = 24, BreathContractAtp = 200;
         public const int NeuronAtpLow = 5000, GliaAtpLow = 1500;
         /// <summary>N1: lactate burnt per neuron action (was 300). A large burn took 900 O2 out of the cell at once and, with every
         /// brain neuron burning on the same tick, emptied the shared brain tissue pool, so the last neurons fell below O2Crit at 60 % air.
@@ -49,8 +49,10 @@ namespace Cell.Sim
         /// neurons die within 30 ticks at 0 % air (K27); the need (19.5 per volume of tissue) stays below the lowest neuron O2 at 60 % air
         /// (2115-2209 just after a burn, seeds 1-3).</summary>
         public const int NeuronO2Crit = 1950, NeuronVolO2 = 100;
-        /// <summary>N6: glia O2 need (was 300, 1.5 per volume of tissue); 5 per volume, still far below their 60 % air level.</summary>
-        public const int GliaO2Crit = 1000;
+        /// <summary>N6: glia O2 need (was 300, 1.5 per volume of tissue); 5 per volume, still far below their 60 % air level.
+        /// N8: glia CO2 tolerance 12000 -> 80000 (400 per volume; astrocytes buffer the brain's acid). With brain flow stopped, dying
+        /// neurons release their O2 and CO2 into the tissue, so the last glia rose back above their O2 need and died of Waste instead.</summary>
+        public const int GliaO2Crit = 1000, GliaCO2Crit = 80000;
         /// <summary>I3: working muscle burns fat only with at least this much fatty acid in hand (a one-unit burn would block uptake).</summary>
         public const int MuscleFatBurnMin = 30;
         /// <summary>I3: working muscle takes fatty acid only while its pool holds at least this (x1000 per volume); trickle uptake blocked glucose uptake and contraction.</summary>
@@ -67,6 +69,10 @@ namespace Cell.Sim
         public const int NeuronToneDrive = 1, BreathToneLevel = 10;
         /// <summary>N3/N5: SenseO2Low scaled with AirO2Conc (34000 x 75/60, between the rest and the 60 % brain blood O2); RelayDrive 64 -> 128
         /// (the Heart motor neuron is gone, so the relay cannot re-excite itself; the Lung relay alone now keeps the Heart drive above DriveToMuscle).</summary>
+        /// <summary>N9: exertion feed-forward. A vessel-lining cell whose pool carries Demand sends ExertionDrive per action to the Brain pool
+        /// (6 in Muscle: about 6 x 8 x 4 = 190, kept below RelayLevel); a brain neuron whose pool drive is at least ExertionRelayLevel (and below
+        /// RelayLevel) sends ExertionRelayDrive to the Lung, which lifts the Lung drive above DriveToMuscle and RelayLevel (breathing and heart).</summary>
+        public const int ExertionDrive = 8, ExertionRelayLevel = 60, ExertionRelayDrive = 24;
         public const int SenseO2Low = 42000, SenseCO2High = 20000, SenseDrive = 40, RelayLevel = 260, RelayDrive = 128, DriveToMuscle = 60;
 
         // ---- Gas concentration scale (amount per volume unit) of the designed steady state ----
@@ -111,7 +117,7 @@ namespace Cell.Sim
             Upkeep = 600, ActionAtp = 30, BodyAA = 1500, BodyFA = 600, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 20,
             VolO2 = 200, VolCO2 = 200, VolWater = 50, VolUrea = 20, VolLactate = 20, ExRate = 1024,
-            O2Crit = GliaO2Crit, WaterCrit = 175000, CO2Crit = 12000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
+            O2Crit = GliaO2Crit, WaterCrit = 175000, CO2Crit = GliaCO2Crit, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
             Start = new[] { S.ATP, 3000, S.Glucose, 600, S.O2, 200 * 15, S.CO2, 200 * 35, S.Water, 250000 },
         };
         public static readonly TypeBudget VesselLining = new TypeBudget

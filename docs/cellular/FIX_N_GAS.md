@@ -74,3 +74,64 @@ All 18 pass. Measured on seeds 1-3:
 
 - **G (fuel):** brain tissue glucose reads 0 in the S01 mornings (probe, seeds 1 and 3; also before Fix N), so neurons live on blood lactate. The margin is thin: with a lactate burn of 150, one neuron starved on seed 3 at tick 391. If G lowers blood lactate or brain glucose further, B3 can fail. A steadier arterial glucose for the brain would make this robust.
 - **H:** nothing needed. The 3 S05 failures are unchanged.
+
+## Follow-up after merging `cell/integration` 0e80a0d (H's fix)
+
+`VesselLiningRemovedFromBrainBrainCellsStarveWithin3Days` failed: 14 of 15 brain cells died of Energy or Oxygen, and 1 glia died of Waste.
+- **Cause.** The probe `GasVesselRemovalCauseProbe` records per-tick glia state. With brain flow stopped, tissue CO2 climbs to 130 per volume, then to 360 per volume when the neurons die and release their inventory. Glia take Waste damage (CO2 above 60 per volume) alongside Oxygen damage. The dying neurons also release O2, which lifts the last glia back above their O2 need for their final ticks, so the killing cause is Waste.
+- **Change (N8):** glia `CO2Crit` 12000 -> 80000.
+- **Result:** the line now records 10 neuron and 5 glia Oxygen deaths. C4 is unchanged: C4a has no neuron deaths, with breathing +90-110 % and heart +47-62 %; C4b takes 28/28/27 ticks. S01 runs 30 days on seeds 1-3 with no neuron or heart deaths. `cell-check.ps1` passes 104 of 104.
+
+## Second follow-up after merging `cell/integration` 3b73982
+
+### S07 exertion, C7a (N9)
+- **The graded CO2 sense is not viable.** S07 exertion produces no measurable CO2 rise in the blood, so a CO2 drive has nothing to grade on.
+- **Change: a feed-forward on the existing NeuralDrive channel. No new channel and no core change.**
+  - Vessel lining in a pool with a Demand signal adds drive 8 to the Brain (`VesselExertionDrive`).
+  - Brain neurons relay Brain drive between 60 and 260 to the Lung at 24 (`NeuronRelayToLung`).
+  - The upper bound keeps the relay off during the low-oxygen reflex, where the Heart relay already fires.
+  - `BreathWorkDriven` 16 -> 24.
+- **C7a (`ChallengeAdultTests`, Explicit):**
+
+  | seed | breathing | heart | C7 overall |
+  | --- | --- | --- | --- |
+  | 1 | 18 -> 23 | 16 -> 24 | passed |
+  | 2 | 10 -> 20 | 16 -> 24 | failed on C7b, C7c |
+  | 3 | 10 -> 20 | 16 -> 25 | failed on C7b |
+
+  The remaining C7 failures are:
+  - lactate rise during exertion (C7b);
+  - muscle damage without neurons (C7c).
+
+  Both come from muscle glycolysis (G/F).
+- **Unchanged:**
+  - C4a: breathing +160/+180/+210 %, heart +52/+62/+52 %, no neuron deaths.
+  - C4b: 27/27/27 ticks.
+  - S01 runs 30 days on seeds 1-3 with no neuron or heart deaths.
+
+### Brain lactate preference in a fast (N10, blocker)
+- **Brain glucose use in S02.** Seed 1, recipe net per tick:
+  - fed (ticks 1000-1300): 546;
+  - early fast (1600-1900): 516;
+  - glycogen gone (2000-2300): 272;
+  - after that (2400-2700): 10.
+
+  Glia are the user: without glia glucose uptake, all neurons die by tick 81.
+- **Three gates on glia glucose uptake were tried.** All are reverted (see N10):
+
+  | gate | early-fast brain glucose | other effect |
+  | --- | --- | --- |
+  | capillary lactate high | 514 | |
+  | glucose low and lactate high, 8000/4500 | 493 | |
+  | glucose low and lactate high, 9000/4000 | 461 | 8 neuron deaths in S01 seed 2 |
+- **Cause.**
+  - Arterial lactate stays at the fed 5400 for about 8 h into the fast.
+  - The brain's own capillary lactate is drawn to 4500-7500 in both fed and fasting states.
+  - Brain blood does not tell the brain it is fasting until arterial glucose is already falling.
+- **Needs G:** more ketone stand-in in the blood early in the fast.
+
+### Suite at 2328e4e
+- 107 tests: 105 pass, 2 fail. Both failures also fail at `cell/integration` 3b73982 itself, measured with the same numbers.
+  - `KidneyTissueO2FallsWhenRedCellMassFalls` (H) fails because its adult has no scenario (no meals) and the whole body starves by tick 1243 (`GasRestDriveProbe`).
+  - `SkeletalMuscle_WorksMoreOnDemand...` (G12) fails with rest 992, drive 833.
+

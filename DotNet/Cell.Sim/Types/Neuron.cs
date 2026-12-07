@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
         {
             t.Name = "Neuron"; t.Roles = Role.Neuron;
             t.Rule(R.NeuronMetabLactate).Rule(R.NeuronAbsorbLactate).Rule(R.NeuronAbsorbAmino).Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.NeuronRelayToHeart).Rule(R.NeuronSenseLowO2).Rule(R.NeuronSenseHighCO2)
+             .Rule(R.NeuronRelayToHeart).Rule(R.NeuronRelayToLung).Rule(R.NeuronSenseLowO2).Rule(R.NeuronSenseHighCO2)
              .Rule(Cell.Sim.Rules.IntegrationRules.NeuronBreathTone);
         }
     }
