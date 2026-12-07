@@ -31,7 +31,7 @@ if ($fail.Count -eq 0) {
 
 # 3. Guard: only Cellular Life paths differ from main (committed, staged, unstaged and untracked)
 Step 'guard against main'
-$allowed = @('DotNet/Cell.Sim/', 'DotNet/Cell.Run/', 'DotNet/Cell.Tests/', 'DotNet/Cell.sln', 'docs/cellular/', 'AgentScripts/cell-check.ps1', 'CLAUDE.md', 'README.md', '.gitignore')
+$allowed = @('DotNet/Cell.Sim/', 'DotNet/Cell.Run/', 'DotNet/Cell.Tests/', 'DotNet/Cell.sln', 'docs/cellular/', 'AgentScripts/cell-check.ps1', 'Viewer/', 'DotNet/Cell.Sim.Unity/', 'AgentScripts/viewer-sync.ps1', 'AgentScripts/viewer-check.ps1', 'CLAUDE.md', 'README.md', '.gitignore')
 $changed = @()
 $changed += & git -C $root diff --name-only 'main...HEAD'
 $changed += & git -C $root diff --name-only HEAD

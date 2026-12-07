@@ -16,6 +16,18 @@ TestResults/
 /[Ll]ogs/
 /[Uu]ser[Ss]ettings/
 
+# Unity viewer project (docs/cellular/VIEWER.md)
+/Viewer/[Ll]ibrary/
+/Viewer/[Tt]emp/
+/Viewer/[Ll]ogs/
+/Viewer/[Uu]ser[Ss]ettings/
+/Viewer/[Bb]uilds/
+/Viewer/obj/
+/Viewer/*.csproj
+/Viewer/*.sln
+/Viewer/Assets/Plugins/CellSim/*.dll
+/Viewer/Assets/Plugins/CellSim/*.pdb
+
 # Never commit anything derived from Sims 2 or local-only assets
 /LocalData/
 /LocalAssets/
