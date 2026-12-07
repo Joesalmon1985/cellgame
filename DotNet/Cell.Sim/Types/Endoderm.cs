@@ -17,6 +17,8 @@ namespace Cell.Sim.Types
              .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.EndoAlveolar).Rule(R.EndoGut).Rule(R.EndoLiver).Rule(R.EndoAlveolarLate)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
+            // LC16: the Life world adds pancreatic beta cells after the liver
+            foreach (var r in t.Rules) { t.LifeRules.Add(r); if (r.RuleId == R.EndoLiver) t.LifeRule(R.LifeEndoBeta); }
         }
     }
 }

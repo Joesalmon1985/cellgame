@@ -21,6 +21,6 @@ namespace Cell.Sim.Types
             foreach (var r in t.Rules) { int id = r.RuleId; if (id == R.HoldLowO2) t.LifeRule(R.LifeAngioLowO2).LifeRule(R.LifeAngioLowGlucose).LifeRule(R.LifeCardioLowO2).LifeRule(R.LifeCardioLowGlucose); if (System.Array.IndexOf(Buds, id) < 0) t.LifeRules.Add(r); else if (id == Buds[0]) foreach (var l in Life) t.LifeRule(l); }
         }
         static readonly int[] Buds = { R.MesoRedCell, R.MesoBloodStem, R.MesoHeart, R.MesoLymphocyte, R.MesoFibroblast, R.MesoVessel };
-        static readonly int[] Life = { R.LifeMesoVesselEarly, R.LifeMesoStem, R.LifeMesoHeart, R.LifeMesoLymph, R.LifeMesoFibro, R.LifeMesoVessel };
+        static readonly int[] Life = { R.LifeMesoVesselEarly, R.LifeMesoStem, R.LifeMesoHeart, R.LifeMesoLymph, R.LifeMesoFibro, R.LifeMesoVessel, R.LifeMesoKidney, R.LifeMesoMuscle, R.LifeMesoFat };
     }
 }

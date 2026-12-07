@@ -11,6 +11,17 @@ namespace Cell.Sim.Physiology
         static readonly int[] Passive = { S.O2, S.CO2, S.Water, S.Urea, S.Lactate };
 
 
+        static void Across(World w, int pa, long va, int pe, long ve, long rate)
+        {
+            for (int k = 0; k < Passive.Length; k++)
+            {
+                int s = Passive[k];
+                long a = w.PoolAmt[pa * World.PS + s], b = w.PoolAmt[pe * World.PS + s];
+                long f = ((a + b) * va / (va + ve) - a) * rate / 1024;   // into pool pa, toward equal concentration
+                w.PoolAmt[pa * World.PS + s] += f; w.PoolAmt[pe * World.PS + s] -= f;
+            }
+        }
+
         public void Step(World w)
         {
             int local = w.LocalOfCompSafe(Budget.CEmbryoOuter);
@@ -22,13 +33,17 @@ namespace Cell.Sim.Physiology
             long rate = (long)n * Budget.PlacentaConductance;
             if (rate > 1024) rate = 1024;
             if (rate > 0)
-                for (int k = 0; k < Passive.Length; k++)
+            {
+                Across(w, pt, vt, pe, ve, rate);
+                // LC16 (Life world, cord open): the fetal villous capillary blood faces the mother's blood across the same
+                // trophoblast layer, so the placental blood pool exchanges with the Maternal pool directly, not only through the
+                // intervillous fluid (which red cells, holding most of the blood's CO2, never reach).
+                if (w.Graph == Graph.Life && w.CordOpen)
                 {
-                    int s = Passive[k];
-                    long a = w.PoolAmt[pt * World.PS + s], b = w.PoolAmt[pe * World.PS + s];
-                    long f = ((a + b) * vt / (vt + ve) - a) * rate / 1024;   // into the tissue pool, toward equal concentration
-                    w.PoolAmt[pt * World.PS + s] += f; w.PoolAmt[pe * World.PS + s] -= f;
+                    int pb = 3 * local; long vb = w.PoolVol[pb];
+                    if (vb > 0) Across(w, pb, vb, pe, ve, rate);
                 }
+            }
             var wash = Budget.MaternalWashout1024;
             for (int s = 0; s < World.PS; s++)
             {

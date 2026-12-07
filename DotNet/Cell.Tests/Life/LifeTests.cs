@@ -103,6 +103,22 @@ namespace Cell.Tests.Life
         static bool HasOwnDivide(TypeDef d) { foreach (var r in d.Rules) if (Registry.Default.Rules.Get(r.RuleId).Fn == Fn.Divide) return true; return false; }
 
         [Test]
+        public void FoetalOrgansFormAndLungsStayFluidFilled()
+        {
+            // L2/LC16: kidney, skeletal muscle, fat and beta cells bud from the germ layers into their organs by day 12; the lung
+            // exchanges no gas with air while the cord is open; the blood-cell types stay within their fetal niche bound.
+            var s = Make(1);
+            Run(s, 12 * 1440);
+            var w = s.W;
+            Assert.That(w.CheckLedgers().Balanced);
+            foreach (var tt in new[] { Budget.TKidneyTubule, Budget.TSkeletalMuscle, Budget.TFatCell, Budget.TBetaCell, Budget.TLiverCell })
+                Assert.That(w.CountByType[tt], Is.GreaterThan(0), Registry.Default.TypeById[tt].Name + " present at day 12");
+            Assert.That(w.Ledger.Ext[(int)Iface.Air * S.Count + S.O2], Is.EqualTo(0), "no O2 from air before birth");
+            Assert.That(w.Ledger.Ext[(int)Iface.Air * S.Count + S.CO2], Is.EqualTo(0), "no CO2 to air before birth");
+            Assert.That((long)w.CountByType[Budget.TRedCell] * 1000, Is.LessThanOrEqualTo((long)Registry.Default.TypeById[Budget.TRedCell].B.Count * Budget.FetalBloodNichePermille + 1000 * Budget.ProgenitorBurst), "red cells within the fetal bound (one burst of slack)");
+        }
+
+        [Test]
         public void JuvenilesMature()
         {
             var s = Make(1);

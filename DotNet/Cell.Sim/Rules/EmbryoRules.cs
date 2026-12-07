@@ -28,7 +28,8 @@ namespace Cell.Sim.Rules
             LifeProgRedHypoxic = 579,
             LifeTrophoDivide = 576, LifeTrophoGrowAA = 577, LifeTrophoGrowFA = 578,
             LifeAngioLowO2 = 572, LifeAngioLowGlucose = 573, LifeCardioLowO2 = 574, LifeCardioLowGlucose = 575,
-            LifeEctoGlia = 543, LifeEctoNeuron = 544, LifeEctoSkin = 545;
+            LifeEctoGlia = 543, LifeEctoNeuron = 544, LifeEctoSkin = 545,
+            LifeMesoKidney = 546, LifeMesoMuscle = 547, LifeMesoFat = 548, LifeEndoBeta = 564;
         public const int EndoAlveolar = 560, EndoGut = 561, EndoLiver = 562, EndoAlveolarLate = 563;
 
         static Cond[] Window(int lo, int hi) => hi > 0 ? new[] { Cond.Ge(Op.Age, 0, lo), Cond.Lt(Op.Age, 0, hi) } : new[] { Cond.Ge(Op.Age, 0, lo) };
@@ -102,6 +103,11 @@ namespace Cell.Sim.Rules
             t.Add(Bud(LifeMesoLymph, "LifeMesoLymph", Budget.TLymphocyte, lm[3], lm[4]));
             t.Add(Bud(LifeMesoFibro, "LifeMesoFibro", Budget.TFibroblast, lm[4], lm[5]));
             t.Add(Bud(LifeMesoVessel, "LifeMesoVessel", Budget.TVesselLining, lm[5], 0));
+            // LC16 (L2): the late organs, open-ended after the vessel lining and tried in this order; a bud with no free niche
+            // falls through to the next rule (Differentiate fails without cost), so each organ fills to its design bound.
+            t.Add(Bud(LifeMesoKidney, "LifeMesoKidney", Budget.TKidneyTubule, lm[5], 0));
+            t.Add(Bud(LifeMesoMuscle, "LifeMesoMuscle", Budget.TSkeletalMuscle, lm[5], 0));
+            t.Add(Bud(LifeMesoFat, "LifeMesoFat", Budget.TFatCell, lm[5], 0));
             // LC9: shortage makes vessels (hypoxia-driven vasculogenesis): a mesoderm progenitor whose layer is short of O2 or glucose
             // buds vessel lining (before the shortage holds), placed only where an occupied organ's capillary bed is not saturated.
             t.Add(new Rule { Id = LifeAngioLowO2, Name = "LifeAngioLowO2", Fn = Fn.Differentiate, TargetType = Budget.TVesselLining, Burst = 1, AtpCost = 100, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.BudMinO2Conc) } });
@@ -122,6 +128,7 @@ namespace Cell.Sim.Rules
             t.Add(Bud(EndoAlveolar, "EndoAlveolar", Budget.TAlveolar, n[0], n[1]));
             t.Add(Bud(EndoGut, "EndoGut", Budget.TGutLining, n[1], n[2]));
             t.Add(Bud(EndoLiver, "EndoLiver", Budget.TLiverCell, n[2], 0));
+            t.Add(Bud(LifeEndoBeta, "LifeEndoBeta", Budget.TBetaCell, n[2], 0));   // LC16: pancreatic islets bud after the liver (Life world only)
             t.Add(Bud(EndoAlveolarLate, "EndoAlveolarLate", Budget.TAlveolar, n[1], 0));   // when gut lining or liver cell types are absent
         }
     }

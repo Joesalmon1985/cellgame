@@ -22,6 +22,15 @@ namespace Cell.Sim.Types
              .Rule(R.MuscleContractDriven)
              .Rule(R.MuscleTopUpFat).Rule(R.MuscleTopUpGlucose)
              .Rule(Cell.Sim.Rules.GasRules.BreatheRest).Rule(R.MuscleContractRest);
+            // LC16 (Life world): a growing (juvenile) muscle cell takes fuel before it builds body; in the adult order it alternates
+            // AbsorbAmino and MaintainBody and never reaches its glucose and fat uptake (an adult body is full, so the order is moot).
+            int[] build = { C.MaintainBodyAA, C.MaintainBodyFA, C.AbsorbAmino };
+            foreach (var r in t.Rules)
+            {
+                if (System.Array.IndexOf(build, r.RuleId) >= 0) continue;
+                t.LifeRules.Add(r);
+                if (r.RuleId == R.MuscleStoreGlycogen) foreach (var id in build) t.LifeRule(id);
+            }
         }
     }
 }
