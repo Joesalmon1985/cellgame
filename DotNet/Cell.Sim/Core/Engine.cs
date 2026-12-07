@@ -10,13 +10,14 @@ namespace Cell.Sim
         public int Slot, Quantum, AtpCost, Channel, TargetType, Burst, TargetLocal;
         public Target Target; public Recipe Recipe;
         public Recipe ByRecipe; public int ByQuantum;   // R32 (G25): by-product of own-pool Move work; null = none
+        public int Id; public bool Spec;                 // V1: rule id; specialist work under evolution (EvoConfig.SpecialistRules)
 
         public static CRule Compile(Rule r, int quantum, World w)
         {
             if (r.Conds.Length > 2) throw new InvalidOperationException("rule " + r.Id + ": at most 2 conditions");
             var c = new CRule
             {
-                Fn = r.Fn, NCond = r.Conds.Length, Slot = r.Slot, Quantum = quantum > 0 ? quantum : r.Quantum, AtpCost = r.AtpCost,
+                Id = r.Id, Fn = r.Fn, NCond = r.Conds.Length, Slot = r.Slot, Quantum = quantum > 0 ? quantum : r.Quantum, AtpCost = r.AtpCost,
                 Channel = r.Channel, TargetType = r.TargetType, Burst = r.Burst, Target = r.Target, TargetLocal = -1,
             };
             if (r.Conds.Length > 0) { c.Op0 = r.Conds[0].Op; c.I0 = r.Conds[0].Index; c.C0 = r.Conds[0].Cmp; c.V0 = r.Conds[0].Value; }
@@ -289,6 +290,7 @@ namespace Cell.Sim
                 for (int r = 0; r < rules.Length; r++)
                 {
                     if (!Holds(i, p, ref rules[r])) continue;
+                    if (rules[r].Spec && EvoOn && SkipSpecialist(i)) continue;   // V1: heritable specialist investment
                     if (Act(i, t, p, ref rules[r])) break;
                 }
                 if (CAlive[i] == 0) continue; // (an action never kills, but stay safe)
@@ -423,7 +425,7 @@ namespace Cell.Sim
                 case Op.Always: return true;
                 case Op.CellSlot: x = Inv[i * CS + idx]; break;
                 case Op.PoolConc: x = PoolVol[p] > 0 ? PoolAmt[p * PS + idx] * 1000 / PoolVol[p] : 0; break;
-                case Op.PoolSignal: x = PoolSig[p * NSig + idx]; break;
+                case Op.PoolSignal: x = PoolSig[p * NSig + idx]; if (EvoOn && idx == Sig.Crowding) x = x * CGene[i * Gene.Count + Gene.CrowdSense] / 1000; break;   // V1: heritable crowding sensitivity
                 case Op.Damage: x = CDamage[i]; break;
                 case Op.Age: x = CAge[i]; break;
                 case Op.BodyPermille: x = idx == 1 ? (long)Inv[i * CS + S.BodyAA] * 1000 / tBodyAA[CType[i]] : idx == 2 ? (long)Inv[i * CS + S.BodyFA] * 1000 / tBodyFA[CType[i]] : BodyPermille(i); break;
@@ -562,11 +564,13 @@ namespace Cell.Sim
 
         bool Divide(int i, int t, int b, int cost)
         {
-            if (Inv[b + S.BodyAA] < 2 * tBodyAA[t] || Inv[b + S.BodyFA] < 2 * tBodyFA[t] || Inv[b + S.ATP] < cost || FreeSlots == 0) return false;
+            if (Inv[b + S.BodyAA] < 2 * tBodyAA[t] || Inv[b + S.BodyFA] < 2 * tBodyFA[t] || Inv[b + S.ATP] < cost) return false;
+            if (FreeSlots == 0) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1: computational cap, counted apart
             PayAtp(b, cost);
             int d = AllocCell(t, CPool[i]);
             int db = d * CS;
             for (int s = 0; s < CS; s++) { int half = Inv[b + s] / 2; Inv[db + s] = half; Inv[b + s] -= half; }
+            if (EvoOn) Inherit(i, d, true);
             Ledger.Births[t]++;
             return true;
         }
@@ -586,7 +590,8 @@ namespace Cell.Sim
             }
             int n = r.Burst;
             long needAA = (long)tBodyAA[t] + (long)n * tBodyAA[tt], needFA = (long)tBodyFA[t] + (long)n * tBodyFA[tt];
-            if (Inv[b + S.BodyAA] < needAA || Inv[b + S.BodyFA] < needFA || Inv[b + S.ATP] < r.AtpCost || FreeSlots < n) return false;
+            if (Inv[b + S.BodyAA] < needAA || Inv[b + S.BodyFA] < needFA || Inv[b + S.ATP] < r.AtpCost) return false;
+            if (FreeSlots < n) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1
             PayAtp(b, r.AtpCost);
             int p = CPool[i];
             for (int k = 0; k < n; k++)
@@ -597,6 +602,7 @@ namespace Cell.Sim
                 Inv[db + S.BodyFA] = tBodyFA[tt]; Inv[b + S.BodyFA] -= tBodyFA[tt];
                 for (int s = 0; s < S.Count; s++) { int share = Inv[b + s] / (n + 1 - k); Inv[db + s] = share; Inv[b + s] -= share; }
                 Ledger.BurstBirths[tt]++;
+                if (EvoOn) Inherit(i, d, false);
             }
             return true;
         }

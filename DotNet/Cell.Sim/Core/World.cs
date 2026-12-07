@@ -237,6 +237,7 @@ namespace Cell.Sim
             int t = CType[i];
             CAlive[i] = 0; CLastCause[i] = (byte)cause; Live--; CountByType[t]--;
             Ledger.Deaths[t * CauseInfo.Count + (int)cause]++;
+            if (EvoOn) LinDeaths[CLineage[i] * CauseInfo.Count + (int)cause]++;
             freeStack[freeTop++] = i;
         }
 
@@ -301,6 +302,7 @@ namespace Cell.Sim
             for (int k = 0; k < Ledger.RecipeNet.Length; k++) Mix((ulong)Ledger.RecipeNet[k]);
             for (int k = 0; k < Ledger.Births.Length; k++) { Mix((ulong)Ledger.Births[k]); Mix((ulong)Ledger.BurstBirths[k]); Mix((ulong)Ledger.DiffIn[k]); Mix((ulong)Ledger.DiffOut[k]); }
             for (int k = 0; k < Ledger.Deaths.Length; k++) Mix((ulong)Ledger.Deaths[k]);
+            if (EvoOn) MixEvo(Mix);   // V1: M0 hashes unchanged
             return h;
         }
     }

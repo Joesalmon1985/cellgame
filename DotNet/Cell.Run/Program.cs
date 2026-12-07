@@ -27,6 +27,7 @@ namespace Cell.Run
                     case "report": return Report.Cmd(o);
                     case "ablate": return Ablate.Cmd(o);
                     case "all": return All.Cmd(o);
+                    case "evo": return Evo.Cmd(o);
                     default: return Usage();
                 }
             }
