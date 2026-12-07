@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
             t.Name = "BetaCell"; t.Roles = Role.None;
             t.Rule(R.BetaBurnGlucose).Rule(R.BetaTakeGlucose)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
-             .Rule(R.BetaSecreteInsulin).Rule(R.BetaSecreteBasal)
+             .Rule(R.BetaSecreteInsulin).Rule(R.BetaSecreteMid).Rule(R.BetaSecreteBasal).Rule(R.BetaSecreteTrickle)
              .Rule(R.BetaTopUp);
         }
     }

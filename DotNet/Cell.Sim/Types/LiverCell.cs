@@ -12,12 +12,15 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "LiverCell"; t.Roles = Role.None;
-            t.Rule(R.LiverBurnGlucoseFed).Rule(R.LiverBurnAmino).Rule(R.LiverBurnFat).Rule(R.LiverBurnGlucose).Rule(R.LiverUseGlycogen)
+            t.Rule(R.LiverBurnGlucoseFed).Rule(R.LiverBurnAmino).Rule(R.LiverBurnFat).Rule(R.LiverBurnGlucose).Rule(R.LiverUseGlycogen).Rule(R.LiverFeedGlucose).Rule(R.LiverBurnGlucoseSmall)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.LiverExportKetone).Rule(R.LiverTakeFattyKeto).Rule(R.LiverTakeFatty).Rule(R.LiverTakeAmino).Rule(R.LiverTakeLactate).Rule(R.LiverCori)
-             .Rule(R.LiverExportGlucose).Rule(R.LiverReleaseGlycogen).Rule(R.LiverExportGlucoseLow).Rule(R.LiverReleaseGlycogenLow)
+             .Rule(R.LiverExportGlucose)
+             .Rule(R.LiverReleaseGlycogenFast).Rule(R.LiverReleaseGlycogen).Rule(R.LiverReleaseGlycogenLow)
+             .Rule(R.LiverKeto)                                        // G3: ketone stand-in (Insulin low) whenever the release tiers rest (own tissue glucose at its ceiling).Rule(R.LiverExportGlucoseLow).Rule(R.LiverReleaseGlycogenCounter)
+             .Rule(R.LiverCoriFast)                                    // G11
              .Rule(Cell.Sim.Rules.IntegrationRules.LiverCoriFasting)   // I12
-             .Rule(R.LiverKeto).Rule(R.LiverGluconeo)
+             .Rule(R.LiverGluconeo)
              .Rule(R.LiverStoreGlycogen).Rule(R.LiverTakeGlucose)
              .Rule(R.LiverTopUpFat).Rule(R.LiverTopUpGlucose);
         }
