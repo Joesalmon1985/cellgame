@@ -5,6 +5,6 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | Time (7 Dec) | Head | Merged | Running | Next |
 |---|---|---|---|---|
 | 08:34 | (logistics-rts-sim) 40ac90d5 | branch unity/cellular-life created | none | P0 docs skeleton |
-| 08:47 | (logistics-rts-sim) c6388cad | P0 docs committed; push refused | K in wt-cell-k | wait for K |
-| 08:55 | — | owner moved the work to repo cellgame | K | re-home P0 and K |
+| 08:36 | (logistics-rts-sim) c6388cad | P0 docs committed; push refused | K in wt-cell-k | wait for K |
+| 08:38 | — | owner moved the work to repo cellgame | K | re-home P0 and K |
 | 08:39 | 65f3075 | P0 re-homed in cellgame; main + cellular-life pushed | K told to move to cellgame-k (cell/kernel), deadline 11:05 | wait for K, verify G1 |
