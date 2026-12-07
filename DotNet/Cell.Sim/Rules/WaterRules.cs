@@ -16,7 +16,7 @@ namespace Cell.Sim.Rules
         // ---- skin and fibroblast ----
         public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, RepairWound = 325;
         // ---- blood stem cell ----
-        public const int StemMakeProgenitor = 330, StemGrowAA = 331, StemGrowFA = 332;
+        public const int StemMakeProgenitor = 330, StemGrowAA = 331, StemGrowFA = 332, StemAbsorbAmino = 333;
         // ---- progenitor ----
         public const int ProgAbsorbGlucose = 340, ProgAbsorbAmino = 341, ProgAbsorbFatty = 342,
             ProgRedOnEpo = 343, ProgPhagocyteYoung = 344, ProgRedMid = 345, ProgPlateletOld = 346,
@@ -56,6 +56,9 @@ namespace Cell.Sim.Rules
             // blood stem cell: when the marrow has a gap (a progenitor died), gather a second body and divide asymmetrically:
             // one progenitor daughter, the stem keeps its type (self-renewal)
             t.Add(new Rule { Id = StemMakeProgenitor, Name = "StemMakeProgenitor", Fn = Fn.Differentiate, TargetType = Budget.TProgenitor, Burst = 1, AtpCost = 20, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
+            // stems take amino acids from the marrow capillary across their own wall: a small, shared supply, so stems that
+            // are earlier in the marrow's order gather first and the stems do not all become ready in the same tick
+            t.Add(new Rule { Id = StemAbsorbAmino, Name = "StemAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.PairedPool, Quantum = 100, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 50) } });
             t.Add(new Rule { Id = StemGrowAA, Name = "StemGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 10, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
             t.Add(new Rule { Id = StemGrowFA, Name = "StemGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
 
@@ -70,7 +73,7 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = ProgPlateletOld, Name = "ProgPlateletOld", Fn = Fn.Differentiate, TargetType = Budget.TPlatelet, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.ProgRedUntilAge), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
             t.Add(new Rule { Id = ProgGrowFA, Name = "ProgGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, Budget.ProgFaCapPermille) } });
             t.Add(new Rule { Id = ProgGrowAAEpo, Name = "ProgGrowAAEpo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Epo, Budget.EpoBurstLevel), Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
-            t.Add(new Rule { Id = ProgGrowAA, Name = "ProgGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 30, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
+            t.Add(new Rule { Id = ProgGrowAA, Name = "ProgGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 27, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
         }
     }
 }

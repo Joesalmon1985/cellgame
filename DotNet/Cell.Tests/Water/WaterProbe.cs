@@ -15,7 +15,8 @@ namespace Cell.Tests.Water
         public void Probe()
         {
             int days = int.TryParse(Environment.GetEnvironmentVariable("WATER_PROBE_DAYS"), out var d) ? d : 3;
-            var w = WaterFixture.Build(1);
+            long o2 = long.TryParse(Environment.GetEnvironmentVariable("WATER_PROBE_O2"), out var o) ? o : WaterFixture.ArterialO2PerVol;
+            var w = WaterFixture.Build(1, true, o2);
             var sim = new Simulation(w, null);
             var sb = new StringBuilder();
             long w0 = WaterMeasure.BodyWater(w), u0 = WaterMeasure.VenousUrea(w);

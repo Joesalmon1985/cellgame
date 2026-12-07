@@ -12,7 +12,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "BloodStem";
-            t.Rule(R.GlucoseOxLow, 20).Rule(R.FatOxLow).Rule(C.AbsorbGlucose).Rule(C.AbsorbFatty).Rule(C.AbsorbAmino)
+            t.Rule(R.GlucoseOxLow, 20).Rule(R.FatOxLow).Rule(C.AbsorbGlucose).Rule(C.AbsorbFatty).Rule(R.StemAbsorbAmino)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.StemMakeProgenitor).Rule(R.StemGrowFA).Rule(R.StemGrowAA);
         }

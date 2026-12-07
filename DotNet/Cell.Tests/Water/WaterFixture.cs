@@ -125,7 +125,7 @@ namespace Cell.Tests.Water
         /// <summary>Arterial O2 per volume unit held by the gas clamp (stands in for red-cell carriage from the lung).</summary>
         public const long ArterialO2PerVol = 25;
 
-        public static World Build(ulong seed, bool clamps = true)
+        public static World Build(ulong seed, bool clamps = true, long arterialO2PerVol = ArterialO2PerVol)
         {
             var r = Reg;
             var fb = new FixtureBuilder(r, Graph.Adult, seed, 6000);
@@ -134,16 +134,16 @@ namespace Cell.Tests.Water
                 fb.PlaceFromBudget(r.TypeById[id].B, id);
             fb.PlaceFromBudget(r.TypeBudgets[Budget.TVesselLining], WaterTestTypes.Vessel);
             var w = fb.Build();
-            if (clamps) AddClamps(w);
+            if (clamps) AddClamps(w, arterialO2PerVol);
             return w;
         }
 
-        public static void AddClamps(World w)
+        public static void AddClamps(World w, long arterialO2PerVol = ArterialO2PerVol)
         {
             int art = w.BloodPool(Budget.CArterial);
             long vol = w.PoolVol[art];
             w.TestBoundaries.Add(new PumpClamp(20));
-            w.TestBoundaries.Add(new PoolClamp(art, S.O2, ArterialO2PerVol * vol));
+            w.TestBoundaries.Add(new PoolClamp(art, S.O2, arterialO2PerVol * vol));
             w.TestBoundaries.Add(new PoolClamp(art, S.CO2, 10 * vol));
             w.TestBoundaries.Add(new PoolClamp(art, S.Glucose, 10 * vol));
             w.TestBoundaries.Add(new PoolClamp(art, S.AminoAcid, 6 * vol));
