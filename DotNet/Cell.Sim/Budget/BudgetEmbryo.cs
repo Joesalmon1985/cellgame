@@ -102,6 +102,8 @@ namespace Cell.Sim
         public const int LifeRedO2Conc = 14000;
         /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
         /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
+        /// <summary>LC19: the pool fatty-acid concentration below which a Life kidney tubule does not take fatty acid (as FatTakeFatty).</summary>
+        public const int LifeFattyUptakeFloorConc = 1000;
         /// <summary>LC19: stored fat a Life fat cell keeps for itself when unfed (its upkeep is 35 ATP a tick).</summary>
         public const int LifeFatCellReserve = 40000;
         /// <summary>LC19 appetite: an ad-libitum meal is eaten at this permille of its fuels with no stored fat, falling linearly to

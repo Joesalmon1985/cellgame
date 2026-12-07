@@ -10,7 +10,7 @@ namespace Cell.Sim.Rules
         public const int FatOxLow = 300, GlucoseOxLow = 301, LactateOxLow = 308, SmallAbsorbLactate = 309;
         // ---- kidney tubule fuel (large ATP buffer) ----
         public const int KidneyFatOx = 302, KidneyGlucoseOx = 303, KidneyAminoOx = 304,
-            KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307, KidneyLactateOx = 318, KidneyAbsorbLactate = 319;
+            KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307, KidneyLactateOx = 318, KidneyAbsorbLactate = 319, LifeKidneyAbsorbFatty = 326;
         // ---- kidney work ----
         public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315, KidneyEpoMid = 316, KidneyEpoMild = 317;
         // ---- skin and fibroblast ----
@@ -40,6 +40,10 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = KidneyAminoOx, Name = "KidneyAminoOx", Fn = Fn.Metabolise, Recipe = Budget.RAminoOx, Quantum = 150, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpAmino), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
             t.Add(new Rule { Id = KidneyAbsorbGlucose, Name = "KidneyAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1000, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300) } });
             t.Add(new Rule { Id = KidneyAbsorbFatty, Name = "KidneyAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 100) } });
+            // LC19 (Life world): fatty-acid uptake only from a pool that holds some (as the fat cells' uptake). Fed, with high insulin, the
+            // fat cells strip the blood of fatty acid; the adult rule then succeeded on crumbs every tick, never reached glucose uptake,
+            // and the tubules ran out of fuel (kidney failure after refeeding, and at glucose about 42,000).
+            t.Add(new Rule { Id = LifeKidneyAbsorbFatty, Name = "LifeKidneyAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 100), Cond.Ge(Op.PoolConc, S.FattyAcid, Budget.LifeFattyUptakeFloorConc) } });
             t.Add(new Rule { Id = KidneyAbsorbAmino, Name = "KidneyAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 600) } });
             // H7 fasting fallback (kidney): lactate after fat, glucose and amino acids
             t.Add(new Rule { Id = KidneyLactateOx, Name = "KidneyLactateOx", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 200, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpAmino), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });

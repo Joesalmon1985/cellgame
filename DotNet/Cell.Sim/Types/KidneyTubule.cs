@@ -19,6 +19,7 @@ namespace Cell.Sim.Types
              .Rule(R.KidneyEpo).Rule(R.KidneyEpoMid).Rule(R.KidneyEpoMild)
              .Rule(R.ExcreteUrea).Rule(R.ExcreteMineral).Rule(R.ShedWater)
              .Rule(R.ReclaimUrea).Rule(R.ReclaimMineral);
+            foreach (var r in t.Rules) t.LifeRule(r.RuleId == R.KidneyAbsorbFatty ? R.LifeKidneyAbsorbFatty : r.RuleId, r.Quantum);   // LC19
         }
     }
 }
