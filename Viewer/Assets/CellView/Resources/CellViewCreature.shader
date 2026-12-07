@@ -141,12 +141,24 @@ Shader "CellView/Creature"
                 p.y += headW * 0.03 * isk(kind, 7) * env;                                                               // signal: head up
                 p.z += 0.2 * isk(kind, 9) * env;                                                                        // defend: lunge
                 // divide (L1): the mother swells, stretches along her flank axis (x) and forms a waist in the middle
-                float dv = isk(kind, 11) * env;
-                p *= 1.0 + 0.12 * dv;
-                p.x *= 1.0 + 0.45 * dv;
-                float waist = dv * exp(-p.x * p.x * 40.0);
-                p.yz *= 1.0 - 0.38 * waist;
-                p.x += isk(kind, 11) * 0.03 * env * sin(t * 9.0);
+                // D posture from the real record of specialist work (P4.w = CreaturePopulation.Generous, -1 = no record):
+                // generous creatures stand tall and open-handed, palms out; free riders hunch over their belly, arms wrapped round it
+                float hasRec = P4.w >= 0.0 ? 1.0 : 0.0;
+                float gen = saturate(P4.w) * hasRec, mean = (1.0 - saturate(P4.w)) * hasRec;
+                p.x += arm * 0.07 * gen; p.y += aArm * 0.05 * gen; p.z += aArm * 0.05 * gen;      // arms open, held out
+                p.y += headW * 0.025 * gen;                                                         // chin up
+                p.x -= arm * 0.13 * mean; p.z += aArm * 0.07 * mean; p.y -= aArm * 0.04 * mean;    // arms wrapped round the belly
+                p.z += v.vertex.y * 0.14 * mean; p.y -= headW * 0.05 * mean; p.y *= 1.0 - 0.08 * mean;   // hunched, head down
+                // V6.3: no stretching or pinching of the mother's own mesh (it tore the head): she swells smoothly, the flank facing
+                // the bud (P4.yz, local x/z) rounds out under the arm line, the head and face are masked out; the daughter instance
+                // grows as a rounded bud on that flank and separates (CreaturePopulation), so the waist is the gap between two bodies
+                float dv = isk(kind, 11) * smoothstep(0.0, 0.35, saturate(prog)) * (1.0 - smoothstep(0.75, 1.0, saturate(prog)));
+                float faceM = saturate(headW * 3.0 + eyeM + abs(brow) * 4.0 + lid * 4.0 + jaw * 4.0 + abs(corner) * 4.0 + ear * 4.0);
+                float bodyM = 1.0 - faceM;
+                float2 bd = P4.yz;
+                float facing = dot(bd, bd) > 0.01 ? saturate(dot(normalize(n.xz + 1e-4), bd)) : 0.0;
+                p += n * dv * bodyM * (0.035 + 0.11 * facing * facing * saturate(0.6 - v.vertex.y * 0.4));
+                p.y += dv * 0.012 * sin(t * 2.2 + ph);
                 // contraction work (Move on the own pool: heart beat, breathing, muscle): the whole body squeezes, by real work strength
                 float sq = isk(kind, 6) * env * (0.35 + 0.65 * saturate(P4.x));
                 p.xz *= 1.0 - 0.16 * sq; p.y *= 1.0 + 0.08 * sq;

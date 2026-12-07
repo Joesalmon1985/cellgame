@@ -70,6 +70,13 @@ namespace CellView.EditorTools
         static string TypeName(int t) => app.Host.W.Reg.TypeById[t] != null ? app.Host.W.Reg.TypeById[t].Name : "type " + t;
         static string RuleName(int r) => r >= 0 && app.Host.W.Reg.Rules.Has(r) ? app.Host.W.Reg.Rules.Get(r).Name : "-";
         static string PoolName(int pool) => pool < 0 ? "-" : app.Layout.Regions[pool / 3].Name + "." + "BTE"[pool % 3];
+        /// <summary>Red-cell trip stage of a pool: 0 venous trunk, 1 lung blood, 2 arterial trunk, 3 another organ's blood, -1 other.</summary>
+        static int Cls(int pool)
+        {
+            if (pool < 0 || pool % 3 != 0) return -1;
+            string r = app.Layout.Regions[pool / 3].Name;
+            return r == "Venous" ? 0 : r == "Lung" ? 1 : r == "Arterial" ? 2 : r == "Heart" ? -1 : 3;
+        }
 
         /// <summary>Plays `seconds` at the current speed with the camera on focus(); a thumbnail every `every` seconds into a
         /// contact sheet (with a line from note()), every second frame into video_name/ (15 frames a second).</summary>
@@ -189,14 +196,30 @@ namespace CellView.EditorTools
                     "BurstBirth events tick " + w.Tick + ": progenitor uid " + mu + " (rule " + RuleName(o.LastRule[m]) + "), " + litter + " daughters of " + TypeName(p.SlotType[b]) + " in " + PoolName(p.SlotPool[b]));
             }
             // a red cell loading O2 in the lung loop and unloading it in an organ loop
-            int red = -1;
-            for (int s = 0; s < p.Cap && red < 0; s++) if (p.Active[s] != 0 && p.SlotType[s] == Budget.TRedCell && !p.Travelling(s) && p.At[s].Kind == PlaceKind.Branch && p.At[s].Region == 1) red = s;
-            for (int s = 0; s < p.Cap && red < 0; s++) if (p.Active[s] != 0 && p.SlotType[s] == Budget.TRedCell && !p.Travelling(s) && p.At[s].Kind == PlaceKind.Loop && p.At[s].Region != app.Routes.LungLocal) red = s;
-            if (red < 0) fails.AppendLine("no red cell resting in an organ loop");
+            // scan flat out for a red cell that really goes venous -> lung -> arterial -> organ within 30 ticks, then replay the world
+            // (deterministic) to the start of that trip and follow it at x1 (about a tick a second), so loading and unloading both show
+            int red = -1, t0 = w.Tick, tEnd = -1; long ru = -1;
+            {
+                var stage = new int[p.Cap]; var uid0 = new long[p.Cap];
+                for (int s = 0; s < p.Cap; s++) { uid0[s] = p.Active[s] != 0 && p.SlotType[s] == Budget.TRedCell ? p.SlotUid[s] : -1; stage[s] = uid0[s] >= 0 && Cls(p.SlotPool[s]) == 0 ? 1 : 0; }
+                for (int i = 0; i < 30 && ru < 0; i++)
+                {
+                    app.AdvanceTicks(1); p = app.Pop;
+                    for (int s = 0; s < p.Cap && ru < 0; s++)
+                    {
+                        if (stage[s] == 0 || p.Active[s] == 0 || p.SlotUid[s] != uid0[s]) continue;
+                        if (Cls(p.SlotPool[s]) == stage[s]) stage[s]++;
+                        if (stage[s] == 4) { ru = uid0[s]; tEnd = w.Tick; }
+                    }
+                }
+                if (ru >= 0) { Open("M0-reference", t0); p = app.Pop; o = app.Host.Obs; w = app.Host.W; red = SlotOf(ru); }
+            }
+            if (red < 0) fails.AppendLine("no red cell found going venous -> lung -> arterial -> organ within 30 ticks");
             else
             {
-                long ru = p.SlotUid[red];
-                Seq("redcell_o2", 28f, 1f, () => { int s = SlotOf(ru); return s >= 0 ? p.Pos[s] + Vector3.up * 0.3f : Vector3.zero; }, 7f, 35f, 40f,
+                Speed(1f);
+                fig.AppendLine("redcell_o2: uid " + ru + " goes venous -> lung -> arterial -> organ between ticks " + t0 + " and " + tEnd + " (flat-out scan, then replay)");
+                Seq("redcell_o2", tEnd - t0 + 6f, 1f, () => { int s = SlotOf(ru); return s >= 0 ? p.Pos[s] + Vector3.up * 0.3f : Vector3.zero; }, 7f, 35f, 40f,
                     () => { int s = SlotOf(ru); return s < 0 ? "-" : "shown " + PoolName(p.DispPool[s]) + ", kernel " + PoolName(p.SlotPool[s]) + ", Inv[O2] " + w.Inv[s * World.CS + S.O2] + ", " + p.AnimLabel(s); },
                     "red cell uid " + ru + ": passive O2 exchange (World.Inv[O2] change between ticks), blue motes in when it rises, out to the tissue when it falls");
             }
@@ -280,11 +303,15 @@ namespace CellView.EditorTools
 
         // ------------------------------------------------------------ E02-spec0: the gut free rider, from day 1 to failure
 
+        static int Held(World w, int s) => w.Inv[s * World.CS + S.Glucose] + w.Inv[s * World.CS + S.AminoAcid] + w.Inv[s * World.CS + S.FattyAcid];
+
         static void FreeRider()
         {
-            Open("E02-spec0", 150);
+            Open("E02-spec0", 60);
             var p = app.Pop; var w = app.Host.W;
-            // gut absorption: a reference cell beside a free rider
+            // build each creature's real record of specialist work (CreaturePopulation.Generous) tick by tick
+            for (int t = 0; t < 90; t++) { app.AdvanceTicks(1); p = app.Pop; }
+            // gut absorption: a generous reference cell beside a free rider, both with a record
             int a = -1, b = -1, nRef = 0, nFree = 0, nExp = 0;
             for (int t = 0; t < 120 && b < 0; t++)
             {
@@ -294,12 +321,11 @@ namespace CellView.EditorTools
                     if (p.Active[s] == 0 || p.SlotType[s] != Budget.TGutLining) continue;
                     if (w.CLineage[s] != 1) { if (t == 0) nFree++; continue; }
                     if (t == 0) nRef++;
-                    int lr = app.Host.Obs.LastRule[s];
-                    if (lr < 230 || lr > 233) continue;                // a reference cell that is exporting now
+                    if (p.Generous[s] < 0.6f) continue;               // a reference cell with a generous record
                     nExp++;
                     float best = 1e9f;
                     for (int k = 0; k < p.Cap; k++)
-                        if (p.Active[k] != 0 && p.SlotType[k] == Budget.TGutLining && w.CLineage[k] != 1)
+                        if (p.Active[k] != 0 && p.SlotType[k] == Budget.TGutLining && w.CLineage[k] != 1 && p.Generous[k] >= 0f && p.Generous[k] < 0.3f)
                         { float d = (p.Pos[k] - p.Pos[s]).sqrMagnitude; if (d < best && d < 16f) { best = d; a = s; b = k; } }
                 }
             }
@@ -310,10 +336,10 @@ namespace CellView.EditorTools
                 long ua = p.SlotUid[a], ub = p.SlotUid[b];
                 int ea = 0, eb = 0;
                 p.Fx.Log = (s, rule, what) => { if (rule >= 230 && rule <= 233) { if (p.SlotUid[s] == ua) ea++; else if (p.SlotUid[s] == ub) eb++; } };
-                Speed(0.25f);
+                Speed(1f);     // x1: about one tick a second, so exports (several per minute per reference cell) fall in the window
                 var at = (p.Pos[a] + p.Pos[b]) * 0.5f + Vector3.up * 0.4f;
-                Seq("gut_pair", 24f, 1f, () => at, 5.5f, 20f, 32f,
-                    () => { int sa = SlotOf(ua), sb = SlotOf(ub); return "reference " + (sa < 0 ? "-" : RuleName(app.Host.Obs.LastRule[sa]) + " glucose " + w.Inv[sa * World.CS + S.Glucose]) + " exports " + ea + " | free rider " + (sb < 0 ? "-" : RuleName(app.Host.Obs.LastRule[sb]) + " glucose " + w.Inv[sb * World.CS + S.Glucose]) + " exports " + eb; },
+                Seq("gut_pair", 30f, 1f, () => at, 5.5f, 20f, 32f,
+                    () => { int sa = SlotOf(ua), sb = SlotOf(ub); return "reference " + (sa < 0 ? "-" : RuleName(app.Host.Obs.LastRule[sa]) + " held G+AA+FA " + Held(w, sa) + " record " + F(p.Generous[sa])) + " exports " + ea + " | free rider " + (sb < 0 ? "-" : RuleName(app.Host.Obs.LastRule[sb]) + " held G+AA+FA " + Held(w, sb) + " record " + F(p.Generous[sb])) + " exports " + eb; },
                     "E02-spec0 tick " + w.Tick + ": reference gut cell uid " + ua + " (lineage 1, specialist 1000) beside free rider uid " + ub + " (lineage 2, specialist 0); export particles only for GutExport* rules that fired");
                 p.Fx.Log = null;
                 fig.AppendLine("gut_pair export bursts: reference " + ea + ", free rider " + eb);
@@ -330,7 +356,7 @@ namespace CellView.EditorTools
                 p.FxRange = 1e9f;
                 Speed(1f);
                 for (int i = 0; i < 30 * 6; i++) app.Frame(1f / 30f);
-                p.Fx.Log = null; p.FxRange = 70f;
+                p.Fx.Log = null; p.FxRange = 55f;
                 long fat = 0; int fatN = 0, gutRef = 0, gutFree = 0;
                 for (int s = 0; s < w.High; s++)
                 {

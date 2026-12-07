@@ -103,12 +103,21 @@ namespace CellView
         /// <summary>Camera position of the last renderer fill (effects thin out with distance).</summary>
         public Vector3 Eye;
         /// <summary>No particles beyond this camera distance; half as many beyond 60% of it.</summary>
-        public float FxRange = 70f;
+        public float FxRange = 55f;     // F: particles only for creatures within the renderer's near detail (CreatureRenderer.LodDistance)
         int[] prevO2;                          // World.Inv[O2] at the last sync (light cells: passive exchange)
         readonly int[] litterTick, litterCount; readonly byte[] litterIdx;
         public readonly float[] BodyScale;        // ScaleOf at the last sync (kernel body material)
         public readonly float[] BudStart, BudDur;   // birth bud: animation time it starts (after the litter stagger), -1 none
         public readonly Vector3[] BudFrom;          // where the bud forms on the mother's flank
+        public readonly Vector2[] BudDir;           // mother: local (x, z) direction of her latest bud (the flank that bulges)
+        /// <summary>D: the creature's real recent record of specialist work: an average over its observed opportunities, 1 for each
+        /// specialist rule it fired (Observer.LastRule in SpecRules at a new LastTick), 0 for each one it skipped (Observer.SkippedSpec).
+        /// -1 until the first observation. Drives the open-handed / hunched posture.</summary>
+        public readonly float[] Generous;
+        /// <summary>Specialist rules of the running preset (EvoPreset.Evo.SpecialistRules); null outside evolution runs.</summary>
+        public System.Collections.Generic.ICollection<int> SpecRules;
+        public const float GenerousRate = 0.3f;     // weight of the newest opportunity in the running record
+        public static float NextGenerous(float g, bool done) => g < 0f ? (done ? 1f : 0f) : g + ((done ? 1f : 0f) - g) * GenerousRate;
         public readonly byte[] BurstBorn;           // 1 = born in a burst (BurstBirth event: shed by a progenitor), 0 = division
         public long[] DeathsByCause = new long[CauseInfo.Count];
         public long Plugs;
@@ -150,7 +159,7 @@ namespace CellView
             spawnFromParent = new byte[Cap]; spawnPos = new Vector3[Cap]; prevPos = new Vector3[Cap]; snapped = new byte[Cap];
             bornUid = new long[Cap]; bornPool = new int[Cap];
             prevO2 = new int[Cap]; litterTick = new int[Cap]; litterCount = new int[Cap]; litterIdx = new byte[Cap];
-            BodyScale = new float[Cap]; BudStart = new float[Cap]; BudDur = new float[Cap]; BudFrom = new Vector3[Cap]; BurstBorn = new byte[Cap];
+            BodyScale = new float[Cap]; BudStart = new float[Cap]; BudDur = new float[Cap]; BudFrom = new Vector3[Cap]; BudDir = new Vector2[Cap]; Generous = new float[Cap]; BurstBorn = new byte[Cap];
             for (int i = 0; i < Cap; i++) { SlotUid[i] = -1; MorphFrom[i] = -1; DisStart[i] = -1f; bornUid[i] = -1; BudStart[i] = -1f; litterTick[i] = -1; }
             int maxComp = 0; foreach (var r in layout.Regions) maxComp = Mathf.Max(maxComp, r.CompId);
             compLocal = new int[maxComp + 1];
@@ -250,6 +259,7 @@ namespace CellView
                             var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                             float hm = HeightOf(SlotType[m]);
                             BudFrom[ev.Slot] = Pos[m] + dir * (0.22f * hm);
+                            float th = a + Yaw[m] * Mathf.Deg2Rad; BudDir[m] = new Vector2(Mathf.Cos(th), Mathf.Sin(th));
                             spawnPos[ev.Slot] = Pos[m] + dir * (0.62f * hm + 0.25f);
                         }
                         Queue.Push(ev.Slot, AnimKind.Birth, new PendingAnim { AtTick = ev.Tick, A = ev.OtherSlot, B = ev.Pool, Queued = Time });
@@ -381,6 +391,7 @@ namespace CellView
                     {
                         SeenTick[s] = lt;
                         var k = (ActKind)(byte)O.LastFn[s];
+                        if (lt >= 0 && SpecRules != null && SpecRules.Contains(O.LastRule[s])) Generous[s] = NextGenerous(Generous[s], true);
                         if (lt >= 0 && k != ActKind.None && k != ActKind.Divide && k != ActKind.Differentiate)
                             Queue.Push(s, GestureOf(k), new PendingAnim { AtTick = lt, A = (int)k, B = O.LastRule[s], Queued = Time });
                     }
@@ -390,6 +401,7 @@ namespace CellView
                     prevO2[s] = o2;
                     if (d2 != 0 && IsExchanger(SlotType[s]) && Mathf.Abs(d2) * 12 >= O2Design(SlotType[s]))
                         Queue.Push(s, d2 > 0 ? AnimKind.Acquire : AnimKind.Release, new PendingAnim { AtTick = now, A = d2 > 0 ? (int)ActKind.Absorb : (int)ActKind.Transport, B = ActivityTable.ExchangeO2, C = d2, Queued = Time });
+                    if (sk != SeenSkip[s] && sk >= 0) Generous[s] = NextGenerous(Generous[s], false);
                     if (sk != SeenSkip[s]) { SeenSkip[s] = sk; if (sk >= 0 && sk >= lt) Queue.Push(s, AnimKind.Specialist, new PendingAnim { AtTick = sk, A = (int)ActKind.Shrug, B = -1, Queued = Time }); }
                 }
                 BodyScale[s] = ScaleOf(s);
@@ -425,7 +437,7 @@ namespace CellView
             Lateral[s] = Noise.U01(uid, 13U) * 2f - 1f; Phase[s] = Noise.U01(uid, 14U) * 6.2831853f;
             Yaw[s] = Noise.U01(uid, 15U) * 360f; Speed[s] = 0f; Pitch[s] = 0f; GaitPhase[s] = 0f;
             Act[s] = ActKind.None; MorphFrom[s] = -1;
-            SeenTick[s] = O.LastTick[s]; SeenSkip[s] = O.SkippedSpec[s];
+            SeenTick[s] = O.LastTick[s]; SeenSkip[s] = O.SkippedSpec[s]; Generous[s] = -1f;
             LegCount[s] = 0; DisStart[s] = -1f; latOff[s] = Vector2.zero; BudStart[s] = -1f;
             prevO2[s] = W.Inv[s * World.CS + S.O2]; BodyScale[s] = ScaleOf(s);
             int pool = W.CPool[s];
