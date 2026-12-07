@@ -19,11 +19,42 @@ namespace Cell.Sim
         /// <summary>Drinks: ticks within the day, equal shares of DailyWater.</summary>
         public static readonly int[] DrinkTicks = { 420, 600, 750, 900, 1140, 1300 };
 
-        public static readonly CompBudget Gut = new CompBudget { Id = CGut, Name = "Gut", BloodVol = 300, TissueVol = 400, ExteriorVol = 2000, VesselShare = 200, CapRate = 512, DesignVessels = 5, Capacity = 60, BloodStart = Plasma(300), TissueStart = Interstitial(400),
+        // ---- Fuel-loop thresholds read by FuelRules (B1-B6 in DECISIONS). Concentrations are PoolConc units
+        // (amount * 1000 / volume): standard plasma glucose 10/vol = 10000, fatty acid 2/vol = 2000, amino acid 6/vol = 6000.
+        /// <summary>Beta cells secrete Insulin in two tiers read from their own tissue glucose: fed (at or above FuelGlucoseHigh,
+        /// FuelInsulinPerAction) and basal (at or above FuelGlucoseBasal, FuelInsulinBasalPerAction). Below basal glucose they
+        /// stop, Insulin decays, and the liver releases glucose (a one-hormone stand-in for glucagon).</summary>
+        public const int FuelGlucoseHigh = 11000, FuelGlucoseBasal = 9000;
+        public const int FuelInsulinPerAction = 4000, FuelInsulinBasalPerAction = 400;
+        /// <summary>Insulin in a tissue pool at or above FuelInsulinFed: fed (store glycogen and fat, burn glucose first, no lipolysis).
+        /// Below FuelInsulinBasal: glucose is low (liver releases glycogen, exports glucose, makes glucose from amino acids).
+        /// Since R11 (decay rounds up) Insulin reaches 0 when beta cells stop secreting.</summary>
+        public const int FuelInsulinFed = 500, FuelInsulinBasal = 60;
+        /// <summary>Liver takes up glucose above this tissue glucose (fed).</summary>
+        public const int FuelGlucoseTake = 10500;
+        /// <summary>Muscle, fat and gut lining take glucose from their pool only at or above this (glucose sparing in fasting).</summary>
+        public const int FuelGlucoseUptakeFloor = 7000;
+        /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
+        public const int GutGlucoseFloor = 3000;
+        /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
+        public const int FuelFattyRelease = 30000;
+        /// <summary>Glycogen per cell above which liver and muscle stop storing.</summary>
+        public const int LiverGlycogenCap = 100000, MuscleGlycogenCap = 24000;
+        /// <summary>Neural drive level in a muscle's pool at or above which it contracts harder (breathing reflex, exertion).</summary>
+        public const int MuscleDriveLevel = 20;
+        /// <summary>Ketone stand-in (B13-B15): once its glycogen is below FuelKetoGlycogen (fasting), the liver takes fatty acid
+        /// (when Insulin is low) and runs KetoStandIn (fatty acid -> 5 lactate) while its tissue pool lactate is below
+        /// FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
+        public const int FuelKetoTarget = 12000, FuelKetoQuantum = 400, FuelKetoGlycogen = 1000;
+        /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone
+        /// target, so the ketone stand-in is never turned back into glucose (no fat-to-glucose path, B14).</summary>
+        public const int FuelCoriLactate = 2 * FuelKetoTarget;
+
+        public static readonly CompBudget Gut = new CompBudget { Id = CGut, Name = "Gut", BloodVol = 135, TissueVol = 400, ExteriorVol = 2000, VesselShare = 90, CapRate = 512, DesignVessels = 5, Capacity = 80, BloodStart = Plasma(135), TissueStart = Interstitial(400),
             ExteriorStart = new long[] { S.Glucose, 300000, S.AminoAcid, 100000, S.FattyAcid, 50000, S.Water, 3000000, S.Mineral, 5000 } }; // lumen holds the last meal at tick 0
-        public static readonly CompBudget Liver = new CompBudget { Id = CLiver, Name = "Liver", BloodVol = 105, TissueVol = 600, VesselShare = 70, CapRate = 512, DesignVessels = 5, Capacity = 20, BloodStart = Plasma(105), TissueStart = Interstitial(600) };
-        public static readonly CompBudget Muscle = new CompBudget { Id = CMuscle, Name = "Muscle", BloodVol = 270, TissueVol = 1500, VesselShare = 180, CapRate = 384, DesignVessels = 6, Capacity = 40, BloodStart = Plasma(270), TissueStart = Interstitial(1500) };
-        public static readonly CompBudget Fat = new CompBudget { Id = CFat, Name = "Fat", BloodVol = 75, TissueVol = 800, VesselShare = 50, CapRate = 256, DesignVessels = 4, Capacity = 40, BloodStart = Plasma(75), TissueStart = Interstitial(800) };
+        public static readonly CompBudget Liver = new CompBudget { Id = CLiver, Name = "Liver", BloodVol = 300, TissueVol = 600, VesselShare = 200, CapRate = 1024, DesignVessels = 5, Capacity = 20, BloodStart = Plasma(300), TissueStart = Interstitial(600) };
+        public static readonly CompBudget Muscle = new CompBudget { Id = CMuscle, Name = "Muscle", BloodVol = 195, TissueVol = 1500, VesselShare = 130, CapRate = 768, DesignVessels = 6, Capacity = 40, BloodStart = Plasma(195), TissueStart = Interstitial(1500) };
+        public static readonly CompBudget Fat = new CompBudget { Id = CFat, Name = "Fat", BloodVol = 120, TissueVol = 800, VesselShare = 80, CapRate = 768, DesignVessels = 4, Capacity = 40, BloodStart = Plasma(120), TissueStart = Interstitial(800) };
         public static readonly CompBudget Pancreas = new CompBudget { Id = CPancreas, Name = "Pancreas", BloodVol = 15, TissueVol = 100, VesselShare = 10, CapRate = 512, DesignVessels = 3, Capacity = 8, BloodStart = Plasma(15), TissueStart = Interstitial(100) };
 
         public static readonly TypeBudget FatCell = new TypeBudget
@@ -33,7 +64,7 @@ namespace Cell.Sim
             MixGlucose = 300, MixFat = 700, TurnoverAAPerDay = 10,
             VolO2 = 30, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
             O2Crit = 10, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 120, S.Water, 250000, S.StoredFat, 40000 },
+            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 120, S.Water, 250000, S.StoredFat, 800000 },
         };
         public static readonly TypeBudget GutLining = new TypeBudget
         {
@@ -51,7 +82,7 @@ namespace Cell.Sim
             MixGlucose = 300, MixFat = 700, TurnoverAAPerDay = 60,
             VolO2 = 200, VolCO2 = 150, VolWater = 50, VolUrea = 20, VolLactate = 50,
             O2Crit = 100, WaterCrit = 175000, CO2Crit = 8000, LactateCrit = 8000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 4000, S.Glucose, 200, S.FattyAcid, 30, S.O2, 1000, S.Water, 250000, S.Glycogen, 5000 },
+            Start = new[] { S.ATP, 4000, S.Glucose, 200, S.FattyAcid, 30, S.O2, 1000, S.Water, 250000, S.Glycogen, 20000 },
         };
         public static readonly TypeBudget LiverCell = new TypeBudget
         {
