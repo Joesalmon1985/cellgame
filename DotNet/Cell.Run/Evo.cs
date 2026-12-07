@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using Cell.Sim;
+using Cell.Sim.Scenarios;
 
 namespace Cell.Run
 {
@@ -37,30 +38,23 @@ namespace Cell.Run
             var mutGenes = Program.Opt(o, "mutgenes", "specialist,crowd_sense").Split(',').Select(n => Array.IndexOf(Gene.Names, n.Trim())).Where(g => g >= 0).ToList();
             string outDir = Program.Opt(o, "out", Path.Combine("out", "cell", "evo", exp));
             var reg = Registry.Default;
-            int type = Array.FindIndex(reg.TypeById, t => t != null && t.Name == typeName);
+            int type = EvoSetup.TypeByName(reg, typeName);
             if (type < 0) { Console.Error.WriteLine("no type " + typeName); return 2; }
             var spec = new SortedSet<int>(Program.Opt(o, "spec", "230,231,232,233").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
+            int[] variant = null;
+            if (genesB.Count > 0) { variant = new int[Gene.Count]; for (int g = 0; g < Gene.Count; g++) variant[g] = 1000; foreach (var kv in genesB) variant[kv.Key] = kv.Value; }
+            var evo = new EvoSpec { TypeName = typeName, FracPermille = frac, Mutants = mutants, VariantGenes = variant, MutPermille = mut, MutStep = step, MutGenes = mutGenes, SpecialistRules = spec };
 
             var results = new Result[seeds.Count];
             var sw = System.Diagnostics.Stopwatch.StartNew();
             Parallel.For(0, seeds.Count, k =>
             {
                 ulong seed = seeds[k];
-                var sim = Setup.Make(reg, "adult", scen, seed, out _, out _);
+                var sim = EvoSetup.Make(reg, "adult", scen, seed, out _, out _);
                 var w = sim.W;
-                var cfg = new EvoConfig { Mode = mut > 0 ? EvoMode.M2 : EvoMode.M1, SpecialistRules = spec, MutPermille = mut, MutStep = step, Seed = seed };
-                cfg.MutableTypes.Add(type); foreach (var g in mutGenes) cfg.MutableGenes.Add(g);
-                w.EnableEvo(cfg);
                 var r = new Result { Seed = seed };
-                // founder assignment: a seeded shuffle of the target type's cells (separate generator; the world's is untouched)
-                var cells = new List<int>(); for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == type) cells.Add(i);
-                var rng = Rng.Create(seed * 7919UL + 17UL);
-                for (int i = cells.Count - 1; i > 0; i--) { int j = rng.NextInt(i + 1); (cells[i], cells[j]) = (cells[j], cells[i]); }
-                int nb = mutants > 0 ? Math.Min(mutants, cells.Count) : cells.Count * frac / 1000;
-                var refG = new int[Gene.Count]; for (int g = 0; g < Gene.Count; g++) refG[g] = 1000;
-                var gB = (int[])refG.Clone(); foreach (var kv in genesB) gB[kv.Key] = kv.Value;
-                for (int c = 0; c < cells.Count; c++) w.SetCellStrategy(cells[c], c < nb ? 2 : 1, c < nb ? gB : refG);   // lineage 0 = untracked cells
-                r.B0 = nb; r.N0 = cells.Count;
+                var applied = EvoSetup.ApplyEvo(w, evo, seed);   // founder assignment: seeded shuffle of the target type's cells (shared with the viewer)
+                r.B0 = applied.B0; r.N0 = applied.N0;
                 int art = 3 * w.ArterialLocal;
                 int heart = Array.FindIndex(reg.TypeById, t => t != null && t.Name == "HeartMuscle");
                 void Sample()
