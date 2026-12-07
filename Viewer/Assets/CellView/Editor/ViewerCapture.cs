@@ -217,7 +217,7 @@ namespace CellView.EditorTools
         /// reports what was running, and shoots the gut and marrow mid-action.</summary>
         static void LiveFrames(ViewerApp app, Camera cam, RenderTexture rt, Texture2D tex, string outDir, StringBuilder fig, StringBuilder fails)
         {
-            var h = app.Host; h.Paused = false; h.SpeedIndex = Array.IndexOf(SimHost.Speeds, 15);
+            var h = app.Host; h.Paused = false; h.SpeedIndex = Array.IndexOf(SimHost.Speeds, 15f);
             var r = app.Renderer;
             var acts = new int[r.ActCounts.Length]; int corpses = 0, frames = 60; double ms = 0;
             var f = TissueFocus(app, "Marrow");
@@ -270,7 +270,8 @@ namespace CellView.EditorTools
             {
                 if (p.Active[s] == 0 || p.SlotType[s] != red) continue;
                 var r = L.Regions[p.SlotPool[s] / 3];
-                if (r.IsTrunk && r.Name == (arterial ? "Arterial" : "Venous") && p.PathT[s] > 0.7f && p.PathT[s] < 0.9f) return p.Pos[s];
+                var at = p.At[s];
+                if (r.IsTrunk && r.Name == (arterial ? "Arterial" : "Venous") && !p.Travelling(s) && at.Kind == PlaceKind.Branch && at.Param > 0.3f && at.Param < 0.9f) return p.Pos[s];
             }
             return new Vector3(L.BodyCenter.x, 0, L.BodyCenter.y);
         }
@@ -493,7 +494,7 @@ namespace CellView.EditorTools
             if (!EditorApplication.isPlaying) { if (++frames > 20000) Finish(false, "never entered play mode"); return; }
             var vb = UnityEngine.Object.FindAnyObjectByType<ViewerBehaviour>();
             if (vb == null || vb.App == null) { if (++frames > 2000) Finish(false, "no ViewerBehaviour/App"); return; }
-            if (frames < 1000) { frames = 1000; vb.App.Host.SpeedIndex = Array.IndexOf(SimHost.Speeds, 60); }
+            if (frames < 1000) { frames = 1000; vb.App.Host.SpeedIndex = Array.IndexOf(SimHost.Speeds, 60f); }
             if (++frames < 1150) return;
             var app = vb.App; var w = app.Host.W;
             bool ok = w.Tick > 0 && app.Renderer.InstancesDrawn == w.Live && Camera.allCamerasCount > 0;

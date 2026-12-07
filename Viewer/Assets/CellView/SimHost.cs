@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using Cell.Sim;
 using Cell.Sim.Scenarios;
+using UnityEngine;
 
 namespace CellView
 {
@@ -10,8 +11,8 @@ namespace CellView
     /// Observer.Attach and Observer.ClearEvents; everything else is a read. One kernel tick = one simulated minute.</summary>
     public sealed class SimHost
     {
-        /// <summary>Ticks per second for each speed index; the last entry (-1) is "max": step until the time box is used.</summary>
-        public static readonly int[] Speeds = { 1, 4, 15, 60, 240, -1 };
+        /// <summary>Ticks per real second for each speed index (the table lives in <see cref="Playback.Speeds"/>); -1 = max.</summary>
+        public static float[] Speeds => Playback.Speeds;
         public const int TicksPerDay = 1440;
 
         public Simulation Sim { get; private set; }
@@ -28,7 +29,7 @@ namespace CellView
         int forwardTarget;
 
         public bool Paused;
-        public int SpeedIndex = 2;
+        public int SpeedIndex = Playback.DefaultIndex;
         /// <summary>Wall-clock budget for stepping per frame, milliseconds.</summary>
         public float MaxStepMs = 8f;
         /// <summary>Stop stepping (pause) when the organism dies; single steps still work.</summary>
@@ -52,13 +53,31 @@ namespace CellView
         public void Build(string preset, ulong seed)
         {
             Preset = preset; Seed = seed;
-            Sim = EvoSetup.Build(preset, seed);
+            var pre = PresetOf(preset);
+            Sim = EvoSetup.Build(pre, seed);
             W = Sim.W;
             Obs = Observer.Attach(W);
             Obs.ClearEvents();
             FrameEvents.Clear();
-            Chron = new Chronicle(W, Obs, EvoSetup.Preset(preset));
-            tickDebt = 0; TotalTicksStepped = 0; FastForward = Forward.None;
+            Chron = new Chronicle(W, Obs, pre);
+            tickDebt = 0; TotalTicksStepped = 0; FastForward = Forward.None; StepPending = false; SinceTick = 0f;
+        }
+
+        /// <summary>Viewer scenario presets on the adult body (kernel scenarios through EvoSetup, no evolution): they make the
+        /// bleeding wound (platelet plug, phagocytes entering the skin, fibroblast repair) and the infection reachable.</summary>
+        public static readonly EvoPreset[] ScenarioPresets =
+        {
+            new EvoPreset { Name = "S05-bleeding", Description = "Healthy adult, scenario 5: a skin wound at tick 120 (blood loss, platelet plug, repair).", Scenario = "5", Days = 11 },
+            new EvoPreset { Name = "S06-infection", Description = "Healthy adult, scenario 6: a pathogen load in the skin at tick 120 (phagocytes, lymphocytes, repair).", Scenario = "6", Days = 4 },
+        };
+
+        /// <summary>Kernel presets, then the viewer scenario presets.</summary>
+        public static IEnumerable<EvoPreset> AllPresets { get { foreach (var p in EvoSetup.Presets) yield return p; foreach (var p in ScenarioPresets) yield return p; } }
+
+        public static EvoPreset PresetOf(string name)
+        {
+            foreach (var p in ScenarioPresets) if (string.Equals(p.Name, name, System.StringComparison.OrdinalIgnoreCase)) return p;
+            return EvoSetup.Preset(name);
         }
 
         public int Tick => W.Tick;                         // reads World.Tick
@@ -66,7 +85,13 @@ namespace CellView
         public int MinuteOfDay => W.Tick % TicksPerDay;
         public bool Dead => W.OrganismDead;                // reads World.OrganismDead
         public string DeathCause => W.DeathCause;          // reads World.DeathCause
-        public int SpeedTps => Speeds[SpeedIndex];
+        public float SpeedTps => Speeds[SpeedIndex];
+        /// <summary>Real seconds since the last tick was stepped (animation clock; the presentation of that tick runs across it).</summary>
+        public float SinceTick { get; private set; }
+        /// <summary>A single step was requested and waits until the previous step's transitions have finished (V6 P3).</summary>
+        public bool StepPending { get; private set; }
+        public void RequestStep() { Paused = true; StepPending = true; }
+        public void CancelStep() { StepPending = false; }
         public bool IsMaxSpeed => Speeds[SpeedIndex] < 0;
         public bool Running => !Paused && !(PauseOnDeath && Dead);
 
@@ -84,6 +109,7 @@ namespace CellView
             Chron.OnTick(ev);
             Obs.ClearEvents();
             TotalTicksStepped++;
+            SinceTick = 0f;
         }
 
         /// <summary>Steps exactly n ticks (ignores pause and the time box). Returns ticks stepped.</summary>
@@ -97,7 +123,7 @@ namespace CellView
         }
 
         /// <summary>Single step, also when paused.</summary>
-        public void StepSingle() { Advance(1); }
+        public void StepSingle() { StepPending = false; Advance(1); }
 
         /// <summary>Starts a fast-forward (unpauses; pauses again when reached or when the organism dies).</summary>
         public void StartForward(Forward f)
@@ -117,15 +143,18 @@ namespace CellView
         /// <summary>Per-frame stepping at the current speed, limited to MaxStepMs of wall time. Returns ticks stepped.</summary>
         public int Update(float dt)
         {
+            SinceTick += dt;
             if (Paused || (PauseOnDeath && Dead)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Dead) FastForward = Forward.None; return 0; }
             int want;
             if (IsMaxSpeed || FastForward != Forward.None) want = int.MaxValue;
             else
             {
+                // fractional speeds: x0.25 accumulates a quarter tick per real second and steps when a whole tick is due
                 tickDebt += SpeedTps * (double)dt;
                 want = (int)tickDebt;
                 tickDebt -= want;
-                if (want > SpeedTps) want = SpeedTps;         // never try to catch up more than one second
+                int most = System.Math.Max(1, (int)System.Math.Ceiling(SpeedTps));
+                if (want > most) want = most;                  // never try to catch up more than one second
             }
             sw.Restart();
             int n = 0;

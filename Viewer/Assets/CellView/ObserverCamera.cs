@@ -42,6 +42,8 @@ namespace CellView
 
         /// <summary>Camera position for the current state (as Apply places it, before the height follow).</summary>
         public Vector3 Eye => Focus - Quaternion.Euler(Pitch, Yaw, 0f) * Vector3.forward * Distance;
+        /// <summary>Unit view direction for the current state.</summary>
+        public Vector3 Forward => Quaternion.Euler(Pitch, Yaw, 0f) * Vector3.forward;
 
         public void Apply(Camera cam, WorldLayout layout)
         {
