@@ -35,7 +35,7 @@ namespace Cell.Sim
         /// <summary>G2: counter-regulation: the liver also releases (Q2) and exports while its own tissue glucose is below this.</summary>
         public const int FuelLiverCounterGlu = 8000;
         /// <summary>G8: each release tier stops while the liver's own tissue glucose is at or above its ceiling.</summary>
-        public const int FuelLiverCeiling1 = 30000, FuelLiverCeiling2 = 45000, FuelLiverCeiling3 = 60000;
+        public const int FuelLiverCeiling1 = 25000, FuelLiverCeiling2 = 32000, FuelLiverCeiling3 = 40000;
         public const int FuelInsulinRelease1 = 300, FuelInsulinRelease2 = 150, FuelInsulinRelease3 = FuelInsulinBasal;
         public const int FuelLiverReleaseQ1 = 250, FuelLiverReleaseQ2 = 500, FuelLiverReleaseQ3 = 900, FuelLiverExportQ = 1000;
         /// <summary>Insulin in a tissue pool at or above FuelInsulinFed: fed (store glycogen and fat, burn glucose first, no lipolysis).
@@ -48,7 +48,10 @@ namespace Cell.Sim
         public const int FuelGlucoseUptakeFloor = 7000;
         /// <summary>G4: gut lining glucose take (lumen) and export (capillary) quantum; 600 before G4. Smaller quanta spread a
         /// meal's absorption over several hours so liver and muscle storage keep up.</summary>
-        public const int GutGlucoseQuantum = 250;
+        public const int GutGlucoseQuantum = 600;
+        /// <summary>G4: gut lining takes lumen glucose only while its capillary glucose is below this, so absorption is paced by gut
+        /// blood flow (about 2,000-3,000 per tick at resting cardiac output) instead of emptying a meal in under an hour.</summary>
+        public const int GutGlucoseBloodMax = 100000;
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
@@ -60,13 +63,15 @@ namespace Cell.Sim
         /// <summary>Ketone stand-in (B13-B15): once its glycogen is below FuelKetoGlycogen (fasting), the liver takes fatty acid
         /// (when Insulin is low) and runs KetoStandIn (fatty acid -> 5 lactate) while its tissue pool lactate is below
         /// FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
-        public const int FuelKetoTarget = 12000, FuelKetoQuantum = 150, FuelKetoGlycogen = 1000;   // G9: quantum 400 -> 150 (one action burned 3,200 O2 and killed liver cells of Oxygen)
+        public const int FuelKetoTarget = 30000, FuelKetoQuantum = 150, FuelKetoGlycogen = 1000;   // G9: quantum 400 -> 150 (one action burned 3,200 O2 and killed liver cells of Oxygen)
         /// <summary>G7: the liver exports ketone stand-in lactate only from this cell level up (one KetoStandIn action makes 2,000);
         /// at 400 it pumped out, every other tick, the lactate it had taken up passively from its pool (about 300-600).</summary>
         public const int FuelKetoExportMin = 1500;
+        /// <summary>G11: fasting Cori action size (glucose per action; takes twice as much lactate).</summary>
+        public const int FuelCoriFastQuantum = 375;
         /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone
         /// target, so the ketone stand-in is never turned back into glucose (no fat-to-glucose path, B14).</summary>
-        public const int FuelCoriLactate = 2 * FuelKetoTarget;
+        public const int FuelCoriLactate = FuelKetoTarget + 12000;   // G10: 2 x 12,000 before G10 (target 12,000 -> 30,000)
 
         public static readonly CompBudget Gut = new CompBudget { Id = CGut, Name = "Gut", BloodVol = 135, TissueVol = 400, ExteriorVol = 2000, VesselShare = 90, CapRate = 512, DesignVessels = 5, Capacity = 80, BloodStart = Plasma(135), TissueStart = Interstitial(400),
             ExteriorStart = new long[] { S.Glucose, 300000, S.AminoAcid, 100000, S.FattyAcid, 50000, S.Water, 3000000, S.Mineral, 5000 } }; // lumen holds the last meal at tick 0

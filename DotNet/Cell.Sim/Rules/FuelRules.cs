@@ -32,7 +32,7 @@ namespace Cell.Sim.Rules
 
         // ---- beta cell ----
         public const int BetaTakeGlucose = 272, BetaSecreteInsulin = 273, BetaSecreteBasal = 274;
-        public const int LiverBurnGlucoseSmall = 291, LiverFeedGlucose = 292, MuscleBurnSmall = 217;
+        public const int LiverBurnGlucoseSmall = 291, LiverFeedGlucose = 292, LiverCoriFast = 293, MuscleBurnSmall = 217;
         public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
         public const int LiverReleaseGlycogenFast = 289, LiverReleaseGlycogenCounter = 290, BetaSecreteMid = 275, BetaSecreteTrickle = 276;
 
@@ -67,7 +67,7 @@ namespace Cell.Sim.Rules
             t.Add(Give(GutExportFatty, "GutExportFatty", S.FattyAcid, Target.PairedPool, 200, 2, Cond.Ge(Op.CellSlot, S.FattyAcid, 200)));
             t.Add(Give(GutExportWater, "GutExportWater", S.Water, Target.PairedPool, 40000, 1, Cond.Ge(Op.CellSlot, S.Water, 290000)));
             t.Add(Take(GutLumenWater, "GutLumenWater", S.Water, Target.Exterior, 40000, 1, Cond.Lt(Op.CellSlot, S.Water, 290000)));
-            t.Add(Take(GutLumenGlucose, "GutLumenGlucose", S.Glucose, Target.Exterior, Budget.GutGlucoseQuantum, 3, Cond.Lt(Op.CellSlot, S.Glucose, Budget.GutGlucoseQuantum)));   // G4: slower absorption
+            t.Add(Take(GutLumenGlucose, "GutLumenGlucose", S.Glucose, Target.Exterior, Budget.GutGlucoseQuantum, 3, Cond.Lt(Op.CellSlot, S.Glucose, Budget.GutGlucoseQuantum), Cond.Lt(Op.PairedConc, S.Glucose, Budget.GutGlucoseBloodMax)));   // G4: absorption paced by the gut capillary
             t.Add(Take(GutLumenAmino, "GutLumenAmino", S.AminoAcid, Target.Exterior, 400, 3, Cond.Lt(Op.CellSlot, S.AminoAcid, 400)));
             t.Add(Take(GutLumenFatty, "GutLumenFatty", S.FattyAcid, Target.Exterior, 200, 3, Cond.Lt(Op.CellSlot, S.FattyAcid, 200)));
             t.Add(Take(GutLumenAminoGrow, "GutLumenAminoGrow", S.AminoAcid, Target.Exterior, 200, 3, Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.CellSlot, S.AminoAcid, 100)));
@@ -106,6 +106,9 @@ namespace Cell.Sim.Rules
             // counter-regulation (B18, G2): low own tissue glucose exports and releases (quantum Q2) even while Insulin is still decaying
             t.Add(Give(LiverExportGlucoseLow, "LiverExportGlucoseLow", S.Glucose, Target.OwnPool, Budget.FuelLiverExportQ, 4, GluBelow(Budget.FuelLiverCounterGlu), Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogenCounter, "LiverReleaseGlycogenCounter", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ2, GluBelow(Budget.FuelLiverCounterGlu)));
+            // G11: fasting gluconeogenesis from lactate in larger actions; it runs only when no release tier acts (glycogen gone or
+            // Insulin not low) and, through LiverKeto's target, only once the liver pool holds the ketone stand-in for the brain
+            t.Add(Recipe(LiverCoriFast, "LiverCoriFast", Budget.RGluconeoLactate, Budget.FuelCoriFastQuantum, Low, Cond.Ge(Op.CellSlot, S.Lactate, 2 * Budget.FuelCoriFastQuantum)));
             t.Add(Recipe(LiverGluconeo, "LiverGluconeo", Budget.RGluconeoAmino, 100, Low, Cond.Ge(Op.CellSlot, S.AminoAcid, 100)));
             t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 1200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
             t.Add(Take(LiverTakeGlucose, "LiverTakeGlucose", S.Glucose, Target.OwnPool, 1200, 4, GluAtLeast(Budget.FuelGlucoseTake), Cond.Lt(Op.CellSlot, S.Glucose, 1200)));
