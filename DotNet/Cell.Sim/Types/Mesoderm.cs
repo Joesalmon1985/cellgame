@@ -14,7 +14,7 @@ namespace Cell.Sim.Types
             t.Name = "Mesoderm";
             t.Rule(R.Metabolise).Rule(R.SortMesoderm).Rule(R.AbsorbGlucose).Rule(R.AbsorbAmino).Rule(R.AbsorbFatty)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy)
+             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.MesoRedCell).Rule(R.MesoBloodStem).Rule(R.MesoHeart).Rule(R.MesoLymphocyte).Rule(R.MesoFibroblast).Rule(R.MesoVessel)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
         }

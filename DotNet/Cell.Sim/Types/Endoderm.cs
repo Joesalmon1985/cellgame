@@ -14,7 +14,7 @@ namespace Cell.Sim.Types
             t.Name = "Endoderm";
             t.Rule(R.Metabolise).Rule(R.SortEndoderm).Rule(R.EndoEmitMorphogen).Rule(R.AbsorbGlucose).Rule(R.AbsorbAmino).Rule(R.AbsorbFatty)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy)
+             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.EndoAlveolar).Rule(R.EndoGut).Rule(R.EndoLiver).Rule(R.EndoAlveolarLate)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
         }

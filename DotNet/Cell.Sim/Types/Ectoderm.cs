@@ -14,7 +14,7 @@ namespace Cell.Sim.Types
             t.Name = "Ectoderm";
             t.Rule(R.Metabolise).Rule(R.SortEctoderm).Rule(R.AbsorbGlucose).Rule(R.AbsorbAmino).Rule(R.AbsorbFatty)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy)
+             .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.EctoNeuron).Rule(R.EctoGlia).Rule(R.EctoSkin)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
         }

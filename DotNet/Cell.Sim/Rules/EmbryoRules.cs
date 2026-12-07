@@ -10,6 +10,9 @@ namespace Cell.Sim.Rules
         public const int Metabolise = 500, AbsorbGlucose = 501, AbsorbAmino = 502, AbsorbFatty = 503;
         // ---- cell cycle ----
         public const int Divide = 504, HoldToDivide = 505, TrophoDivide = 509, GrowAA = 506, GrowFA = 507, HoldWhileRoomy = 508;
+        /// <summary>Demand signal (Em10): a layer progenitor holds (no bud, no growth) while its own layer pool is short of O2 or glucose,
+        /// so budding follows what the placenta can supply instead of outrunning it.</summary>
+        public const int HoldLowO2 = 516, HoldLowGlucose = 517;
         // ---- blastomere: position and germ-layer choice ----
         public const int MoveInward = 510, BecomeTrophoblast = 511, CommitEndoderm = 512, CommitMesoderm = 513, CommitEctoderm = 514;
         // ---- trophoblast: the maternal interface and the Morphogen source ----
@@ -41,6 +44,8 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = GrowFA, Name = "EmbryoGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 20, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, roomy) } });
             // A progenitor in a roomy layer waits (to grow and divide) instead of budding off adult cells.
             t.Add(new Rule { Id = HoldWhileRoomy, Name = "HoldWhileRoomy", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.OwnPool, Quantum = 0, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, roomy) } });
+            t.Add(new Rule { Id = HoldLowO2, Name = "HoldLowO2", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.OwnPool, Quantum = 0, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.BudMinO2Conc) } });
+            t.Add(new Rule { Id = HoldLowGlucose, Name = "HoldLowGlucose", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.OwnPool, Quantum = 0, Conds = new[] { Cond.Lt(Op.PoolConc, S.Glucose, Budget.BudMinGlucoseConc) } });
 
             // Blastomere: compaction moves the older cells inward when the outer compartment is full; younger cells that still
             // face the outer fluid (the paired pool across their wall exists only in the outer compartment) become trophoblast.

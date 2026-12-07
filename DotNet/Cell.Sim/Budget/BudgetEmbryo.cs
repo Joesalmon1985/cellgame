@@ -53,6 +53,9 @@ namespace Cell.Sim
         public const int TrophoCrowding = 3000;
         /// <summary>Body (permille of design) to which a crowded germ-layer progenitor grows to bud off adult daughters.</summary>
         public const int SpecialiseBodyPermille = 12000;
+        /// <summary>Demand signal (Em10): progenitors bud only while their layer pool holds at least this much O2 and glucose
+        /// (amount x 1000 / volume, as Op.PoolConc).</summary>
+        public const int BudMinO2Conc = 15000, BudMinGlucoseConc = 10000;
         /// <summary>Age windows (ticks of the progenitor's own age) in which a germ-layer progenitor makes each adult type
         /// (temporal competence; the last type has no end). Ectoderm: neuron, glia, then skin. Mesoderm: red cell, blood stem
         /// cell, heart muscle (a long window: it needs the largest body), lymphocyte, fibroblast, then vessel lining. Endoderm: alveolar, then gut lining, then liver cell

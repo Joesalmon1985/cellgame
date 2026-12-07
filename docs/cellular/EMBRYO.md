@@ -39,25 +39,53 @@ Run: `cell-run run --fixture embryo --scenario 0 --days 4 --seed 1 --check`. Tes
    - With supply, the embryo has 405 rule cells after 4 days (463 live).
    - With the supply cut at tick 1440, it stops growing at once. Every rule cell dies of oxygen, energy or nutrition, and criterion 3 records organism death at tick 1915.
 
-## Measured (seed 1, commit on `cell/embryo`)
+## Demand signal (Em10-Em12, round 2)
 
-- **End of S00 (tick 5760):** 463 live, 405 rule cells.
-  - Adult cells: RedCell 58, Lymphocyte 179, Neuron 1, Glia 2, VesselLining 13, Skin 18, Fibroblast 50, Alveolar 28, BloodStem 15.
-  - Embryonic cells: Blastomere 12, Trophoblast 14, Ectoderm 26, Mesoderm 23, Endoderm 24.
-- **Adult types arisen:** 10. HeartMuscle arose and died.
-- **Rule cells at day ends:** 195, 497, 389, 405.
-- **Cut at 1440:** 195 at the cut, peak 195, 0 a day later; dead at tick 1915.
-- **Seeds:** seeds 1-3 give identical counts. The seed drives only the RNG (adult lifespans), so only the hashes differ.
+Progenitors (Ectoderm, Mesoderm, Endoderm) hold, with no budding and no growth, while their own layer pool is short:
+- O2 below `BudMinO2Conc` 15000, or
+- glucose below `BudMinGlucoseConc` 10000 (both amount x 1000 / volume).
+
+Blastomeres hold their germ-layer commitment on the same two levels. Budding therefore follows what the placenta delivers. The supply ceiling is the trophoblasts' one action per tick (import, then release), so glucose becomes the limit from day 2. The embryo then holds at about 406 rule cells.
+
+## Measured (seed 1, after merging cellular-life 97f7d9f)
+
+| | Before demand signal (Em9) | After (Em10-Em12) |
+|---|---|---|
+| Live / rule cells at tick 5760 | 525 / 467 | 497 / 406 |
+| Rule cells at day ends | 207, 459, 430, 467 | 208, 407, 406, 406 |
+| Adult types arisen | 11 (incl. Skin, VesselLining) | 9 (RedCell, Lymphocyte, Neuron, Glia, Fibroblast, GutLining, Alveolar, HeartMuscle, BloodStem) |
+| Unmet-need deaths (O2, Energy, Hydration) | 1467 | 18 |
+| Cut at 1440: at cut / peak / one day later / dead at | 207 / 212 / 0 / 1883 | 208 / 215 / 0 / 2502 |
+
+Deaths by type and cause, before:
+- Alveolar: Oxygen 596, Energy 166
+- Glia: Energy 167, Oxygen 14
+- Ectoderm: Oxygen 158, Energy 40
+- VesselLining: Oxygen 102, Energy 60
+- Neuron: Energy 71
+- Mesoderm: Oxygen 40
+- Skin: Energy 32
+- Fibroblast: Energy 15
+- HeartMuscle: Energy 6
+- GutLining: Age 38 (not unmet need)
+
+Deaths after:
+- Neuron: Energy 9
+- HeartMuscle: Energy 7
+- Glia: Energy 1
+- Endoderm: Energy 1
+- GutLining: Age 40 (not unmet need)
+
+End counts after: RedCell 91, Lymphocyte 147, Glia 3, Fibroblast 6, Alveolar 76, BloodStem 17, Blastomere 11, Trophoblast 14, Ectoderm 60, Mesoderm 51, Endoderm 21.
+
+- **Seeds.** Seeds 2 and 3 end at 491 and 494 live, with ledgers balanced. The seed drives only the RNG for adult lifespans.
+- **The adult is unchanged.** S01 over 30 days gives the same day-30 hashes as 97f7d9f on seeds 1, 2 and 3.
 
 ## Honest limits
 
-- **Budding is unregulated, so many adult cells die of unmet needs.** Seed-1 deaths include VesselLining from Oxygen 699, Alveolar from Oxygen 898, Ectoderm from Energy 238 and Neuron from Energy 128. Adult budgets are adult-sized; for example, a cell holds about 250k water at VolWater 50.
-  - Three tuning attempts failed:
-    1. more glucose and O2 supply: hydration deaths took over;
-    2. a hold-when-layer-full rule: E4 fell to 5 or 7 types;
-    3. reordered windows plus more supply: the cut control kept growing to 150 %.
-  - This is recorded as a blocker (Em9).
-- **Gut and Liver never arise** until the fuel loop's types merge.
+- **Late adult types are lost.** Skin and VesselLining no longer arise: their age windows open after glucose has become the limit, so the progenitors are holding. Neuron and HeartMuscle still arise and then die of Energy, because their adult budgets are larger than the embryo's pools supply. Embryo-scaled budgets were not tried, because they would need new type ids or a change to the adult budgets.
+- **The supply ceiling is the trophoblasts' actions, not the mother.** Up to day 2 the maternal pool has surplus glucose. After that the Outer glucose level stays near 2000 while 14 trophoblasts import and release.
+- **GutLining arises now that the gut types have merged.** Liver is still missed, because its window opens later.
 - **A zero-quantum Signal rule is used as an explicit "hold" action.** The kernel has no no-op rule action.
 - **Morphogen link exchange equalises amount per volume,** so levels scale with pool volume. All embryo tissue pools are 1000 to keep thresholds comparable.
 - **RedCells are counted in Live but are light cells.** Rule-cell counts are given separately.
