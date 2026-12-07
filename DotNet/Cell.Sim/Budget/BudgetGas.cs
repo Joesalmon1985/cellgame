@@ -43,6 +43,8 @@ namespace Cell.Sim
         public const int MuscleFatBurnMin = 30;
         /// <summary>I3: working muscle takes fatty acid only while its pool holds at least this (x1000 per volume); trickle uptake blocked glucose uptake and contraction.</summary>
         public const int MuscleFatPoolMin = 1000;
+        /// <summary>I5: heart takes lactate only while its pool holds at least this (x1000 per volume).</summary>
+        public const int HeartLactatePoolMin = 2000;
         /// <summary>Glia ferment glucose to lactate while the brain tissue lactate concentration (permille units) is below this.</summary>
         public const int GliaLactateTarget = 3000;   // I4: was 6000; at or below the fasting blood lactate (ketone stand-in) so glia spare glucose
         /// <summary>Reflex: sensing thresholds on the blood across the neuron's wall (concentration x1000), drive added per action,

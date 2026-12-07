@@ -15,8 +15,14 @@ namespace Cell.Sim.Rules
         /// own glucose is low, so the brain spares glucose in fasting.</summary>
         public const int GliaMetabLactate = 702, GliaAbsorbLactate = 703;
 
+        /// <summary>I5: heart muscle burns lactate (blood lactate is also the ketone stand-in) when glucose and fat are short.</summary>
+        public const int HeartMetabLactate = 704, HeartAbsorbLactate = 705;
+
         public void Define(RuleTable t)
         {
+            t.Add(new Rule { Id = HeartMetabLactate, Name = "HeartMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
+            t.Add(new Rule { Id = HeartAbsorbLactate, Name = "HeartAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 4,
+                Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow), Cond.Ge(Op.PoolConc, S.Lactate, Budget.HeartLactatePoolMin) } });
             t.Add(new Rule { Id = GliaMetabLactate, Name = "GliaMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 100, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.GliaAtpLow) } });
             t.Add(new Rule { Id = GliaAbsorbLactate, Name = "GliaAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 100, AtpCost = 2,
                 Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 100), Cond.Lt(Op.CellSlot, S.Lactate, 300) } });

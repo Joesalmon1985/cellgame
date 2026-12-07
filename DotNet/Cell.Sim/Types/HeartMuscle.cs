@@ -11,7 +11,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "HeartMuscle"; t.Roles = Role.Pump;
-            t.Rule(R.MuscleMetabGlucose).Rule(R.MuscleMetabFat).Rule(R.MuscleAbsorbFatty).Rule(R.MuscleAbsorbGlucose).Rule(R.MuscleAbsorbAmino)
+            t.Rule(R.MuscleMetabGlucose).Rule(R.MuscleMetabFat).Rule(Cell.Sim.Rules.IntegrationRules.HeartMetabLactate).Rule(R.MuscleAbsorbFatty).Rule(R.MuscleAbsorbGlucose).Rule(Cell.Sim.Rules.IntegrationRules.HeartAbsorbLactate).Rule(R.MuscleAbsorbAmino)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.HeartContractDriven).Rule(R.HeartContractRest);
         }

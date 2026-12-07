@@ -25,9 +25,9 @@ namespace Cell.Sim
         public const int KidneyUreaFloorConc = 1000;
         /// <summary>Tubule fuel: burn while ATP below this, only while holding at least KidneyO2Reserve O2 (largest burn: 50 fatty acids = 1,150 O2,
         /// so a burn never takes the cell below its O2 need threshold of 120).</summary>
-        public const int KidneyAtpLow = 6000, KidneyO2Reserve = 1400;
+        public const int KidneyAtpLow = 5000, KidneyO2Reserve = 1400;   // I6: fat threshold 6000 -> 5000 (glucose first)
         /// <summary>Tubule fuel order sets its mix: fat below KidneyAtpLow, glucose below KidneyAtpGlucose, amino acids below KidneyAtpAmino.</summary>
-        public const int KidneyAtpGlucose = 5000, KidneyAtpAmino = 4000;
+        public const int KidneyAtpGlucose = 6000, KidneyAtpAmino = 4000;   // I6: 5000 -> 6000
         /// <summary>Small cells (skin, fibroblast, stem, progenitor) burn fuel only while holding at least this much O2, so a
         /// burn never takes the cell below its O2 need threshold (largest burn: 40 glucose = 240 O2).</summary>
         public const int SmallCellO2Reserve = 300;
@@ -52,7 +52,7 @@ namespace Cell.Sim
         /// <summary>Progenitor body gathering caps (permille of its own body): enough for the largest burst (8 phagocytes).</summary>
         public const int ProgAaCapPermille = 4300, ProgFaCapPermille = 3800;
 
-        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 200, CapRate = 1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
+        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 350, CapRate = 1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
         public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 256, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };
         public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 44, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
 
