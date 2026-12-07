@@ -1,0 +1,79 @@
+namespace Cell.Sim.Rules
+{
+    /// <summary>Water, waste and blood-cell line genome entries (owner: loop agent C; rule ids 300-399, RuleSet 3).
+    /// Thresholds and quanta that are numbers of the design live in Budget/BudgetWater.cs.
+    /// Types also reuse kernel rules (CoreRules: absorb, maintain body).</summary>
+    [RuleSet(3)]
+    public sealed class WaterRules : IRuleSet
+    {
+        // ---- fuel for small cells (skin, fibroblast, stem, progenitor): burn when ATP is low ----
+        public const int FatOxLow = 300, GlucoseOxLow = 301;
+        // ---- kidney tubule fuel (large ATP buffer) ----
+        public const int KidneyFatOx = 302, KidneyGlucoseOx = 303, KidneyAminoOx = 304,
+            KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307;
+        // ---- kidney work ----
+        public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315;
+        // ---- skin and fibroblast ----
+        public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, RepairWound = 325;
+        // ---- blood stem cell ----
+        public const int StemMakeProgenitor = 330, StemGrowAA = 331, StemGrowFA = 332, StemAbsorbAmino = 333;
+        // ---- progenitor ----
+        public const int ProgAbsorbGlucose = 340, ProgAbsorbAmino = 341, ProgAbsorbFatty = 342,
+            ProgRedOnEpo = 343, ProgPhagocyteYoung = 344, ProgRedMid = 345, ProgPlateletOld = 346,
+            ProgGrowFA = 347, ProgGrowAA = 348, ProgGrowAAEpo = 349;
+
+        public void Define(RuleTable t)
+        {
+            // fuel (small cells): quantum per type
+            t.Add(new Rule { Id = FatOxLow, Name = "FatOxLow", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 3, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.SmallCellO2Reserve) } });
+            t.Add(new Rule { Id = GlucoseOxLow, Name = "GlucoseOxLow", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 10, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, 300), Cond.Ge(Op.CellSlot, S.O2, Budget.SmallCellO2Reserve) } });
+
+            // kidney fuel: keep a large ATP buffer; never burn the cell's O2 below its need threshold
+            t.Add(new Rule { Id = KidneyFatOx, Name = "KidneyFatOx", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 50, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpLow), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
+            t.Add(new Rule { Id = KidneyGlucoseOx, Name = "KidneyGlucoseOx", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 150, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpGlucose), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
+            t.Add(new Rule { Id = KidneyAminoOx, Name = "KidneyAminoOx", Fn = Fn.Metabolise, Recipe = Budget.RAminoOx, Quantum = 150, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpAmino), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
+            t.Add(new Rule { Id = KidneyAbsorbGlucose, Name = "KidneyAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1000, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300) } });
+            t.Add(new Rule { Id = KidneyAbsorbFatty, Name = "KidneyAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 100) } });
+            t.Add(new Rule { Id = KidneyAbsorbAmino, Name = "KidneyAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 600) } });
+
+            // kidney work: urea and mineral are taken from the capillary across the tubule's own wall and sent to Urine;
+            // water is shed to Urine only while blood water (capillary side) is at or above the set point: conserve below it.
+            t.Add(new Rule { Id = ExcreteUrea, Name = "ExcreteUrea", Fn = Fn.Transport, Slot = S.Urea, Target = Target.Exterior, Quantum = 4000, AtpCost = 10, Conds = new[] { Cond.Ge(Op.CellSlot, S.Urea, Budget.KidneyUreaBatch) } });
+            t.Add(new Rule { Id = ReclaimUrea, Name = "ReclaimUrea", Fn = Fn.Absorb, Slot = S.Urea, Target = Target.PairedPool, Quantum = 4000, AtpCost = 10, Conds = new[] { Cond.Lt(Op.CellSlot, S.Urea, Budget.KidneyUreaBatch), Cond.Ge(Op.PairedConc, S.Urea, Budget.KidneyUreaFloorConc) } });
+            t.Add(new Rule { Id = ShedWater, Name = "ShedWater", Fn = Fn.Transport, Slot = S.Water, Target = Target.Exterior, Quantum = 150000, AtpCost = 10, Conds = new[] { Cond.Ge(Op.PairedConc, S.Water, Budget.WaterSetPointConc), Cond.Ge(Op.CellSlot, S.Water, Budget.KidneyWaterFloor) } });
+            t.Add(new Rule { Id = ReclaimMineral, Name = "ReclaimMineral", Fn = Fn.Absorb, Slot = S.Mineral, Target = Target.PairedPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.PairedConc, S.Mineral, Budget.MineralSetPointConc), Cond.Lt(Op.CellSlot, S.Mineral, 200) } });
+            t.Add(new Rule { Id = ExcreteMineral, Name = "ExcreteMineral", Fn = Fn.Transport, Slot = S.Mineral, Target = Target.Exterior, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.CellSlot, S.Mineral, 200) } });
+            t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = 400, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoO2Conc) } });
+
+            // skin: young cells grow a second body; a mature cell divides once (its daughter replaces it); no growth after maturity
+            t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Ge(Op.BodyPermille, 0, 2000) } });
+            t.Add(new Rule { Id = SkinGrowAA, Name = "SkinGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.Age, 0, Budget.SkinRenewAge) } });
+            t.Add(new Rule { Id = SkinGrowFA, Name = "SkinGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 20, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.Age, 0, Budget.SkinRenewAge) } });
+
+            // fibroblast: lowers the Damage signal of its pool (wound repair) while there is any
+            t.Add(new Rule { Id = RepairWound, Name = "RepairWound", Fn = Fn.Repair, Quantum = 20, AtpCost = 5, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, 1) } });
+
+            // blood stem cell: when the marrow has a gap (a progenitor died), gather a second body and divide asymmetrically:
+            // one progenitor daughter, the stem keeps its type (self-renewal)
+            t.Add(new Rule { Id = StemMakeProgenitor, Name = "StemMakeProgenitor", Fn = Fn.Differentiate, TargetType = Budget.TProgenitor, Burst = 1, AtpCost = 20, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
+            // stems take amino acids from the marrow capillary across their own wall: a small, shared supply, so stems that
+            // are earlier in the marrow's order gather first and the stems do not all become ready in the same tick
+            t.Add(new Rule { Id = StemAbsorbAmino, Name = "StemAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.PairedPool, Quantum = 100, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 50) } });
+            t.Add(new Rule { Id = StemGrowAA, Name = "StemGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 10, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
+            t.Add(new Rule { Id = StemGrowFA, Name = "StemGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
+
+            // progenitor: gather body, then burst into one blood line. Epo directs it to red cells and speeds gathering;
+            // otherwise the line follows its maturation stage (age): phagocytes young, red cells middle, platelets old.
+            t.Add(new Rule { Id = ProgAbsorbGlucose, Name = "ProgAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 60, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 30) } });
+            t.Add(new Rule { Id = ProgAbsorbAmino, Name = "ProgAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 120, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 60) } });
+            t.Add(new Rule { Id = ProgAbsorbFatty, Name = "ProgAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 30, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 15) } });
+            t.Add(new Rule { Id = ProgRedOnEpo, Name = "ProgRedOnEpo", Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Epo, Budget.EpoBurstLevel), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
+            t.Add(new Rule { Id = ProgPhagocyteYoung, Name = "ProgPhagocyteYoung", Fn = Fn.Differentiate, TargetType = Budget.TPhagocyte, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Lt(Op.Age, 0, Budget.ProgPhagocyteUntilAge), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
+            t.Add(new Rule { Id = ProgRedMid, Name = "ProgRedMid", Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.ProgPhagocyteUntilAge), Cond.Lt(Op.Age, 0, Budget.ProgRedUntilAge) } });
+            t.Add(new Rule { Id = ProgPlateletOld, Name = "ProgPlateletOld", Fn = Fn.Differentiate, TargetType = Budget.TPlatelet, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.ProgRedUntilAge), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
+            t.Add(new Rule { Id = ProgGrowFA, Name = "ProgGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, Budget.ProgFaCapPermille) } });
+            t.Add(new Rule { Id = ProgGrowAAEpo, Name = "ProgGrowAAEpo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Epo, Budget.EpoBurstLevel), Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
+            t.Add(new Rule { Id = ProgGrowAA, Name = "ProgGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 27, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
+        }
+    }
+}
