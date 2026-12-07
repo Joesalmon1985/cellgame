@@ -445,6 +445,8 @@ namespace CellView
                         if (d >= 1.05f) continue;
                         float w = 1f - Mathf.SmoothStep(0f, 1f, (d - 0.45f) / 0.6f);
                         h += r.Mound * w; wsum += w;
+                        // V6 O: the organ's own silhouette on its mound (OrganShapes, cosmetic; the shader draws the matching pattern)
+                        h += OrganShapes.Static(OrganLife.KindOf(r.Name), v / r.Radius) * w;
                     }
                     h += (0.25f + 0.55f * Mathf.Clamp01(wsum)) * Noise.Fbm(p.x * 0.33f, p.y * 0.33f, Seed + 24U, 3) * (q < 1.05f ? 1f : 0.4f);
                     pre[j * GridW + i] = h;
