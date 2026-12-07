@@ -94,7 +94,7 @@ V2 resource particles and fluid flow in the channels; V4 full observer interface
 
 ## 4. Checklist
 
-- [ ] A1 observer  - [ ] A2 EvoSetup  - [ ] A3 Unity DLL project and sync  - [ ] A4 tests  - [ ] A5 guard, ignore, CLAUDE.md
+- [x] A1 observer  - [x] A2 EvoSetup  - [x] A3 Unity DLL project and sync  - [x] A4 tests  - [x] A5 guard, ignore, CLAUDE.md
 - [ ] B1 project  - [ ] B2 SimHost  - [ ] B3 layout  - [ ] B4 landscape  - [ ] B5 population  - [ ] B6 camera  - [ ] B7 check script and tests
 - [ ] C1 kit and anatomy table  - [ ] C2 renderer  - [ ] C3 state-driven anatomy  - [ ] C4 action animation  - [ ] C5 selection and panel  - [ ] C6 terminology
 - [ ] D1 experiment selection  - [ ] D2 overlays  - [ ] D3 tissue panel  - [ ] D4 organism panel and timeline  - [ ] D5 landscape vitality  - [ ] D6 build and figures
@@ -102,3 +102,13 @@ V2 resource particles and fluid flow in the channels; V4 full observer interface
 ## 5. Results
 
 (Agents record here what was built, what was verified and how, and what was not done.)
+
+### Agent A: kernel tap (7 Dec)
+
+- A1 `Core/Observe.cs`: `Observer.Attach(world)` (any tick; uids for live cells in slot order), per-slot `Uid`, `ParentUid` (-1 for fixture cells and cells alive at attach), `Children`, `LastRule`, `LastFn`, `LastTick`, `SkippedSpec`; `Events` (`ObsEvent`: Kind, Tick, Slot, Uid, OtherSlot, OtherUid, Type, Pool, A, B) for Birth, BurstBirth, Death (A = cause, B = lineage), Differentiation (A = from, B = to; simple form and light-cell activation in `LightCell`), Mutation (A = new clone, B = parent clone; follows its Birth event). Reader calls `ClearEvents()`. Hooks: `AllocCell`, `Retire` (covers `Kill` and `KillOutside`), `Divide`, both forms of `Differentiate`, `LightCell`, `Inherit`, the rule loop (acted / skipped specialist); each one `if (Obs != null)` call. Not hashed, not checkpointed, no RNG.
+- A2 `Scenarios/EvoSetup.cs`: `BuildWorld`, `Scenario`, `Make` (moved from `Cell.Run/Setup.cs`, which now delegates), `EvoSpec` + `ApplyEvo` (moved from `Evo.Cmd`), `Build(preset, seed)`, `Presets`, `Preset(name)`. Presets: M0-reference, E01-neutral, E02-spec500, E02-spec0, E03-neutral-single, E03-spec500-single, E03-spec0-single, E05-crowd500-single, E06-mut10, E06-high, E06-high-control.
+- A3 `DotNet/Cell.Sim.Unity/Cell.Sim.Unity.csproj` (netstandard2.1, not in `Cell.sln`) and `AgentScripts/viewer-sync.ps1`; sync run: `Cell.Sim.dll` (152,576 bytes) + pdb copied to `Viewer/Assets/Plugins/CellSim/` (ignored).
+- A4 `Cell.Tests/Viewer/ObserverTests.cs` (5 tests, pass): day-end hashes over 2 days equal without observer, attached at tick 0 and attached at tick 700, for M0-reference and E06-high; observed Birth / BurstBirth / Death / Differentiation events equal the ledger's sums, Mutation events equal mutant clones, every parent uid existed, Children counts match; presets build (E03-spec0-single gives exactly one specialist-0 gut cell). Test (c) skipped: no old set-up path remains.
+- Before/after refactor (`out/cell/viewer-a4/`): `cell-run evo` E03-type run (`--gene specialist=0 --mutants 1`) and E06-type run (`--frac 0 --mut 300 --mutstep 300 --mutgenes specialist`), seeds 1-3, 2 days: `series.csv` and `clones.csv` byte-identical for both; summaries identical apart from wall time. `cell-run run --fixture adult --scenario 1 --days 2 --seed 1`: output identical (day hashes 3de855edbd31c7a0, 4d4e3d9089fee238). The after run includes the A1 hooks (observer not attached).
+- A5 guard list, `.gitignore`, `CLAUDE.md` viewer section. `cell-check.ps1`: CELL CHECK PASSED (117 of 117 tests).
+- Not done: no `cell-run` verb for presets (front ends call `EvoSetup.Build`); E06 preset arms assume `--frac 0` as in the E06 description, the exact historical command line is not recorded in EVOLUTION.md.
