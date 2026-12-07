@@ -186,6 +186,7 @@ namespace Cell.Sim
             CDeathAge[i] = life > 0 ? life - life * Budget.LifespanJitterPermille / 1000 + Rng.NextInt(2 * life * Budget.LifespanJitterPermille / 1000 + 1) : 0;
             Array.Clear(Inv, i * CS, CS);
             Live++; CountByType[type]++;
+            if (Obs != null) Obs.Alloc(i);
             return i;
         }
 
@@ -238,6 +239,7 @@ namespace Cell.Sim
             CAlive[i] = 0; CLastCause[i] = (byte)cause; Live--; CountByType[t]--;
             Ledger.Deaths[t * CauseInfo.Count + (int)cause]++;
             if (EvoOn) LinDeaths[CLineage[i] * CauseInfo.Count + (int)cause]++;
+            if (Obs != null) Obs.Died(i, cause);
             freeStack[freeTop++] = i;
         }
 

@@ -127,6 +127,7 @@ namespace Cell.Sim
             int id = Clones.Count;
             Clones.Add(new Clone { Id = id, Parent = CClone[mother], Lineage = l, BornTick = Tick, FounderType = CType[daughter], Genes = genes });
             CClone[daughter] = id;
+            if (Obs != null) Obs.Mutated(mother, daughter, id, CClone[mother]);
         }
 
         /// <summary>True when this cell skips a specialist action it would otherwise take (its Specialist gene below 1000).</summary>

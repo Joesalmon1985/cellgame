@@ -290,8 +290,8 @@ namespace Cell.Sim
                 for (int r = 0; r < rules.Length; r++)
                 {
                     if (!Holds(i, p, ref rules[r])) continue;
-                    if (rules[r].Spec && EvoOn && SkipSpecialist(i)) continue;   // V1: heritable specialist investment
-                    if (Act(i, t, p, ref rules[r])) break;
+                    if (rules[r].Spec && EvoOn && SkipSpecialist(i)) { if (Obs != null) Obs.SkippedSpecialist(i, Tick); continue; }   // V1: heritable specialist investment
+                    if (Act(i, t, p, ref rules[r])) { if (Obs != null) Obs.Acted(i, rules[r].Id, rules[r].Fn, Tick); break; }
                 }
                 if (CAlive[i] == 0) continue; // (an action never kills, but stay safe)
                 t = CType[i]; p = CPool[i];
@@ -362,6 +362,7 @@ namespace Cell.Sim
             {
                 int tt = tActivate[t * 3 + 2];
                 CType[i] = (short)tt; CountByType[t]--; CountByType[tt]++; Ledger.DiffOut[t]++; Ledger.DiffIn[tt]++;
+                if (Obs != null) Obs.Differentiated(i, t, tt);
                 CellsInPool[p]++;
                 return;
             }
@@ -568,6 +569,7 @@ namespace Cell.Sim
             if (FreeSlots == 0) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1: computational cap, counted apart
             PayAtp(b, cost);
             int d = AllocCell(t, CPool[i]);
+            if (Obs != null) Obs.Born(i, d, false);
             int db = d * CS;
             for (int s = 0; s < CS; s++) { int half = Inv[b + s] / 2; Inv[db + s] = half; Inv[b + s] -= half; }
             if (EvoOn) Inherit(i, d, true);
@@ -584,6 +586,7 @@ namespace Cell.Sim
                 if (!PayAtp(b, r.AtpCost)) return false;
                 CType[i] = (short)tt; CountByType[t]--; CountByType[tt]++;
                 Ledger.DiffOut[t]++; Ledger.DiffIn[tt]++;
+                if (Obs != null) Obs.Differentiated(i, t, tt);
                 int life = tLife[tt];
                 CDeathAge[i] = life > 0 ? CAge[i] + life - life * Budget.LifespanJitterPermille / 1000 + Rng.NextInt(2 * life * Budget.LifespanJitterPermille / 1000 + 1) : 0;
                 return true;
@@ -597,6 +600,7 @@ namespace Cell.Sim
             for (int k = 0; k < n; k++)
             {
                 int d = AllocCell(tt, p);
+                if (Obs != null) Obs.Born(i, d, true);
                 int db = d * CS;
                 Inv[db + S.BodyAA] = tBodyAA[tt]; Inv[b + S.BodyAA] -= tBodyAA[tt];
                 Inv[db + S.BodyFA] = tBodyFA[tt]; Inv[b + S.BodyFA] -= tBodyFA[tt];
