@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Cell.Sim;
 using Cell.Sim.Fixtures;
 using Cell.Sim.Physiology;
+using Cell.Tests.Fixtures;
 using Cell.Tests.Water;
 
 namespace Cell.Tests.Defense
@@ -12,11 +13,11 @@ namespace Cell.Tests.Defense
     // agent C's real types (skin, fibroblast, kidney tubule, blood stem cell, progenitor: the blood line that replaces platelets,
     // phagocytes and red cells) on the adult compartment graph. Everything else is replaced by C's labelled test stand-ins
     // (WaterFixture, read-only reuse):
-    //   - red cell: a light placeholder (DefenseFixture.Reg, same numbers as C's LightCopy) while Cell.Sim has no RedCell type (agent A); it carries no O2 that matters
-    //     here, but it is made by C's progenitors, ages and is lost in bleeding like the real one;
+    //   - red cell: agent A's real type (merged); it loads O2 from the clamped arterial plasma and unloads it into organ tissue (A11);
+    //     a light placeholder is installed only if Cell.Sim has no RedCell type;
     //   - vessel lining: WaterTestVessel (type 280);
     //   - clamps: PumpClamp (heart), PoolClamp on arterial O2/CO2/glucose/amino/fatty acids (lungs, gut), UreaSourceClamp,
-    //     WaterIntakeClamp (WaterFixture.AddClamps).
+    //     WaterIntakeClamp (WaterFixture.AddClamps); and a PoolClamp on Lymph tissue O2 (D5).
     // Everything measured here is FIXTURE evidence.
     // =====================================================================================================================
     public static class DefenseFixture
@@ -49,6 +50,10 @@ namespace Cell.Tests.Defense
             }
         }
 
+        /// <summary>Lymph tissue O2 held by a clamp (D5): with no lung in this fixture, red cells deliver too little O2 to the Lymph
+        /// (295 per tick measured against about 400 needed). Loop A's organ tissue sits at 25-40 per volume.</summary>
+        public const long LymphTissueO2PerVol = 25;
+
         public static World Build(ulong seed, bool clamps = true)
         {
             var r = Reg;
@@ -58,7 +63,12 @@ namespace Cell.Tests.Defense
                 fb.PlaceFromBudget(r.TypeById[id].B, id);
             fb.PlaceFromBudget(r.TypeBudgets[Budget.TVesselLining], WaterTestTypes.Vessel);
             var w = fb.Build();
-            if (clamps) WaterFixture.AddClamps(w);
+            if (clamps)
+            {
+                WaterFixture.AddClamps(w);
+                int lt = w.TissuePool(Budget.CLymph);
+                w.TestBoundaries.Add(new PoolClamp(lt, S.O2, LymphTissueO2PerVol * w.PoolVol[lt]));
+            }
             return w;
         }
 

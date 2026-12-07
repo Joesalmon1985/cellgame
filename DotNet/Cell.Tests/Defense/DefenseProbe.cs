@@ -30,6 +30,13 @@ namespace Cell.Tests.Defense
                 for (int c = 0; c < CauseInfo.Count; c++) { int n = w.Ledger.Deaths[t * CauseInfo.Count + c]; if (n > 0) sb.Append($" {CauseInfo.Names[c]}={n}"); }
                 sb.AppendLine();
             }
+            foreach (int c in new[] { Budget.CLymph, Budget.CSkin, Budget.CMarrow, Budget.CKidney, Budget.CArterial, Budget.CVenous })
+            {
+                int pb = w.BloodPool(c), pt = w.TissuePool(c);
+                sb.AppendLine($"comp {c}: blood O2/vol {w.Amount(pb, S.O2) / Math.Max(1, w.PoolVol[pb])} glu/vol {w.Amount(pb, S.Glucose) / Math.Max(1, w.PoolVol[pb])}; tissue O2/vol {(w.PoolVol[pt] > 0 ? w.Amount(pt, S.O2) / w.PoolVol[pt] : -1)} glu/vol {(w.PoolVol[pt] > 0 ? w.Amount(pt, S.Glucose) / w.PoolVol[pt] : -1)} AA/vol {(w.PoolVol[pt] > 0 ? w.Amount(pt, S.AminoAcid) / w.PoolVol[pt] : -1)}");
+            }
+            { int lb = w.BloodPool(Budget.CLymph), n = 0; long o2 = 0; for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CPool[i] == lb && w.CType[i] == Budget.TRedCell) { n++; o2 += w.CellSlot(i, S.O2); }
+              int lc = w.LocalOfComp[Budget.CLymph]; sb.AppendLine($"lymph capillary red cells {n} O2 {o2}; CapToTissue O2 lymph {w.Ledger.CapToTissue[lc * S.Count + S.O2]} skin {w.Ledger.CapToTissue[w.LocalOfComp[Budget.CSkin] * S.Count + S.O2]}; vessels {w.VesselCount[lc]} cardiac {w.CardiacOutput}"); }
             for (int k = 0; k < r.Load.Count; k += 60)
                 sb.AppendLine($"tick {k + 1}: load {r.Load[k]} lymphLoad {r.LymphLoad[k]} breach {r.BreachDamage[k]} surfGlu {r.SurfaceGlucose[k]} red {r.Red[k]} pl {r.Platelets[k]} ph {r.Phagocytes[k]} phSkin {r.PhagocytesInSkin[k]} ly {r.Lymphocytes[k]} water {r.BodyWater[k] * 1000 / r.Water0}");
             string dir = Path.Combine(Src.SimDir, "..", "..", "out", "cell"); Directory.CreateDirectory(dir);

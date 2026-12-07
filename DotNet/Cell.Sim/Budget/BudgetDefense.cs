@@ -6,8 +6,10 @@ namespace Cell.Sim
     [BudgetFile(4)]
     public static partial class Budget
     {
-        /// <summary>Lymph: 133 lymphocytes and 4 vessel cells (crowding 805 at design). VesselShare 60 and CapRate 1024 (D3): at 20 / 384 the
-        /// lymphocytes' O2 need (about 370 per tick) was more than the compartment's flow could deliver.</summary>
+        /// <summary>Lymph: 133 lymphocytes and 4 vessel cells (crowding 805 at design). VesselShare 60 and CapRate 1024 (D3; was 20 / 384).
+        /// The lymphocytes need about 400 O2 per tick. In the defence fixture (no lung; red cells load from clamped arterial plasma) red
+        /// cells unloaded 295 per tick here at share 60 and 366 at share 120, so the fixture clamps Lymph tissue O2 instead (D5);
+        /// the integrated adult must check Lymph O2 delivery.</summary>
         public static readonly CompBudget Lymph = new CompBudget { Id = CLymph, Name = "Lymph", BloodVol = 30, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 170, BloodStart = Plasma(30), TissueStart = Interstitial(300) };
 
         /// <summary>Platelet: light agent while in transit (D14), lifespan 1 day (compressed). At an open breach it is used up in the
