@@ -149,6 +149,7 @@ namespace Cell.Sim.Scenarios
                 new EvoPreset { Name = "E06-mut10", Description = "Spontaneous mutation: whole gut lining starts reference; 10% of gut divisions mutate specialist by up to 100.", Evo = Mut(100, 100, true) },
                 new EvoPreset { Name = "E06-high", Description = "Spontaneous mutation, high: 30% of gut divisions mutate specialist by up to 300 (EVOLUTION.md ran it 120 days).", Days = 120, Evo = Mut(300, 300, true) },
                 new EvoPreset { Name = "E06-high-control", Description = "Control for E06-high: same mutation, specialist gene disconnected from behaviour (no specialist rules).", Days = 120, Evo = Mut(300, 300, false) },
+                new EvoPreset { Name = "L1-life", Fixture = "life", Scenario = "8", Description = "Life (LIFECYCLE.md): one founding cell in the womb (S08 gestation); cleavage, placenta, germ layers, vessels, heart, blood and organs develop in one continuous body. No evolution configured.", Days = 30 },
             };
         }
     }

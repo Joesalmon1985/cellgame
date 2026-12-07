@@ -25,6 +25,7 @@ namespace Cell.Sim.Rules
         /// <summary>LC5 (Life world order): blood islands first (vessel lining with the blood stem cells, before the heart; red cells
         /// come from marrow progenitors, not from mesoderm), and glia before the neurons they feed with lactate.</summary>
         public const int LifeMesoVesselEarly = 556, LifeMesoStem = 557, LifeMesoHeart = 558, LifeMesoLymph = 559, LifeMesoFibro = 570, LifeMesoVessel = 571,
+            LifeProgRedHypoxic = 579,
             LifeTrophoDivide = 576, LifeTrophoGrowAA = 577, LifeTrophoGrowFA = 578,
             LifeAngioLowO2 = 572, LifeAngioLowGlucose = 573, LifeCardioLowO2 = 574, LifeCardioLowGlucose = 575,
             LifeEctoGlia = 543, LifeEctoNeuron = 544, LifeEctoSkin = 545;
@@ -112,6 +113,9 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = LifeTrophoDivide, Name = "LifeTrophoDivide", Fn = Fn.Divide, AtpCost = Budget.EmbryoDivideCost, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.PlacentaGrowAge), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.TrophoCrowding) } });   // Divide itself needs two bodies
             t.Add(new Rule { Id = LifeTrophoGrowAA, Name = "LifeTrophoGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 50, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.PlacentaGrowAge), Cond.Lt(Op.BodyPermille, 1, 2000) } });
             t.Add(new Rule { Id = LifeTrophoGrowFA, Name = "LifeTrophoGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.PlacentaGrowAge), Cond.Lt(Op.BodyPermille, 2, 2000) } });
+            // LC14: in the Life world marrow progenitors make red cells on demand: while their own (marrow tissue) O2 is below
+            // Budget.LifeRedO2Conc, instead of in a fixed window of every lineage cycle (Types/Progenitor.cs).
+            t.Add(new Rule { Id = LifeProgRedHypoxic, Name = "LifeProgRedHypoxic", Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.LifeRedO2Conc), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
             t.Add(Bud(LifeEctoGlia, "LifeEctoGlia", Budget.TGlia, le[0], le[1]));
             t.Add(Bud(LifeEctoNeuron, "LifeEctoNeuron", Budget.TNeuron, le[1], le[2]));
             t.Add(Bud(LifeEctoSkin, "LifeEctoSkin", Budget.TSkin, le[2], 0));

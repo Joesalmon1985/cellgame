@@ -669,7 +669,7 @@ namespace Cell.Sim
             if (Graph != Graph.Life) return parentPool;
             var place = Reg.TypeById[tt].B.Place;
             if (place == null || place.Length < 2) return parentPool;
-            bool vessel = tt == Budget.TVesselLining;
+            bool vessel = tt == Budget.TVesselLining, circulating = (tRole[tt] & (int)Role.Circulating) != 0;
             int best = -1; long bestN = 0, bestW = 1;
             for (int k = 0; k + 1 < place.Length; k += 2)
             {
@@ -684,6 +684,8 @@ namespace Cell.Sim
                 long n = 0; for (int c = 0; c < High; c++) if (CAlive[c] != 0 && CType[c] == tt && CPool[c] == pool) n++;
                 long w = Math.Max(1, place[k + 1]);
                 if (!blood && n * 1000 >= w * Budget.NicheBoundPermille) continue;
+                // a circulating type leaves its home tissue: its niches are counted over the whole body against its total placement
+                if (circulating && (long)CountByType[tt] * 1000 >= (long)Reg.TypeById[tt].B.Count * Budget.NicheBoundPermille) return -1;
                 if (best < 0 || n * bestW < bestN * w) { best = pool; bestN = n; bestW = w; }
             }
             return best;

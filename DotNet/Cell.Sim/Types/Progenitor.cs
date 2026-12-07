@@ -20,6 +20,13 @@ namespace Cell.Sim.Types
             t.Rule(R.ProgRedOnEpo);
             for (int k = 0; k < Budget.ProgCycles; k++) t.Rule(R.ProgCycleRule(k, 0)).Rule(R.ProgCycleRule(k, 1));
             t.Rule(R.ProgGrowFA).Rule(R.ProgGrowAAEpo).Rule(R.ProgGrowAA);
+            // LC14 (Life world): no red-cell window in the lineage cycle; red cells on marrow hypoxia (and on Epo), before the Epo rule.
+            foreach (var r in t.Rules)
+            {
+                if (r.RuleId == R.ProgRedOnEpo) t.LifeRule(Cell.Sim.Rules.EmbryoRules.LifeProgRedHypoxic);
+                bool redWindow = false; for (int k = 0; k < Budget.ProgCycles; k++) if (r.RuleId == R.ProgCycleRule(k, 1)) redWindow = true;
+                if (!redWindow) t.LifeRules.Add(r);
+            }
         }
     }
 }

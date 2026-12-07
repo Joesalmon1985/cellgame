@@ -88,6 +88,10 @@ namespace Cell.Sim
         /// <summary>LC13 (Life world): trophoblast age from which the placenta grows (after gastrulation; earlier growth crowds the
         /// inner cell mass out of the outer compartment).</summary>
         public const int PlacentaGrowAge = 1440;
+        /// <summary>LC14 (Life world): marrow progenitors burst into red cells while marrow tissue O2 (amount x 1000 / volume) is below
+        /// this. The cord delivers about 11,000 to 14,000 there (adult marrow: about 32,000), so in the womb red cells are made when
+        /// delivery falls short; once the cord is cut, the lungs and red cells must take over and the shortfall drives production.</summary>
+        public const int LifeRedO2Conc = 10000;
         /// <summary>LC8 (Life world): an organ's niches for a type are its designed cell positions: buds settle in a tissue place only
         /// while it holds fewer than this permille of the type's placement weight there (TypeBudget.Place; organ Capacity is sized to
         /// the same design). A structural upper bound, never a target: supply and survival set the numbers below it.</summary>
