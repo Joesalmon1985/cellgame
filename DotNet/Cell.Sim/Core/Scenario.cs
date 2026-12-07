@@ -184,7 +184,6 @@ namespace Cell.Sim
                 PoolSig[(3 * local) * NSig + Sig.Damage] += damageSignal;
             }
             if (bloodPermille <= 0) return;
-            int outPool = local >= 0 ? 3 * local : 0;
             for (int c = 0; c < NC; c++)
             {
                 int p = 3 * c;

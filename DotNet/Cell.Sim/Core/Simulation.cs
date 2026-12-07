@@ -26,7 +26,6 @@ namespace Cell.Sim
 
         public Simulation(World w, ScenarioBuilder scenario) { W = w; Scenario = scenario ?? new ScenarioBuilder(); }
 
-        public bool Stopped => W.OrganismDead && W.Tick % Budget.TicksPerDay == 0 && W.Tick > W.DeathTick - 1;
 
         public void StepTick()
         {
