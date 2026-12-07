@@ -38,7 +38,7 @@ namespace Cell.Tests.Adult
                 }
                 var bb = w.Ledger.Births;
                 sb.AppendLine($"{t} {w.CountByType[Budget.TRedCell]} {w.CountByType[Budget.TPlatelet]} {w.CountByType[Budget.TPhagocyte]} {w.CountByType[Budget.TLymphocyte]} {w.CountByType[Budget.TSkin]} {w.CountByType[Budget.TProgenitor]}"
-                    + $" | {bb[1] - b0[1]} {bb[2] - b0[2]} {bb[3] - b0[3]} | {ages[0]},{ages[1]},{ages[2]},{ages[3]} | {kMin} {kMax} {AdultWorld.Conc(w, kb, S.O2)} {rk} | {w.Signal(kb, Sig.Epo)} {w.Signal(mt, Sig.Epo)} | {w.Signal(mt, Sig.Crowding)}"
+                    + $" | {bb[1] - b0[1]} {bb[2] - b0[2]} {bb[3] - b0[3]} | {ages[0]},{ages[1]},{ages[2]},{ages[3]} | {kMin} {kMax} {AdultWorld.Conc(w, kb, S.O2)} {rk} | {w.Signal(kb, Sig.Epo)} {w.Signal(mt, Sig.Epo)} | {w.Signal(mt, Sig.Crowding)} | lymphT dmg {w.Signal(3 * w.LocalOfCompSafe(Budget.CLymph) + 1, Sig.Damage)} crowd {w.Signal(3 * w.LocalOfCompSafe(Budget.CLymph) + 1, Sig.Crowding)} path {w.Pathogen[3 * w.LocalOfCompSafe(Budget.CLymph) + 1]} lymphBirths {bb[Budget.TLymphocyte] - b0[Budget.TLymphocyte]}"
                     + (w.OrganismDead ? " DEAD" : ""));
                 for (int k = 1; k < 20; k++) b0[k] = bb[k];
                 kMin = long.MaxValue; kMax = 0;
@@ -68,7 +68,7 @@ namespace Cell.Tests.Adult
             {
                 sim.StepTick();
                 long c0 = AdultWorld.Conc(w, kt, S.O2); sum += c0; n++; mn = Math.Min(mn, c0); mx = Math.Max(mx, c0);
-                if (t % 240 != 0) continue;
+                if (t % 120 != 0) continue;
                 int rk = 0; long ro = 0, atp = 0; int nt = 0;
                 for (int i = 0; i < w.High; i++)
                 {
@@ -76,8 +76,10 @@ namespace Cell.Tests.Adult
                     if (w.CType[i] == Budget.TRedCell && w.CPool[i] == kb) { rk++; ro += w.Inv[i * World.CS + S.O2]; }
                     if (w.CType[i] == Budget.TKidneyTubule) { nt++; atp += w.Inv[i * World.CS + S.ATP]; }
                 }
+                for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CType[i] == Budget.TKidneyTubule) { int b = i * World.CS; sb.AppendLine($"   tubule atp {w.Inv[b + S.ATP]} o2 {w.Inv[b + S.O2]} glu {w.Inv[b + S.Glucose]} fa {w.Inv[b + S.FattyAcid]} aa {w.Inv[b + S.AminoAcid]} lac {w.Inv[b + S.Lactate]} co2 {w.Inv[b + S.CO2]} water {w.Inv[b + S.Water]}; tissue glu {AdultWorld.Conc(w, kt, S.Glucose)} fa {AdultWorld.Conc(w, kt, S.FattyAcid)} aa {AdultWorld.Conc(w, kt, S.AminoAcid)} lac {AdultWorld.Conc(w, kt, S.Lactate)}"); break; }
                 sb.AppendLine($"{name} t {t} red {w.CountByType[Budget.TRedCell]} kidneyTissueO2 mean {sum / n} min {mn} max {mx} bloodO2 {AdultWorld.Conc(w, kb, S.O2)} rbcKid {rk} o2/rbc {(rk > 0 ? ro / rk : 0)} tubules {nt} atp {(nt > 0 ? atp / nt : 0)} epoKid {w.Signal(kb, Sig.Epo)}");
                 sum = 0; n = 0; mn = long.MaxValue; mx = 0;
+                for (int c = 0; c < CauseInfo.Count; c++) { int k = w.Ledger.Deaths[Budget.TKidneyTubule * CauseInfo.Count + c]; if (k > 0) sb.AppendLine($"  tubule deaths {(Cause)c} {k} by tick {t}"); }
             }
         }
 

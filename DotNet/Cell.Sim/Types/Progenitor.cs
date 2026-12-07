@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "Progenitor";
-            t.Rule(R.GlucoseOxLow, 40).Rule(R.FatOxLow, 5).Rule(R.ProgAbsorbGlucose).Rule(R.ProgAbsorbFatty).Rule(R.ProgAbsorbAmino)
+            t.Rule(R.GlucoseOxLow, 40).Rule(R.FatOxLow, 5).Rule(R.ProgAbsorbGlucose).Rule(R.ProgAbsorbFatty).Rule(R.ProgAbsorbAmino).Rule(R.LactateOxLow).Rule(R.SmallAbsorbLactate)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA);
             // H2: platelet windows first (Epo never takes them), then red on Epo (takes the phagocyte windows), then the other windows
             for (int k = 0; k < Budget.ProgCycles; k++) t.Rule(R.ProgCycleRule(k, 2));

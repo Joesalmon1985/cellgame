@@ -31,6 +31,9 @@ namespace Cell.Sim
         /// <summary>Small cells (skin, fibroblast, stem, progenitor) burn fuel only while holding at least this much O2, so a
         /// burn never takes the cell below its O2 need threshold (largest burn: 40 glucose = 240 O2).</summary>
         public const int SmallCellO2Reserve = 300;
+        /// <summary>H7: small cells and immune cells take lactate (the ketone stand-in) only while their pool's glucose is below this
+        /// (plasma normal 10/vol), so the fallback costs no actions in the fed body.</summary>
+        public const int FastingGlucoseConc = 4000;
         // ---- Epo sensor (H1, master decision R22). Kidney red cells unload O2 to kidney tissue at KidneyRedCellO2Rate1024 of the capillary
         // rate (CompBudget.RedCellO2Rate1024; CO2, fuel and water keep the full CapRate), so kidney tissue O2 is limited by red-cell
         // delivery and falls when red-cell mass falls. Kidney TissueVol 1000 (was 200) buffers the tissue pool so the value a tubule reads
@@ -46,10 +49,14 @@ namespace Cell.Sim
         public const int KidneyTissueO2Normal = (AirO2Conc - KidneyArterialGap - KidneyO2Drop) * 1000;
         /// <summary>Graded Epo: tubules emit EpoQ* per action while kidney tissue O2 is below these shares of normal (permille); the deepest
         /// band that holds wins (rules ordered deepest first).</summary>
-        public const int EpoMildPermille = 650, EpoMidPermille = 550, EpoHighPermille = 400;
+        public const int EpoMildPermille = 920, EpoMidPermille = 850, EpoHighPermille = 700;
         public const int KidneyEpoMildConc = KidneyTissueO2Normal / 1000 * EpoMildPermille, KidneyEpoMidConc = KidneyTissueO2Normal / 1000 * EpoMidPermille,
             KidneyEpoHighConc = KidneyTissueO2Normal / 1000 * EpoHighPermille;
-        public const int EpoQMild = 300, EpoQMid = 600, EpoQHigh = 1000;
+        public const int EpoQMild = 150, EpoQMid = 400, EpoQHigh = 1000;
+        /// <summary>H6: the mild and mid bands need the tubule to be at least this old (ticks). Tubules never die, so this only silences
+        /// the body's start-up dip (kidney tissue O2 about 37/vol for the first 8 hours of every fixture) that otherwise reads as anaemia;
+        /// the high band (deep hypoxia) has no such guard.</summary>
+        public const int EpoSettleAge = 720;
         /// <summary>Marrow Epo level from which progenitors gather body faster (ProgGrowAAEpo): the first, graded step of the response;
         /// EpoBurstLevel (red cells in the phagocyte windows) is the second. Above 64 (C7).</summary>
         public const int EpoGrowLevel = 100;
