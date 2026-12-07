@@ -21,15 +21,19 @@ namespace Cell.Tests.Adult
             int pct = Env("GAS_PROBE_PCT", 60), seed = Env("GAS_PROBE_SEED", 1);
             int from = Env("GAS_PROBE_FROM", 200), to = Env("GAS_PROBE_TO", 1000), every = Env("GAS_PROBE_EVERY", 1);
             var w = AdultFixture.BuildAdult((ulong)seed);
-            var sc = new ScenarioBuilder(); S04LowOxygen.Define(sc, pct);
+            ScenarioBuilder sc; if (pct >= 100) sc = AdultWorld.Scenario(1); else { sc = new ScenarioBuilder(); S04LowOxygen.Define(sc, pct); } // 100: S01
             var sim = new Simulation(w, sc);
             var sb = new StringBuilder();
             int brB = w.BloodPool(Budget.CBrain), brT = brB + 1, lungT = w.BloodPool(Budget.CLung) + 1, heartT = w.BloodPool(Budget.CHeart) + 1;
             sb.AppendLine("tick artO2 | brainBlood O2 CO2 | brainTis O2 lac glu | rbc o2/rbc | driveLung driveHeart | breath pump | neurons: O2/ATP/lac/dmg ...");
+            int lastN = w.CountByType[Budget.TNeuron];
             for (int t = 1; t <= to && !w.OrganismDead; t++)
             {
                 sim.StepTick();
-                if (t < from || (t - from) % every != 0) continue;
+                bool show = t >= from && (t - from) % every == 0;
+                int nNow = w.CountByType[Budget.TNeuron];
+                if (nNow != lastN) { show = true; lastN = nNow; }
+                if (!show) continue;
                 int rc = 0; long ro = 0;
                 for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CPool[i] == brB && w.CType[i] == Budget.TRedCell) { rc++; ro += w.Inv[i * World.CS + S.O2]; }
                 sb.Append($"{t,4} {AdultWorld.ArterialO2(w) / Math.Max(1, w.PoolVol[w.BloodPool(Budget.CArterial)])} | {AdultWorld.Conc(w, brB, S.O2)} {AdultWorld.Conc(w, brB, S.CO2)} | {AdultWorld.Conc(w, brT, S.O2)} {AdultWorld.Conc(w, brT, S.Lactate)} {AdultWorld.Conc(w, brT, S.Glucose)} | {rc} {(rc > 0 ? ro / rc : 0)} | {w.Signal(lungT, Sig.NeuralDrive)} {w.Signal(heartT, Sig.NeuralDrive)} | heartTisO2 {AdultWorld.Conc(w, heartT, S.O2)} lungTisO2 {AdultWorld.Conc(w, lungT, S.O2)} | {w.BreathWorkPrev} {w.PumpWorkPrev} |");

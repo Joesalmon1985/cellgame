@@ -42,12 +42,13 @@ namespace Cell.Sim
         public const int BreathWorkRest = 10, BreathWorkDriven = 16, BreathContractAtp = 200;
         public const int NeuronAtpLow = 5000, GliaAtpLow = 1500;
         /// <summary>N1: lactate burnt per neuron action (was 300). A large burn took 900 O2 out of the cell at once and, with every
-        /// brain neuron burning on the same tick, emptied the shared brain tissue pool, so the last neurons fell below O2Crit at 60 % air.</summary>
-        public const int NeuronBurnLactate = 150, NeuronTakeLactate = 600;
+        /// brain neuron burning on the same tick, emptied the shared brain tissue pool, so the last neurons fell below O2Crit at 60 % air.
+        /// 150 was tried: it left too few actions for lactate uptake and one neuron starved on the first S01 morning (seed 3).</summary>
+        public const int NeuronBurnLactate = 200, NeuronTakeLactate = 600;
         /// <summary>N4: neuron O2 store and need (were VolO2 150, O2Crit 1900). The smaller store shortens the brain's O2 reserve so all
-        /// neurons die within 30 ticks at 0 % air (K27); the need (20.5 per volume of tissue) stays below the lowest neuron O2 at 60 % air
-        /// (about 22-24 after a burn).</summary>
-        public const int NeuronO2Crit = 2050, NeuronVolO2 = 100;
+        /// neurons die within 30 ticks at 0 % air (K27); the need (19.5 per volume of tissue) stays below the lowest neuron O2 at 60 % air
+        /// (2115-2209 just after a burn, seeds 1-3).</summary>
+        public const int NeuronO2Crit = 1950, NeuronVolO2 = 100;
         /// <summary>N6: glia O2 need (was 300, 1.5 per volume of tissue); 5 per volume, still far below their 60 % air level.</summary>
         public const int GliaO2Crit = 1000;
         /// <summary>I3: working muscle burns fat only with at least this much fatty acid in hand (a one-unit burn would block uptake).</summary>
