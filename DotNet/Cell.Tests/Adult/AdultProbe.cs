@@ -109,3 +109,36 @@ namespace Cell.Tests.Adult
         }
     }
 }
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Glucose trace every ADULT_PROBE_EVERY ticks (explicit): arterial glucose, lumen glucose, insulin, glycogen by organ.</summary>
+    public class AdultGlucoseProbe
+    {
+        static int Env(string n, int d) { var v = System.Environment.GetEnvironmentVariable(n); return string.IsNullOrEmpty(v) ? d : int.Parse(v); }
+
+        [Test, Explicit]
+        public void GlucoseTrace()
+        {
+            int ticks = Env("ADULT_PROBE_TICKS", 2880), every = Env("ADULT_PROBE_EVERY", 10), from = Env("ADULT_CELL_FROM", 0);
+            var w = AdultFixture.BuildAdult((ulong)Env("ADULT_PROBE_SEED", 1));
+            var sim = new Simulation(w, AdultWorld.Scenario(Env("ADULT_PROBE_SCEN", 1)));
+            var sb = new System.Text.StringBuilder();
+            int art = w.BloodPool(Budget.CArterial), lumen = w.FindExteriorPool(Iface.GutLumen), lt = w.TissuePool(Budget.CLiver), mt = w.TissuePool(Budget.CMuscle), pt = w.TissuePool(Budget.CPancreas);
+            while (w.Tick < ticks)
+            {
+                sim.StepTick();
+                if (w.Tick < from || w.Tick % every != 0) continue;
+                long lg = 0, mg = 0, lglu = 0;
+                for (int i = 0; i < w.High; i++)
+                {
+                    if (w.CAlive[i] == 0) continue;
+                    if (w.CType[i] == Budget.TLiverCell) { lg += w.Inv[i * World.CS + S.Glycogen]; lglu += w.Inv[i * World.CS + S.Glucose]; }
+                    if (w.CType[i] == Budget.TSkeletalMuscle) mg += w.Inv[i * World.CS + S.Glycogen];
+                }
+                sb.AppendLine($"t{w.Tick} artGlu={AdultWorld.Conc(w, art, S.Glucose)} lumenGlu={w.Amount(lumen, S.Glucose)} liverT={AdultWorld.Conc(w, lt, S.Glucose)} muscT={AdultWorld.Conc(w, mt, S.Glucose)} pancT={AdultWorld.Conc(w, pt, S.Glucose)} insArt={w.Signal(art, Sig.Insulin)} insLiver={w.Signal(lt, Sig.Insulin)} liverGly={lg} liverCellGlu={lglu} muscGly={mg} artFA={AdultWorld.Conc(w, art, S.FattyAcid)} artLac={AdultWorld.Conc(w, art, S.Lactate)}");
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AdultProbe.OutDir, "glucose.txt"), sb.ToString());
+        }
+    }
+}
