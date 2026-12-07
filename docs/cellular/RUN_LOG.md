@@ -35,3 +35,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 12:33 | 5c0cea1 | cell/fix-gut J1-J2 (verified 108/108; S01 30 d alive seeds 1-10; trial cell-run all 307 s, ablate 18/19, bench 1 body 7.1 s, 32 bodies 23.4 s) | — | start H (B2 ripple, C5), G (C7), E (Em9) until 17:30; P5 from 17:30 |
 | 12:33 | 97f7d9f | — | H (B2 ripple H12, C5 overshoot), G (C7b), E (Em9); until 17:30 | merge; P5 from 17:30 |
 | 13:22 | — | Darwinian phase (owner direction): V1 kernel, E01-E03 + E05 probe; results in EVOLUTION.md; G, H WIP saved unmerged | — (no sub-agents) | E06 mutation |
+- 7 Dec: E06 spontaneous mutation (specialist) run, 4 arms x 20 seeds; results in EVOLUTION.md.

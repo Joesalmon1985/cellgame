@@ -8,12 +8,12 @@ Research question (owner, 7 Dec): under what conditions do self-interested cells
 |---|---|
 | 1. Review unfinished work | done. E (embryo Em10-12) merged after cell-check. G (C7) and H (B2 ripple, C5) stopped at the usage limit mid-attempt; their unverified edits are saved as WIP commits 825169d on `cell/fix-fuel` and 6113e92 on `cell/fix-blood`, not merged. |
 | 2. Reference baseline (M0) | done. On f0c56ce: cell-check 108/108; S01 30 days alive, ledgers balanced; day-30 hashes fa401468a9ae8bfe, 3ec0bb8381a66bf3 and 6965f4ae3cc460bc on seeds 1-3. Unchanged after V1 (test `M0_ConfiguredIsIdenticalToNeverConfigured`; seed 1 re-run gives the same hash). |
-| 3. Lineages and heritable genes | done (V1). Genes: `specialist` and `crowd_sense`. Mode M2 mutation is implemented and tested, but not yet used in an experiment. |
+| 3. Lineages and heritable genes | done (V1). Genes: `specialist` and `crowd_sense`. Mode M2 mutation is used in E06. |
 | 4. E01 neutral drift | done |
 | 5. Cost of specialist work | done: export is the cost (V2) |
 | 6. E02 competition | done |
 | 7. E03 rare-mutant invasion | done |
-| 8. Mutation (E06) | next |
+| 8. Mutation (E06) | done (specialist only), below |
 | 9. Regulation and scarcity (E04, E05) | one probe (crowd_sense), below |
 | 10. Into other adult tissues | not started |
 
@@ -71,11 +71,30 @@ Fixed means the other lineage reached 0 cells within 30 days.
    - It stops there because the mutant still reads crowding, at half gain.
    - The body lives, and no division was blocked by the computational cap (cap-blocked = 0 in every run).
 
+### E06: spontaneous mutation
+Setup: the whole gut lining starts with the reference genes (specialist 1000, the maximum). In M2 a gut division mutates `specialist` with the given chance, by a uniform step of up to the given size; `crowd_sense` is not mutated, so that one trait is measured at a time.
+
+Because 1000 is the upper bound, mutation alone pushes the mean down. The control therefore runs the same mutation with the gene disconnected from behaviour (no specialist rules, `--spec 99999`): any decline there is drift plus the boundary, with no selection.
+
+| Arm | Mutation per division | Step up to | Seeds | Mean specialist, day 30 (± s.e.) | Range | Exports per cell-hour, days 25-30 | Organism died |
+|---|---:|---:|---:|---|---|---:|---:|
+| E06 | 10 % | 100 | 20 | 888 ± 12 | 761-965 | 13.2 | 0 |
+| control (gene disconnected) | 10 % | 100 | 20 | 901 ± 12 | 726-956 | - | 0 |
+| E06 high | 30 % | 300 | 20 | **222 ± 14** | 129-375 | 10.1 | 0 |
+| control (gene disconnected) | 30 % | 300 | 20 | 530 ± 40 | 128-834 | - | 0 |
+
+6. **At low mutation, selection is invisible within 30 days.** The decline (1000 to 888) is the same as the control's (901). Small steps give a small advantage, and drift in 30 cells swamps it.
+7. **At high mutation, selection drives export down.** Mean specialist falls to 222 against 530 in the control: 308 lower, more than 7 standard errors. It falls in every seed, and the spread between seeds is a third of the control's.
+   - The decline slows after day 20 (292 at day 20, 222 at day 30), and no seed went below 93 at any sampled day.
+   - The organism lives in all 20 seeds. Exports per cell-hour fall only about 25 %, because skipped exports are mostly done a tick later. Arterial glucose at day 30 averages 148 % of its starting value, against about 232 % at low mutation.
+   - So mutation plus selection erodes cooperation steadily. In 30 days the body still copes, but the trend points towards the E02 outcome (export 0, death). Whether it gets there needs longer runs.
+
 ### Evidence for and against selection favouring cooperation
 **Against, in this tissue:**
 - Within the gut lining, selection favours less cooperation at every tested level.
 - Nothing local pays a cell back for exporting.
 - With an all-or-nothing cheater the organism dies.
+- Under spontaneous mutation (E06 high) export declines faster than in the neutral control in every seed.
 
 **For:** only in the trivial sense that the reference behaviour holds when no variant arises. No tested mutant was resisted except by drift: specialist 900 fixed once, the neutral marker never.
 
@@ -87,9 +106,10 @@ Survival of cooperation will need either a local mechanism that ties a cell's re
 - The gut lining ages as a cohort and its mothers keep their age at division (J1). That shapes drift and may favour whichever lineage holds more material when a cohort dies.
 - The cost of exporting arises from rule order and the one-action-per-tick rule. A different rule order could change its size.
 - No immune surveillance or apoptosis acts on gut cells. E05 so far tests only the crowding gene.
-- Mutation (M2) is implemented and tested but not yet run as an experiment.
+- E06 mutates only `specialist`, ran 30 days only, and used two mutation settings. The high setting (30 % of divisions, steps up to 300) is far above any biological rate; it compresses time, it is not realistic.
+- The run summaries' "B lost in 20" line is an artefact for E06, where no B cells exist at the start; use the gene table above.
 
 ## Next three tasks
-1. **E06:** spontaneous mutation (M2) of `specialist` and `crowd_sense` in a homogeneous gut. Measure how fast export falls, and whether and when the organism dies, against an M0 control.
+1. **E06 long:** run E06 high for 90-120 days (and `crowd_sense` mutation alone, then both together) to see whether eroding export ends in organism death and when.
 2. **E04:** repeat E02-E03 under scarcity (S02 fasting) and with a second dividing tissue (skin or marrow progenitors), to see whether conditions change which strategy wins.
-3. **E05:** add one physically grounded local enforcement mechanism, and test whether it stops the specialist-0 invasion without arbitrary penalties. Candidates are apoptosis on a cell's own hoarded stock, or phagocyte surveillance of cells over a body threshold.
+3. **E05:** add one physically grounded local enforcement mechanism, and test whether it stops the specialist-0 invasion and the E06 decline without arbitrary penalties. Candidates are apoptosis on a cell's own hoarded stock, or phagocyte surveillance of cells over a body threshold.
