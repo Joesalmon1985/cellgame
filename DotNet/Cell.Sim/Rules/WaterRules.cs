@@ -43,7 +43,7 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = KidneyAbsorbAmino, Name = "KidneyAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 600) } });
             // H7 fasting fallback (kidney): lactate after fat, glucose and amino acids
             t.Add(new Rule { Id = KidneyLactateOx, Name = "KidneyLactateOx", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 200, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.KidneyAtpAmino), Cond.Ge(Op.CellSlot, S.O2, Budget.KidneyO2Reserve) } });
-            t.Add(new Rule { Id = KidneyAbsorbLactate, Name = "KidneyAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 300) } });
+            t.Add(new Rule { Id = KidneyAbsorbLactate, Name = "KidneyAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 300), Cond.Lt(Op.PoolConc, S.Glucose, Budget.FastingGlucoseConc) } });
 
             // kidney work: urea and mineral are taken from the capillary across the tubule's own wall and sent to Urine;
             // water is shed to Urine only while blood water (capillary side) is at or above the set point: conserve below it.

@@ -17,7 +17,8 @@ namespace Cell.Tests.Adult
         }
 
         /// <summary>H1: kidney tissue O2 is limited by red-cell delivery, so it falls when red-cell mass falls (the Epo sensor's input).
-        /// Two identical adults (no scenario events) run 1 day; in one, every fourth red cell is removed (test action, Cause.Injury: matter
+        /// Two identical adults on S01 (meals and water; H8: with no food at all the whole adult now runs out of glucose by about tick 600 and
+        /// collapses near tick 1100, so an unfed run no longer measures the kidney) run 1 day; in one, every fourth red cell is removed (test action, Cause.Injury: matter
         /// returns to its pool, nothing created); kidney tissue O2 over the next 6 hours is compared.</summary>
         [Test]
         public void KidneyTissueO2FallsWhenRedCellMassFalls()
@@ -26,7 +27,7 @@ namespace Cell.Tests.Adult
             for (int run = 0; run < 2; run++)
             {
                 var w = AdultFixture.BuildAdult(1);
-                var sim = new Simulation(w, new ScenarioBuilder());
+                var sim = new Simulation(w, AdultWorld.Scenario(1));
                 for (int t = 0; t < Budget.TicksPerDay; t++) sim.StepTick();
                 if (run == 1)
                 {
