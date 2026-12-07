@@ -39,7 +39,7 @@ namespace Cell.Run
             var reg = Registry.Default;
             int type = Array.FindIndex(reg.TypeById, t => t != null && t.Name == typeName);
             if (type < 0) { Console.Error.WriteLine("no type " + typeName); return 2; }
-            var spec = new HashSet<int>(Program.Opt(o, "spec", "230,231,232,233").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
+            var spec = new SortedSet<int>(Program.Opt(o, "spec", "230,231,232,233").Split(',').Select(s => int.Parse(s, CultureInfo.InvariantCulture)));
 
             var results = new Result[seeds.Count];
             var sw = System.Diagnostics.Stopwatch.StartNew();

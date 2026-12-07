@@ -17,7 +17,7 @@ namespace Cell.Tests.Evo
             var w = AdultFixture.BuildAdult(seed);
             var sim = new Simulation(w, AdultWorld.Scenario(1));
             if (mode == EvoMode.M0 && specB < 0) return sim;   // evolution never configured
-            var cfg = new EvoConfig { Mode = mode, MutPermille = mut, MutStep = 200, Seed = seed, SpecialistRules = new HashSet<int> { 230, 231, 232, 233 } };
+            var cfg = new EvoConfig { Mode = mode, MutPermille = mut, MutStep = 200, Seed = seed, SpecialistRules = new SortedSet<int> { 230, 231, 232, 233 } };
             cfg.MutableTypes.Add(Budget.TGutLining); cfg.MutableGenes.Add(Gene.Specialist); cfg.MutableGenes.Add(Gene.CrowdSense);
             w.EnableEvo(cfg);
             if (mode == EvoMode.M0) return sim;

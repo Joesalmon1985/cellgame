@@ -36,11 +36,11 @@ namespace Cell.Sim
     {
         public EvoMode Mode = EvoMode.M0;
         /// <summary>Rule ids whose actions count as specialist work (benefit other cells at a cost to this cell).</summary>
-        public HashSet<int> SpecialistRules = new HashSet<int>();
+        public SortedSet<int> SpecialistRules = new SortedSet<int>();
         /// <summary>Cell types whose divisions mutate (M2). Variation in non-dividing descendants comes only from their ancestors.</summary>
-        public HashSet<int> MutableTypes = new HashSet<int>();
+        public SortedSet<int> MutableTypes = new SortedSet<int>();
         /// <summary>Genes that may mutate (M2).</summary>
-        public HashSet<int> MutableGenes = new HashSet<int>();
+        public SortedSet<int> MutableGenes = new SortedSet<int>();
         /// <summary>Chance per division (permille) that the daughter carries a mutation in one mutable gene.</summary>
         public int MutPermille = 0;
         /// <summary>Largest change (permille units) of one mutation; the step is uniform in [-MutStep, +MutStep], excluding 0.</summary>
@@ -83,6 +83,7 @@ namespace Cell.Sim
                 for (int r = 0; r < tRules[t].Length; r++) tRules[t][r].Spec = cfg.SpecialistRules.Contains(tRules[t][r].Id);
         }
 
+        static int Bound(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
         static int[] Ref() { var g = new int[Gene.Count]; for (int k = 0; k < g.Length; k++) g[k] = 1000; return g; }
 
         /// <summary>Experiment setup at tick 0: gives a living cell a lineage label and a gene vector (a new founder clone
@@ -100,7 +101,7 @@ namespace Cell.Sim
                 Clones.Add(new Clone { Id = clone, Parent = -1, Lineage = lineage, BornTick = 0, FounderType = CType[cell], Genes = (int[])genes.Clone() });
             }
             CLineage[cell] = lineage; CClone[cell] = clone;
-            for (int g = 0; g < Gene.Count; g++) CGene[cell * Gene.Count + g] = Math.Clamp(genes[g], Gene.Min[g], Gene.Max[g]);
+            for (int g = 0; g < Gene.Count; g++) CGene[cell * Gene.Count + g] = Bound(genes[g], Gene.Min[g], Gene.Max[g]);
         }
 
         static bool Same(int[] a, int[] b) { for (int k = 0; k < a.Length; k++) if (a[k] != b[k]) return false; return true; }
@@ -119,7 +120,7 @@ namespace Cell.Sim
             int step = 1 + evoRng.NextInt(Evo.MutStep);
             if (evoRng.NextInt(2) == 0) step = -step;
             int k = daughter * Gene.Count + g;
-            int nv = Math.Clamp(CGene[k] + step, Gene.Min[g], Gene.Max[g]);
+            int nv = Bound(CGene[k] + step, Gene.Min[g], Gene.Max[g]);
             if (nv == CGene[k]) return;
             CGene[k] = nv;
             var genes = new int[Gene.Count]; Array.Copy(CGene, daughter * Gene.Count, genes, 0, Gene.Count);
