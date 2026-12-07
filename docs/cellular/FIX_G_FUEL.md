@@ -1,21 +1,26 @@
 # Fix G: glucose regulation and fasting on the adult
 
 Agent G, branch `cell/fix-fuel` (from `cell/integration` eb019ad, merged with `cell/integration` d280a41 after fix N), 7 Dec 2026.
-Decisions G1-G12 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
+Decisions G1-G19 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
 
-## Result (clamp-free adult, merged tree)
+## Result (clamp-free adult, merged with `cell/integration` 3b73982)
 
 | Line | Seed 1 | Seed 2 | Seed 3 |
 |---|---|---|---|
-| B4 S01 30 days: arterial glucose 50-300 % of day 0, permille of ticks after day 2 | 1000 (min 59 %, max 253 %) | 999 (68 %, 311 %) | 1000 (66 %, 279 %) |
-| Arterial O2 / urea / body water band (permille) | 1000 / 995 / 1000 | 1000 / 997 / 1000 | 1000 / 998 / 1000 |
-| Alive at day 30; neuron / heart deaths; need deaths per day | alive; 0 / 0; 0 | alive; 0 / 0; 0 | alive; 0 / 0; 0 |
-| G2 30-day test | fails B2 only (Platelet 429 permille) | fails B2 only (Phagocyte 320) | passes |
-| C2 S02 (fast days 1-4) | fails: glucose critical tick 2149, dead 2735 | glucose critical 2222, dead 3015 | glucose critical 2239, dead 3029 |
+| B4 S01 30 days: arterial glucose 50-300 % of day 0, permille of ticks after day 2 | 1000 (min 66 %, max 281 %) | 999 (73 %, 308 %) | 999 (73 %, 307 %) |
+| Arterial O2 / urea / body water band (permille) | 1000 / 998 / 997 | 1000 / 999 / 999 | 1000 / 999 / 999 |
+| S01 30 days: alive; neuron / heart deaths; need deaths per day | alive; 0 / 0; 0 | alive; 0 / 0; 0 | alive; 0 / 0; 0 |
+| G2 30-day test | fails B2 only (Lymphocyte 240 permille) | fails B2 only (Phagocyte 180) | passes |
+| C2: glycogen half (tick) before fat -10 % (tick) | 1992 before 3758 | 2021 before 3687 | 2064 before 3948 |
+| C2: stored fat over the fast (days 1-4) | 19.44M -> 15.78M | 19.53M -> 15.81M | 19.27M -> 15.79M |
+| C2: arterial glucose never critical (min after day 2) | yes (64 %) | yes (65 %) | yes (66 %) |
+| C2: glycogen within 2 days of refeeding, % of day 0 | 105 % | 98 % | 97 % |
+| S02 6 days: alive, need deaths | alive, none | alive, none | alive, none |
 
-Before (G2 at eb019ad): glucose band 591-601 permille, peaks above 1000 %, muscle and liver cells dying of Oxygen.
-Tests: `Cell.Tests/Adult/FuelAdultTests.cs` (2-day smoke in the suite; 30-day B4 seeds 1-3, Explicit, category AdultGate).
-Probes: `FuelAdultProbe` (per-hour glucose, insulin, glycogen, fat, lactate; band and C2 summary) and `FuelAdultBreathProbe`.
+Before G (eb019ad): glucose band 591-601 permille, peaks above 1000 %, muscle and liver cells dying of Oxygen; C2 died about 13 h into the fast.
+Tests: `Cell.Tests/Adult/FuelAdultTests.cs` (2-day smoke in the suite; 30-day B4 seeds 1-3, Explicit, category AdultGate);
+`AdultTests.C2_S02_FastingAndRefeeding` (Explicit, seed 1) passes. C2 seeds 2-3 are from `FuelAdultProbe` (FA_SCEN=2, FA_DAYS=6).
+Probes: `FuelAdultProbe`, `FuelAdultUseProbe` (glucose and lactate used per type and compartment), `FuelAdultBreathProbe`.
 
 ## What changed
 
@@ -30,32 +35,41 @@ Probes: `FuelAdultProbe` (per-hour glucose, insulin, glycogen, fat, lactate; ban
 4. **No O2 deaths from one big burn (G5, G9).** A burn uses min(quantum, inputs), so it could take cell O2 to 0. Liver and
    muscle burns need O2 headroom for the full quantum. Keto quantum 400 -> 150.
 5. **Liver self-fuel (G6)** and a ketone export threshold (G7) stop liver Energy deaths and futile lactate shuttling.
+6. **Fasting (G13-G17).** Per-type use in the fast showed the liver exporting its ketone lactate and making only about
+   200 glucose per tick once glycogen was gone, while 240k of muscle glycogen sat unused. Now:
+   - the liver turns its own ketone lactate into glucose first (Cori q750) while its tissue glucose is below 32k;
+   - a second ketone rule burns 300 fatty acid per action under low insulin, gated by O2 headroom;
+   - muscle glycogen goes to lactate at 40 per action in a fast (was 10);
+   - fat cells release fatty acid up to a 120k tissue level once insulin is low (overnight level unchanged);
+   - beta cells burn fatty acid when short of glucose, so they survive the fast and insulin returns on refeeding.
 
 ## Not done
 
-### C2 (fasting) on the adult
+### Loop B fixture test `SkeletalMuscle_WorksMoreOnDemandAndOnNeuralDrive_AndLungRemovalStopsBreathingWork` (G12, G18)
 
-Three tuning attempts were used (G3 keto after the release tiers, G10 keto target 30k, G11 fasting Cori). All fail the same way.
+Fails: breathing work at rest 921, on NeuralDrive 825 (needs at least 1381). Three attempts, all reverted.
 
-- Liver plus muscle glycogen is about 724k at fast start (seed 1); it halves at tick 1935, 8 h into the fast.
-- Glycogen runs out about 13 h in. Fat release and the ketone stand-in (lactate) start, but too little glucose is made from lactate.
-- Arterial glucose reaches its critical band at tick 2149-2239. The body then dies (heart, or live cells below half) at tick 2735-3029.
-- Consumers that need glucose: brain glia/neurons (about 557 glucose per tick), marrow, kidney, lymph, gut lining, beta cells.
+- At eb019ad it passed only because the fixture's Lung muscle was starved at rest (rest breathing near 0).
+- The fixture's NeuralDrive clamp of 50 reads 37 at the muscle. `BreatheDriven` needs 60; `BreatheTone` (q10) comes before
+  `MuscleContractDriven` (q20), so drive adds no work over rest.
+- Skeletal muscle upkeep is 1,350 ATP per tick. A 150-glucose burn makes 4,500, so the muscle has almost no ATP to spare for
+  extra breathing work under drive.
+- `MuscleContractDriven` before tone: level 20 kills the adult (all neurons by tick 1879); level 30 or 35 passes the fixture
+  but C4a fails (breathing rise 80 %, 12 neuron deaths); level 40-45 does not pass the fixture.
+- Needs an owner decision with N: bigger muscle burn quanta, cheaper breathing, or a different drive level in the test fixture.
 
-This needs other owners' cells to switch fuel. Requests:
+### S07 muscle lactate (G19)
 
-- **N (brain):** glia and neurons should prefer blood lactate when it is high.
-- **H (marrow, kidney, lymph):** lactate or fat fallbacks. Marrow is flow-starved (about 8 vol per tick for about 96 glucose
-  per tick) and its stem cells die if arterial glucose stays below about 90 % or the liver takes more flow (liver share 300 tried, reverted).
+Agent F's rules (Demand-gated glycolysis and glycogen release, quantum 100) were tried in three placements. Each one breaks the
+loop B Demand line (muscle work on Demand 900 / 4,850 / 4,350; needs 2 x rest = 6,380), so they are not adopted.
+C7 also fails on breathing and heart rate (not G's lines).
 
-### Loop B fixture test `SkeletalMuscle_WorksMoreOnDemandAndOnNeuralDrive_AndLungRemovalStopsBreathingWork`
+### Requests
 
-Fails: breathing work at rest 992, on NeuralDrive 833 (needs at least 1488). 8 of 9 loop B fuel tests pass.
-
-- At eb019ad it passed only because the fixture's Lung muscle was starved at tick 600: rest breathing was near 0.
-  With G's changes that muscle is fed and breathes at rest.
-- At drive 50, `BreatheDriven` (needs 60) does not fire. `BreatheTone` (q10, IntegrationRules) comes before
-  `MuscleContractDriven` (q20) in the muscle's rule order, so drive adds no work over rest.
-- Moving driven contraction before tone fixes the test at `MuscleDriveLevel` 20 or 30. At 20 the adult dies (all neurons by tick 1879).
-  At 30 C4a fails (breathing rise below 20 %). At 40-45 the test still fails. All reverted.
-- This needs a joint decision with N (owner of the breathing rules): for example, driven breathing at the fixture's drive level.
+- **N (brain, breathing):** the brain already switches to lactate in a fast (brain lactate use 600-900 per tick), so C2 needs
+  nothing more from N. The Lung glia use about 63 glucose per tick each against 25 per Brain glia (fueladult-use.txt); worth a look.
+  The breathing-drive fixture test needs N (above).
+- **H (kidney, marrow, lymph):** C2 holds without H's fallbacks. In the fast, kidney tubules still use about 110 glucose per tick
+  and progenitors and lymphocytes about 30 each; lactate or fatty-acid fallbacks would add margin.
+- **Not G's:** `GasRemovalTests.VesselLiningRemovedFromBrainBrainCellsStarveWithin3Days` fails at `cell/integration` 3b73982
+  itself (13 Energy/Oxygen deaths, needs 15), before any G change in this round.

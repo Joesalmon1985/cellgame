@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
             t.Name = "FatCell"; t.Roles = Role.None;
             t.Rule(R.FatOwnLipolysis).Rule(R.FatBurnFat).Rule(R.FatBurnGlucose).Rule(R.FatLipolysis)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
-             .Rule(R.FatExportFatty)
+             .Rule(R.FatExportFattyFast).Rule(R.FatExportFatty)   // G17
              .Rule(R.FatStore).Rule(R.FatTakeFatty).Rule(R.FatTakeGlucose);
         }
     }

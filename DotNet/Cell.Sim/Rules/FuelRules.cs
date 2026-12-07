@@ -33,6 +33,16 @@ namespace Cell.Sim.Rules
         // ---- beta cell ----
         public const int BetaTakeGlucose = 272, BetaSecreteInsulin = 273, BetaSecreteBasal = 274;
         public const int LiverBurnGlucoseSmall = 291, LiverFeedGlucose = 292, LiverCoriFast = 293, MuscleBurnSmall = 217;
+        /// <summary>G13: fasting gluconeogenesis from the liver's own ketone lactate while its tissue glucose is below the second
+        /// release ceiling (placed before ketone export, so the liver makes glucose first and exports the rest).</summary>
+        public const int LiverCoriLowGlu = 294;
+        /// <summary>G14: beta cells burn and take fatty acid when short of glucose (fasting), so insulin sensing survives a fast.</summary>
+        public const int BetaBurnFat = 295, BetaTakeFatty = 296;
+        /// <summary>G16: fasting ketone stand-in at twice the quantum, gated by O2 headroom for the full quantum (see G9).</summary>
+        public const int LiverKetoBig = 297;
+        /// <summary>G17: fat cells export fatty acid up to a higher tissue level once Insulin is low (a fast), so fat release is
+        /// stronger in a fast than overnight.</summary>
+        public const int FatExportFattyFast = 298;
         public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
         public const int LiverReleaseGlycogenFast = 289, LiverReleaseGlycogenCounter = 290, BetaSecreteMid = 275, BetaSecreteTrickle = 276;
 
@@ -94,7 +104,8 @@ namespace Cell.Sim.Rules
             // Cori (exertion lactate -> glucose) only at or above FuelCoriLactate, above the ketone target; in fasting, lactate is the circulating ketone stand-in (B14)
             t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));
             t.Add(Give(LiverExportKetone, "LiverExportKetone", S.Lactate, Target.OwnPool, 5 * Budget.FuelKetoQuantum, 2, Low, Cond.Ge(Op.CellSlot, S.Lactate, Budget.FuelKetoExportMin)));   // G7: not the lactate a liver cell takes up passively from its pool
-            t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 2 * Budget.FuelKetoQuantum, 4, Low, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));   // G3: alongside glycogen release once Insulin is low
+            t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 4 * Budget.FuelKetoQuantum, 4, Low, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));   // G3: alongside glycogen release once Insulin is low
+            t.Add(Burn(LiverKetoBig, "LiverKetoBig", Budget.RKetoStandIn, 2 * Budget.FuelKetoQuantum, Low, Cond.Ge(Op.CellSlot, S.O2, 2 * Budget.FuelKetoQuantum * 8 + 120)));   // G16
             t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
             t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200), Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));   // I8: passive lactate no longer drives Cori
             // G2: release graded by how low Insulin is (three quanta), each up to a ceiling of the liver's own tissue glucose (its output
@@ -108,6 +119,7 @@ namespace Cell.Sim.Rules
             t.Add(Recipe(LiverReleaseGlycogenCounter, "LiverReleaseGlycogenCounter", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ2, GluBelow(Budget.FuelLiverCounterGlu)));
             // G11: fasting gluconeogenesis from lactate in larger actions; it runs only when no release tier acts (glycogen gone or
             // Insulin not low) and, through LiverKeto's target, only once the liver pool holds the ketone stand-in for the brain
+            t.Add(Recipe(LiverCoriLowGlu, "LiverCoriLowGlu", Budget.RGluconeoLactate, Budget.FuelCoriFastQuantum, GluBelow(Budget.FuelLiverCeiling2), Cond.Ge(Op.CellSlot, S.Lactate, Budget.FuelCoriFastQuantum)));   // G13
             t.Add(Recipe(LiverCoriFast, "LiverCoriFast", Budget.RGluconeoLactate, Budget.FuelCoriFastQuantum, Low, Cond.Ge(Op.CellSlot, S.Lactate, 2 * Budget.FuelCoriFastQuantum)));
             t.Add(Recipe(LiverGluconeo, "LiverGluconeo", Budget.RGluconeoAmino, 100, Low, Cond.Ge(Op.CellSlot, S.AminoAcid, 100)));
             t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 1200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
@@ -127,8 +139,8 @@ namespace Cell.Sim.Rules
             t.Add(Take(MuscleTakeGlucoseFed, "MuscleTakeGlucoseFed", S.Glucose, Target.OwnPool, 300, 4, GluAtLeast(Budget.FuelGlucoseBasal), Cond.Lt(Op.CellSlot, S.Glucose, 300)));
             t.Add(Recipe(MuscleStoreGlycogen, "MuscleStoreGlycogen", Budget.RGlycogenStore, 200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.MuscleGlycogenCap)));
             // Fasting (Insulin below basal): glycogen -> lactate for the liver's Cori recipe, throttled by the pool's lactate.
-            t.Add(Burn(MuscleFastLactate, "MuscleFastLactate", Budget.RGlycolysis, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
-            t.Add(Recipe(MuscleFastGlycogen, "MuscleFastGlycogen", Budget.RGlycogenRelease, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
+            t.Add(Burn(MuscleFastLactate, "MuscleFastLactate", Budget.RGlycolysis, Budget.MuscleFastQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
+            t.Add(Recipe(MuscleFastGlycogen, "MuscleFastGlycogen", Budget.RGlycogenRelease, Budget.MuscleFastQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
             t.Add(Contract(MuscleContractDemand, "MuscleContractDemand", 50, 600, Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
             t.Add(Contract(MuscleContractDriven, "MuscleContractDriven", 20, 200, Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.MuscleDriveLevel), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
             t.Add(Contract(MuscleContractRest, "MuscleContractRest", 10, 100, Cond.Ge(Op.CellSlot, S.ATP, 1000)));
@@ -137,9 +149,10 @@ namespace Cell.Sim.Rules
             // (up to 60 free fatty acids held) and export while the pool is short of fatty acid. =====
             t.Add(Burn(FatBurnFat, "FatBurnFat", Budget.RFatOx, 2, AtpLt(200)));
             t.Add(Burn(FatBurnGlucose, "FatBurnGlucose", Budget.RAerobicGlucose, 4, AtpLt(200)));
-            t.Add(Recipe(FatLipolysis, "FatLipolysis", Budget.RFatRelease, 120, Unfed, Cond.Lt(Op.CellSlot, S.FattyAcid, 120)));
+            t.Add(Recipe(FatLipolysis, "FatLipolysis", Budget.RFatRelease, Budget.FatReleaseQuantum, Unfed, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FatReleaseQuantum)));
             t.Add(Recipe(FatOwnLipolysis, "FatOwnLipolysis", Budget.RFatRelease, 10, AtpLt(200), Cond.Lt(Op.CellSlot, S.FattyAcid, 2)));
-            t.Add(Give(FatExportFatty, "FatExportFatty", S.FattyAcid, Target.OwnPool, 120, 1, Unfed, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyRelease)));
+            t.Add(Give(FatExportFattyFast, "FatExportFattyFast", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, Low, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyReleaseFast)));   // G17
+            t.Add(Give(FatExportFatty, "FatExportFatty", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, Unfed, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyRelease)));
             t.Add(Recipe(FatStore, "FatStore", Budget.RFatStore, 100, Fed, Cond.Ge(Op.CellSlot, S.ATP, 250)));
             t.Add(Take(FatTakeFatty, "FatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, Fed, Cond.Ge(Op.PoolConc, S.FattyAcid, 1000)));
             t.Add(Take(FatTakeGlucose, "FatTakeGlucose", S.Glucose, Target.OwnPool, 10, 1, Cond.Lt(Op.CellSlot, S.Glucose, 5), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
@@ -151,6 +164,8 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = BetaSecreteMid, Name = "BetaSecreteMid", Fn = Fn.Signal, Channel = Sig.Insulin, Target = Target.PairedPool, Quantum = Budget.FuelInsulinMidPerAction, AtpCost = 8, Conds = new[] { BetaSense(Budget.FuelGlucoseMid) } });
             t.Add(new Rule { Id = BetaSecreteTrickle, Name = "BetaSecreteTrickle", Fn = Fn.Signal, Channel = Sig.Insulin, Target = Target.PairedPool, Quantum = Budget.FuelInsulinTricklePerAction, AtpCost = 3, Conds = new[] { BetaSense(Budget.FuelGlucoseTrickle) } });
             t.Add(new Rule { Id = BetaSecreteBasal, Name = "BetaSecreteBasal", Fn = Fn.Signal, Channel = Sig.Insulin, Target = Target.PairedPool, Quantum = Budget.FuelInsulinBasalPerAction, AtpCost = 5, Conds = new[] { BetaSense(Budget.FuelBetaBasal) } });
+            t.Add(Burn(BetaBurnFat, "BetaBurnFat", Budget.RFatOx, 5, AtpLt(500)));   // G14
+            t.Add(Take(BetaTakeFatty, "BetaTakeFatty", S.FattyAcid, Target.OwnPool, 10, 1, Cond.Lt(Op.CellSlot, S.FattyAcid, 5), Cond.Lt(Op.CellSlot, S.Glucose, 20)));   // G14
             t.Add(Burn(BetaTopUp, "BetaTopUp", Budget.RAerobicGlucose, 20, AtpLt(1000)));
         }
     }
