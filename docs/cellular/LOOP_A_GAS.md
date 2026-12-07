@@ -21,8 +21,8 @@ Owner: agent A, branch `cell/gas2` (A11-A14 under master decision R14; `cell/gas
 
 | Line | Measured | Status |
 |---|---|---|
-| C4a: 60 % air for 12 h | breathing 24.6 → 38.9 (+58 %); heart 16.6 → 25.7 (+55 %); no neuron death | met |
-| C4b: 0 % air | all neurons dead by tick 269, 29 ticks after the change; organism death recorded ("all neurons dead"); Oxygen deaths | met |
+| C4a: 60 % air for 12 h | breathing 24.6 → 38.9 (+58 %); heart 17.2 → 25.8 (+50 %); no neuron death. Other cells: 3-7 need deaths (seeds 1-3), not asserted | met |
+| C4b: 0 % air | all neurons dead at tick 268-269, 28-29 ticks after the change (seeds 1-3); organism death recorded ("all neurons dead") | met |
 | Reflex without neurons | rates flat (breathing 24.4 → 24.5, heart 25.0 → 25.9) | met |
 | Brain flows | O2 designed 5.00 M/day, used 4.29 M (86 %) | met (±20 %) |
 | Heart flows | O2 designed 3.08 M/day, used 2.97 M | met |
