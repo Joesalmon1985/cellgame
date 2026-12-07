@@ -37,6 +37,9 @@ namespace Cell.Sim
         public readonly int[] CPool;
         public readonly int[] Inv;
         public readonly int[] CDamage, CAge, CDeathAge, CProgress, CBornTick;
+        /// <summary>LC10 (Life world): 0 while a juvenile bud has not yet grown to its type's designed body, 1 after (and for every
+        /// other cell). A juvenile is held to its own small birth size for starvation; a mature cell to the full design.</summary>
+        public readonly byte[] CMature;
         public readonly byte[] CAlive, CLastCause;
         readonly int[] freeStack; int freeTop;
 
@@ -86,7 +89,7 @@ namespace Cell.Sim
             }
 
             CType = new short[Cap]; CPool = new int[Cap]; Inv = new int[Cap * CS];
-            CDamage = new int[Cap]; CAge = new int[Cap]; CDeathAge = new int[Cap]; CProgress = new int[Cap]; CBornTick = new int[Cap];
+            CDamage = new int[Cap]; CAge = new int[Cap]; CDeathAge = new int[Cap]; CProgress = new int[Cap]; CBornTick = new int[Cap]; CMature = new byte[Cap];
             CAlive = new byte[Cap]; CLastCause = new byte[Cap]; freeStack = new int[Cap];
 
             nTypes = reg.TypeById.Length;
@@ -110,10 +113,12 @@ namespace Cell.Sim
                 tVol[t * 5] = b.VolO2; tVol[t * 5 + 1] = b.VolCO2; tVol[t * 5 + 2] = b.VolWater; tVol[t * 5 + 3] = b.VolUrea; tVol[t * 5 + 4] = b.VolLactate;
                 tCrit[t * 8] = b.AtpCrit; tCrit[t * 8 + 1] = b.O2Crit; tCrit[t * 8 + 2] = b.WaterCrit; tCrit[t * 8 + 3] = b.CO2Crit;
                 tCrit[t * 8 + 4] = b.LactateCrit; tCrit[t * 8 + 5] = b.UreaCrit; tCrit[t * 8 + 6] = b.NutCritPermille; tCrit[t * 8 + 7] = b.IntegrityCrit;
-                var list = new CRule[d.Rules.Count];
-                for (int k = 0; k < list.Length; k++) list[k] = CRule.Compile(reg.Rules.Get(d.Rules[k].RuleId), d.Rules[k].Quantum, this);
+                var src = graph == Graph.Life && d.LifeRules.Count > 0 ? d.LifeRules : d.Rules;   // LC5
+                var list = new CRule[src.Count];
+                for (int k = 0; k < list.Length; k++) list[k] = CRule.Compile(reg.Rules.Get(src[k].RuleId), src[k].Quantum, this);
                 tRules[t] = list;
             }
+            if (graph == Graph.Life) { CapBlocked = new long[nTypes]; SpaceBlocked = new long[nTypes]; }   // LC8: cap and space blocks always counted in the Life world
             InitFlow();
         }
 
@@ -181,7 +186,7 @@ namespace Cell.Sim
             else if (High < Cap) i = High++;
             else return -1;
             CType[i] = (short)type; CPool[i] = pool; CAlive[i] = 1; CLastCause[i] = 0;
-            CDamage[i] = 0; CAge[i] = 0; CProgress[i] = 0; CBornTick[i] = Tick;
+            CDamage[i] = 0; CAge[i] = 0; CProgress[i] = 0; CBornTick[i] = Tick; CMature[i] = 1;
             int life = tLife[type];
             CDeathAge[i] = life > 0 ? life - life * Budget.LifespanJitterPermille / 1000 + Rng.NextInt(2 * life * Budget.LifespanJitterPermille / 1000 + 1) : 0;
             Array.Clear(Inv, i * CS, CS);
@@ -296,6 +301,7 @@ namespace Cell.Sim
             {
                 if (CAlive[i] == 0) continue;
                 Mix((ulong)i); Mix((ulong)CType[i]); Mix((ulong)CPool[i]); Mix((ulong)CDamage[i]); Mix((ulong)CAge[i]); Mix((ulong)CDeathAge[i]); Mix((ulong)CProgress[i]); Mix(CLastCause[i]); Mix((ulong)CBornTick[i]);
+                if (Graph == Graph.Life) Mix(CMature[i]);   // LC10: other worlds hash as before
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
             Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent);

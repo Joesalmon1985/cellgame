@@ -5,11 +5,12 @@ using NUnit.Framework;
 
 namespace Cell.Tests.Life
 {
-    /// <summary>LC1-LC3: the continuous organism (fixture "life"). One founding cell; deterministic; matter, energy and cell
-    /// ledgers balance; budded specialists settle in their home organ; organ primordia stay dormant until a cell arrives.</summary>
+    /// <summary>LC1-LC13: the continuous organism (fixture "life", scenario S08 gestation). One founding cell; deterministic; matter,
+    /// energy and cell ledgers balance; budded specialists settle in their home organ within its niches; the cord opens only
+    /// with vessel lining; the heart pumps cord blood; juveniles mature.</summary>
     public class LifeTests
     {
-        static Simulation Make(ulong seed) => EvoSetup.Make(Registry.Default, "life", "0", seed, out _, out _);
+        static Simulation Make(ulong seed) => EvoSetup.Make(Registry.Default, "life", "8", seed, out _, out _);
 
         static List<ulong> Run(Simulation s, int ticks)
         {
@@ -58,6 +59,59 @@ namespace Cell.Tests.Life
             Assert.That(bloodStem + gutLining, Is.GreaterThan(0), "specialists were budded");
             Assert.That(strays, Is.EqualTo(0), "no budded specialist stays in a germ-layer compartment");
             Assert.That(marrowBlood, Is.GreaterThanOrEqualTo(0));
+        }
+
+        [Test]
+        public void NoCordBeforeVesselLining()
+        {
+            var s = Make(2);
+            for (int t = 0; t < 1440 * 3 && s.W.CountByType[Budget.TVesselLining] == 0; t++)
+            {
+                s.StepTick();
+                if (s.W.CountByType[Budget.TVesselLining] == 0) Assert.That(s.W.UmbilicalRateNow, Is.EqualTo(0), "cord closed at tick " + s.W.Tick);
+            }
+            Assert.That(s.W.CountByType[Budget.TVesselLining], Is.GreaterThan(0), "vessel lining forms within 3 days");
+        }
+
+        [Test]
+        public void SixDaysCirculationHeartAndNiches()
+        {
+            var s = Make(1);
+            long pumped = 0;
+            for (int t = 1; t <= 6 * 1440; t++) { s.StepTick(); if (t > 4 * 1440) pumped += s.W.CardiacOutput; }
+            var w = s.W;
+            Assert.That(w.CheckLedgers().Balanced);
+            Assert.That(w.CountByType[Budget.THeartMuscle], Is.GreaterThan(0), "heart muscle alive at day 6");
+            Assert.That(pumped, Is.GreaterThan(0), "the heart pumps on days 4-6");
+            Assert.That(w.Amount(w.TissuePool(Budget.CHeart), S.O2), Is.GreaterThan(0), "heart tissue is supplied");
+            // niches: no tissue holds more of a type than its placement weight there (LC8)
+            var reg = Registry.Default;
+            for (int tt = 0; tt < reg.TypeById.Length; tt++)
+            {
+                var d = reg.TypeById[tt]; if (d == null || d.B.Family == "Embryo") continue;
+                var place = d.B.Place;
+                for (int k = 0; k + 1 < place.Length; k += 2)
+                {
+                    if (place[k] == Budget.CAllBlood || w.LocalOfCompSafe(place[k]) < 0) continue;
+                    int pool = w.TissuePool(place[k]), n = 0;
+                    for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == tt && w.CPool[i] == pool) n++;
+                    if (d.Rules.Count > 0 && !HasOwnDivide(d)) Assert.That(n, Is.LessThanOrEqualTo(place[k + 1]), d.Name + " in comp " + place[k]);
+                }
+            }
+        }
+
+        static bool HasOwnDivide(TypeDef d) { foreach (var r in d.Rules) if (Registry.Default.Rules.Get(r.RuleId).Fn == Fn.Divide) return true; return false; }
+
+        [Test]
+        public void JuvenilesMature()
+        {
+            var s = Make(1);
+            for (int t = 1; t <= 6 * 1440; t++) s.StepTick();
+            var w = s.W;
+            int mature = 0, heart = 0;
+            for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == Budget.THeartMuscle) { heart++; if (w.CMature[i] == 1) mature++; }
+            Assert.That(heart, Is.GreaterThan(0));
+            Assert.That(mature, Is.EqualTo(heart), "budded heart muscle has grown to its designed body by day 6");
         }
     }
 }

@@ -17,6 +17,10 @@ namespace Cell.Sim.Types
              .Rule(R.Divide).Rule(R.GrowAA).Rule(R.GrowFA).Rule(R.HoldWhileRoomy).Rule(R.HoldLowO2).Rule(R.HoldLowGlucose)
              .Rule(R.MesoRedCell).Rule(R.MesoBloodStem).Rule(R.MesoHeart).Rule(R.MesoLymphocyte).Rule(R.MesoFibroblast).Rule(R.MesoVessel)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
+            // LC5: the Life world runs the same program with its own budding order
+            foreach (var r in t.Rules) { int id = r.RuleId; if (id == R.HoldLowO2) t.LifeRule(R.LifeAngioLowO2).LifeRule(R.LifeAngioLowGlucose).LifeRule(R.LifeCardioLowO2).LifeRule(R.LifeCardioLowGlucose); if (System.Array.IndexOf(Buds, id) < 0) t.LifeRules.Add(r); else if (id == Buds[0]) foreach (var l in Life) t.LifeRule(l); }
         }
+        static readonly int[] Buds = { R.MesoRedCell, R.MesoBloodStem, R.MesoHeart, R.MesoLymphocyte, R.MesoFibroblast, R.MesoVessel };
+        static readonly int[] Life = { R.LifeMesoVesselEarly, R.LifeMesoStem, R.LifeMesoHeart, R.LifeMesoLymph, R.LifeMesoFibro, R.LifeMesoVessel };
     }
 }

@@ -63,6 +63,12 @@ namespace Cell.Sim
         public static readonly int[] EctoWindows = { 0, 1200, 1800 };
         public static readonly int[] MesoWindows = { 0, 600, 900, 1500, 1800, 2100 };
         public static readonly int[] EndoWindows = { 0, 900, 1400 };
+        /// <summary>LC5 (Life world): the same temporal program, later (in the continuous body the layer progenitors need about
+        /// 1,100 to 2,000 ticks of age to grow to budding size, so the embryo windows above pass unused) and in dependency order:
+        /// mesoderm vessel lining (blood islands), blood stem cell, heart muscle, lymphocyte, fibroblast, then vessel lining with no
+        /// end; ectoderm glia, neuron, then skin with no end. No red cells from mesoderm: marrow progenitors make them.</summary>
+        public static readonly int[] LifeMesoWindows = { 0, 2000, 2400, 3200, 3600, 4200 };
+        public static readonly int[] LifeEctoWindows = { 0, 2600, 3400 };
 
         /// <summary>Placenta: passive O2, CO2, water, urea and lactate exchange between the maternal pool and the outer
         /// tissue pool, per 1024 per tick per trophoblast (capped at 1024): trophoblast is the exchange surface.</summary>
@@ -70,9 +76,22 @@ namespace Cell.Sim
 
         // ---- S00 maternal supply: from implantation, every tick into the Maternal exterior pool of the outer compartment ----
         public const int ImplantTick = 90;
-        /// <summary>LC3 (Life world): a budded specialist starts as a juvenile with this share (permille) of its type's designed body,
-        /// and a cell's upkeep scales with its body below the design (a small cell costs less); it grows by its own maintenance rules.</summary>
-        public const int JuvenileBodyPermille = 250;
+        /// <summary>LC6 (Life world): umbilical exchange between placental fluid and venous blood, per 1024 per tick of the gradient.</summary>
+        public const int UmbilicalRate1024 = 1024;
+        /// <summary>LC6: the cord is vessel lining; its conductance grows with the body's vessel-lining count up to this many
+        /// (none before the first vessel cell: no cord before vasculogenesis).</summary>
+        public const int UmbilicalDesignVessels = 8;
+        /// <summary>LC12 (S08 gestation): the mother's blood gases at the placenta, per volume unit (the adult design arterial blood).</summary>
+        public const int MaternalO2PerVol = 45, MaternalCO2PerVol = 15;
+        /// <summary>LC12 (Life fixture): volume of the Maternal pool at the placenta (embryo fixture: EmbryoOuter.ExteriorVol, 500).</summary>
+        public const int UteroplacentalVol = 4000;
+        /// <summary>LC13 (Life world): trophoblast age from which the placenta grows (after gastrulation; earlier growth crowds the
+        /// inner cell mass out of the outer compartment).</summary>
+        public const int PlacentaGrowAge = 1440;
+        /// <summary>LC8 (Life world): an organ's niches for a type are its designed cell positions: buds settle in a tissue place only
+        /// while it holds fewer than this permille of the type's placement weight there (TypeBudget.Place; organ Capacity is sized to
+        /// the same design). A structural upper bound, never a target: supply and survival set the numbers below it.</summary>
+        public const int NicheBoundPermille = 1000;
         public static readonly long[] MaternalPerTick = { 3000, 0, 30000, 800, 400, 120, 0, 0, 0, 0, 2 };   // O2, CO2, Water, Glucose, AA, FA, Glycogen, StoredFat, Urea, Lactate, Mineral
         public const int S00Days = 4;
 

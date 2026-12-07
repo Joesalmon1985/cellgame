@@ -17,6 +17,13 @@ namespace Cell.Sim.Types
              .Rule(R.MaternalGlucose).Rule(R.MaternalAmino).Rule(R.MaternalFatty)
              .Rule(R.ReleaseGlucose).Rule(R.ReleaseAmino).Rule(R.ReleaseFatty)
              .Rule(R.TrophoDivide).Rule(R.TrophoGrowAA).Rule(R.TrophoGrowFA);
+            // LC13 (Life world): the placenta grows: from Budget.PlacentaGrowAge growth and division come before the shuttle, so a trophoblast holding maternal
+            // amino and fatty acids builds its own body first (up to TrophoCrowding), instead of only ever passing them on.
+            t.LifeRule(R.Metabolise).LifeRule(R.AbsorbGlucose).LifeRule(R.EmitMorphogen).LifeRule(C.MaintainBodyAA).LifeRule(C.MaintainBodyFA)
+             .LifeRule(R.LifeTrophoDivide).LifeRule(R.LifeTrophoGrowAA).LifeRule(R.LifeTrophoGrowFA)
+             .LifeRule(R.MaternalGlucose).LifeRule(R.MaternalAmino).LifeRule(R.MaternalFatty)
+             .LifeRule(R.ReleaseGlucose).LifeRule(R.ReleaseAmino).LifeRule(R.ReleaseFatty)
+             .LifeRule(R.TrophoDivide).LifeRule(R.TrophoGrowAA).LifeRule(R.TrophoGrowFA);
         }
     }
 }

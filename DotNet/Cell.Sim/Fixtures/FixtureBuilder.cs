@@ -28,6 +28,8 @@ namespace Cell.Sim.Fixtures
 
         /// <summary>Set a starting pool amount (tick 0 only).</summary>
         public FixtureBuilder SetPool(int pool, int s, long amount) { Check(); W.PoolAmt[pool * World.PS + s] = amount; return this; }
+        /// <summary>LC12: a pool's volume, before the first tick only (the Life fixture's uteroplacental pool).</summary>
+        public FixtureBuilder SetVolume(int pool, long vol) { Check(); W.PoolVol[pool] = vol; return this; }
 
         void Check() { if (built || W.Tick != 0) throw new InvalidOperationException("fixture already built"); }
 

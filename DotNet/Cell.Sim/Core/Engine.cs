@@ -78,6 +78,7 @@ namespace Cell.Sim
             if (HasCirculation) { BloodFlow(); AirExchange(); }
             CapillaryExchange();
             LinkExchange();
+            if (Graph == Graph.Life) Umbilical();
             Signals();
             CellPass();
             Tick++;
@@ -98,7 +99,7 @@ namespace Cell.Sim
                 if (b.DesignVessels > 0) w = w * Math.Min(VesselCount[sysLocal[k]], 2 * b.DesignVessels) / b.DesignVessels;
                 sysWeight[k] = w; sysWeightTotal += w;
             }
-            if (q <= 0) return;
+            if (q <= 0 || sysWeightTotal <= 0) return;   // LC6: no perfused organ (no vessel lining anywhere), no way out of the arteries
             int pv = 3 * VenousLocal, pl = 3 * PulmonaryLocal, pa = 3 * ArterialLocal;
             for (int k = 0; k < sysLocal.Length; k++) edgeFlow[k] = sysWeightTotal > 0 ? q * sysWeight[k] / sysWeightTotal : 0;
             poolOutflow[pv] = q; poolOutflow[pl] = q;
@@ -246,6 +247,33 @@ namespace Cell.Sim
             }
         }
 
+        /// <summary>LC6 (Life world): the umbilical cord. Passive gradient exchange of every pool substance between the placental
+        /// fluid (the outer compartment's tissue pool, where trophoblasts release what they take from the mother) and the venous
+        /// blood, at Budget.UmbilicalRate1024. It needs no heartbeat: before the heart pumps it equilibrates with the venous pool
+        /// only; once the heart pumps (and vessel lining perfuses organs) venous blood carries it to the organs.</summary>
+        /// <summary>LC10: a germ-layer bud is born the size of its parent (one embryo body, Budget.EmbryoBodyAA and EmbryoBodyFA, or the
+        /// type's design if smaller): its birth size as permille of the type's design body (the smaller of the two, as BodyPermille).</summary>
+        int JuvenileBirthPermille(int t) => (int)Math.Min(1000, Math.Min((long)Budget.EmbryoBodyAA * 1000 / tBodyAA[t], (long)Budget.EmbryoBodyFA * 1000 / tBodyFA[t]));
+        public int UmbilicalRateNow;
+        void Umbilical()
+        {
+            int o = LocalOfCompSafe(Budget.CEmbryoOuter);
+            if (o < 0 || VenousLocal < 0) return;
+            int pa = 3 * o + 1, pb = 3 * VenousLocal;
+            long va = PoolVol[pa], vb = PoolVol[pb];
+            if (va <= 0 || vb <= 0) return;
+            long v = 0; for (int c = 0; c < NC; c++) v += VesselCount[c];
+            long rate = (long)Budget.UmbilicalRate1024 * Math.Min(v, Budget.UmbilicalDesignVessels) / Budget.UmbilicalDesignVessels;
+            UmbilicalRateNow = (int)rate;
+            if (rate <= 0) return;
+            for (int s = 0; s < PS; s++)
+            {
+                if (s == S.Glycogen || s == S.StoredFat) continue;
+                long f = Grad(PoolAmt[pa * PS + s], va, PoolAmt[pb * PS + s], vb, rate);
+                PoolAmt[pa * PS + s] += f; PoolAmt[pb * PS + s] -= f;
+            }
+        }
+
         void Signals()
         {
             var decay = Budget.SignalDecay1024;
@@ -310,8 +338,13 @@ namespace Cell.Sim
                 Cause first = Cause.None; int dmg = 0;
                 int cb = t * 8;
                 if (energyCrit || (tCrit[cb] > 0 && Inv[b + S.ATP] < tCrit[cb])) { first = Cause.Energy; dmg += Budget.DamagePerTick[(int)Cause.Energy]; }
-                if (tCrit[cb + 1] > 0 && Inv[b + S.O2] < tCrit[cb + 1]) { if (first == 0) first = Cause.Oxygen; dmg += Budget.DamagePerTick[(int)Cause.Oxygen]; }
-                int nutCrit = Graph == Graph.Life ? tCrit[cb + 6] * Budget.JuvenileBodyPermille / 1000 : tCrit[cb + 6];   // LC3: juveniles are small, not wasting
+                int o2Crit = tCrit[cb + 1];
+                if (Graph == Graph.Life && CMature[i] == 0) o2Crit = (int)((long)o2Crit * JuvenileBirthPermille(t) / 1000);   // LC10: a small cell needs less O2
+                if (o2Crit > 0 && Inv[b + S.O2] < o2Crit) { if (first == 0) first = Cause.Oxygen; dmg += Budget.DamagePerTick[(int)Cause.Oxygen]; }
+                // LC10 (replaces LC3's blanket scaling): a juvenile is small, not wasting: until it first reaches its design body it
+                // starves only below NutCrit of its birth size; from then on, below NutCrit of the design, as in every other world.
+                int nutCrit = tCrit[cb + 6];
+                if (Graph == Graph.Life) { if (CMature[i] == 0 && BodyPermille(i) >= 1000) CMature[i] = 1; if (CMature[i] == 0) nutCrit = (int)((long)nutCrit * JuvenileBirthPermille(t) / 1000); }
                 if (nutCrit > 0 && BodyPermille(i) < nutCrit) { if (first == 0) first = Cause.Nutrition; dmg += Budget.DamagePerTick[(int)Cause.Nutrition]; }
                 if (tCrit[cb + 2] > 0 && Inv[b + S.Water] < tCrit[cb + 2]) { if (first == 0) first = Cause.Hydration; dmg += Budget.DamagePerTick[(int)Cause.Hydration]; }
                 if ((tCrit[cb + 3] > 0 && Inv[b + S.CO2] > tCrit[cb + 3]) || (tCrit[cb + 4] > 0 && Inv[b + S.Lactate] > tCrit[cb + 4]) || (tCrit[cb + 5] > 0 && Inv[b + S.Urea] > tCrit[cb + 5]))
@@ -599,18 +632,22 @@ namespace Cell.Sim
                 return true;
             }
             int n = r.Burst;
-            int juv = Graph == Graph.Life ? Budget.JuvenileBodyPermille : 1000;   // LC3
-            int dAA = (int)((long)tBodyAA[tt] * juv / 1000), dFA = (int)((long)tBodyFA[tt] * juv / 1000);
+            // LC3/LC10: in the Life world a germ-layer primordium buds a juvenile (small) daughter that grows into its organ; adult
+            // stem and progenitor lineages make cells at their design size, as in the adult fixture.
+            bool juvenile = Graph == Graph.Life && Reg.TypeById[t].B.Family == "Embryo";
+            int dAA = juvenile ? Math.Min(tBodyAA[tt], Budget.EmbryoBodyAA) : tBodyAA[tt], dFA = juvenile ? Math.Min(tBodyFA[tt], Budget.EmbryoBodyFA) : tBodyFA[tt];
             long needAA = (long)tBodyAA[t] + (long)n * dAA, needFA = (long)tBodyFA[t] + (long)n * dFA;
             if (Inv[b + S.BodyAA] < needAA || Inv[b + S.BodyFA] < needFA || Inv[b + S.ATP] < r.AtpCost) return false;
             if (FreeSlots < n) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1
-            PayAtp(b, r.AtpCost);
             int p = BudPool(tt, CPool[i]);
+            if (p < 0) { if (SpaceBlocked != null) SpaceBlocked[t]++; return false; }   // LC8/LC9: no home with room for the daughter
+            PayAtp(b, r.AtpCost);
             for (int k = 0; k < n; k++)
             {
                 int d = AllocCell(tt, p);
                 if (Obs != null) Obs.Born(i, d, true);
                 int db = d * CS;
+                if (juvenile) CMature[d] = 0;
                 Inv[db + S.BodyAA] = dAA; Inv[b + S.BodyAA] -= dAA;
                 Inv[db + S.BodyFA] = dFA; Inv[b + S.BodyFA] -= dFA;
                 for (int s = 0; s < S.Count; s++) { int share = Inv[b + s] / (n + 1 - k); Inv[db + s] = share; Inv[b + s] -= share; }
@@ -621,14 +658,18 @@ namespace Cell.Sim
         }
 
         /// <summary>LC2: in the Life world a budded daughter settles in its home compartment, its type's adult placement
-        /// (TypeBudget.Place): with several places, the one holding the fewest cells of the type per placement weight (lowest
-        /// listed first on ties); CAllBlood means the marrow's blood pool. Elsewhere (adult, embryo, dish) the daughter stays in
-        /// its mother's pool, as before.</summary>
+        /// (TypeBudget.Place): of the places with room, the one holding the fewest cells of the type per placement weight (lowest
+        /// listed first on ties); CAllBlood means the marrow's blood pool. LC8: a tissue place has room while its Crowding is below
+        /// 1000 and it holds fewer than Budget.NicheBoundPermille of its placement weight of that type (the organ's niches for the
+        /// type: a structural upper bound, never a target). LC9: vessel lining goes only to tissue that already holds cells.
+        /// Returns -1 when no place has room (the bud is refused). Elsewhere (adult, embryo, dish) the daughter stays in its
+        /// mother's pool, as before.</summary>
         int BudPool(int tt, int parentPool)
         {
             if (Graph != Graph.Life) return parentPool;
             var place = Reg.TypeById[tt].B.Place;
             if (place == null || place.Length < 2) return parentPool;
+            bool vessel = tt == Budget.TVesselLining;
             int best = -1; long bestN = 0, bestW = 1;
             for (int k = 0; k + 1 < place.Length; k += 2)
             {
@@ -637,11 +678,15 @@ namespace Cell.Sim
                 if (local < 0) continue;
                 int pool = blood ? 3 * local : 3 * local + 1;
                 if (PoolVol[pool] <= 0) continue;
+                int crowd = PoolSig[pool * NSig + Sig.Crowding];
+                if (!blood && crowd >= 1000) continue;
+                if (vessel && crowd <= 0) continue;
                 long n = 0; for (int c = 0; c < High; c++) if (CAlive[c] != 0 && CType[c] == tt && CPool[c] == pool) n++;
                 long w = Math.Max(1, place[k + 1]);
+                if (!blood && n * 1000 >= w * Budget.NicheBoundPermille) continue;
                 if (best < 0 || n * bestW < bestN * w) { best = pool; bestN = n; bestW = w; }
             }
-            return best >= 0 ? best : parentPool;
+            return best;
         }
 
         // ---------------- organism death ----------------

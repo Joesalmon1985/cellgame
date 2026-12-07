@@ -99,6 +99,10 @@ namespace Cell.Sim
         public TypeBudget B;                // filled by the registry
         public bool Light => (Roles & Role.Light) != 0;
         public TypeDef Rule(int ruleId, int quantum = 0) { Rules.Add(new RuleRef(ruleId, quantum)); return this; }
+        /// <summary>LC5: an optional rule list used instead of <see cref="Rules"/> in the Life world (Graph.Life) only, for the
+        /// developmental program of a continuous organism; empty = the same rules everywhere. Adult and embryo fixtures never read it.</summary>
+        public readonly List<RuleRef> LifeRules = new List<RuleRef>();
+        public TypeDef LifeRule(int ruleId, int quantum = 0) { LifeRules.Add(new RuleRef(ruleId, quantum)); return this; }
     }
 
     // ---------------- Compartments ----------------

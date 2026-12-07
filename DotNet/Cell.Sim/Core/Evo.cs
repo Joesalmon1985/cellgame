@@ -64,6 +64,8 @@ namespace Cell.Sim
         /// <summary>Divisions whose cell had the body and ATP to divide but found no free cell slot: the computational cap,
         /// counted apart from local biological limits (which simply leave the Divide rule unpaid or its condition false).</summary>
         public long[] CapBlocked;          // per type
+        /// <summary>LC8 (Life world): buds refused because the daughter's home tissue was full (biological space limit), per parent type.</summary>
+        public long[] SpaceBlocked;
 
         /// <summary>Switches evolution on. Every cell starts in lineage 0, clone 0, with reference genes; the experiment
         /// then sets lineages and genes with <see cref="SetCellStrategy"/>. M0 changes nothing.</summary>
@@ -71,7 +73,7 @@ namespace Cell.Sim
         {
             if (Tick != 0) throw new InvalidOperationException("evolution is configured before the first tick");
             Evo = cfg; EvoOn = cfg.Mode != EvoMode.M0;
-            CapBlocked = new long[nTypes];
+            CapBlocked ??= new long[nTypes];
             if (!EvoOn) return;
             CLineage = new int[Cap]; CClone = new int[Cap]; CGene = new int[Cap * Gene.Count];
             for (int k = 0; k < CGene.Length; k++) CGene[k] = 1000;

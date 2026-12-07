@@ -30,6 +30,9 @@ namespace Cell.Sim.Fixtures
                     fb.SetPool(p, S.Mineral, mineralPer1000 * w.PoolVol[p] / 1000);
                 }
             }
+            // LC12: the Maternal pool at the placenta is the mother's blood flowing past it each tick: Budget.UteroplacentalVol
+            // (S08 holds it at the mother's blood composition, so its volume is how much maternal blood the placenta meets per tick).
+            fb.SetVolume(w.ExteriorPool(Budget.CEmbryoOuter), Budget.UteroplacentalVol);
             fb.Spawn(Budget.TBlastomere, Budget.CEmbryoOuter);
             return fb.Build();
         }

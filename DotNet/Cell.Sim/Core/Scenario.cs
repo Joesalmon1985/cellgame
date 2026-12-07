@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Cell.Sim
 {
-    public enum EvKind : byte { Meal = 1, Water = 2, AirO2 = 3, Injury = 4, Pathogen = 5, Exertion = 6, Maternal = 7, Removal = 8 }
+    public enum EvKind : byte { Meal = 1, Water = 2, AirO2 = 3, Injury = 4, Pathogen = 5, Exertion = 6, Maternal = 7, Removal = 8, MaternalLevel = 9 }
 
     /// <summary>A timed event. Fires at Start, then every Period ticks (0 = once) while tick &lt; End (0 = no end).</summary>
     public sealed class ScenarioEvent
@@ -54,6 +54,11 @@ namespace Cell.Sim
         /// <summary>Supply into the Maternal exterior pool of the compartment (embryo).</summary>
         public ScenarioEvent Maternal(int start, int period, int comp, long[] amountsBySubstance, int end = 0)
         { var e = Add(EvKind.Maternal, start, period, end); e.Comp = comp; Array.Copy(amountsBySubstance, e.Amounts, Math.Min(amountsBySubstance.Length, S.PoolCount)); return e; }
+        /// <summary>LC12: the mother's blood as a reservoir: at each firing the Maternal exterior pool of the compartment is set to the
+        /// given amounts per 1000 volume (added or carried away through the Maternal interface), so the placenta, not a ration,
+        /// limits what the embryo takes.</summary>
+        public ScenarioEvent MaternalLevel(int start, int period, int comp, long[] per1000BySubstance, int end = 0)
+        { var e = Add(EvKind.MaternalLevel, start, period, end); e.Comp = comp; Array.Copy(per1000BySubstance, e.Amounts, Math.Min(per1000BySubstance.Length, S.PoolCount)); return e; }
         /// <summary>Remove cells of a type (comp -1 = anywhere; count -1 = all), lowest slots first. Matter returns to the pool.</summary>
         public ScenarioEvent Removal(int start, int type, int comp = -1, int count = -1) { var e = Add(EvKind.Removal, start, 0, 0); e.Type = type; e.Comp = comp; e.Count = count; return e; }
 
@@ -92,6 +97,18 @@ namespace Cell.Sim
                     int pool = e.Comp >= 0 && w.LocalOfCompSafe(e.Comp) >= 0 ? w.ExteriorPool(e.Comp) : w.FindExteriorPool(Iface.Maternal);
                     if (pool < 0) return;
                     for (int s = 0; s < S.PoolCount; s++) if (e.Amounts[s] > 0) w.ExternalIn(Iface.Maternal, pool, s, e.Amounts[s]);
+                    return;
+                }
+                case EvKind.MaternalLevel:
+                {
+                    int pool = e.Comp >= 0 && w.LocalOfCompSafe(e.Comp) >= 0 ? w.ExteriorPool(e.Comp) : w.FindExteriorPool(Iface.Maternal);
+                    if (pool < 0) return;
+                    long vol = w.PoolVol[pool];
+                    for (int s = 0; s < S.PoolCount; s++)
+                    {
+                        long d = e.Amounts[s] * vol / 1000 - w.PoolAmt[pool * World.PS + s];
+                        if (d > 0) w.ExternalIn(Iface.Maternal, pool, s, d); else if (d < 0) w.ExternalOut(Iface.Maternal, pool, s, -d);
+                    }
                     return;
                 }
                 case EvKind.AirO2: w.AirO2Percent = e.Value; return;
