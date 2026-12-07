@@ -217,6 +217,55 @@ Figures from the final `viewer-check` run (passed, 33/33 EditMode tests):
 - Plug and bleed-out are told apart by type and pool, not by cause.
 - "Heart weakening": PumpWorkPrev goes 15, 22, 15 over the run, so the late heart beats weaker than its peak but not weaker than day 1.
 
+### Phase 3: organs, speed, build (7 Dec)
+
+**Phase-2 fixes.**
+
+- Division: the mother no longer stretches or pinches her own mesh (that tore the head into a V). She swells smoothly; the flank facing the bud (`CreaturePopulation.BudDir`) rounds out, with the head and face masked out; the daughter grows there as a small creature and walks off.
+- Gut pair: a per-creature record of specialist work (`CreaturePopulation.Generous`: each fired specialist rule counts 1, each `Observer.SkippedSpec` 0, running average) drives a posture: generous creatures stand tall, open-handed; free riders hunch with their arms round the belly. The belly itself swells with the creature's own Inv glucose + amino acids + fatty acids. The capture now picks a pair with a record (reference 1.00, free rider 0.00) and plays it at x1.
+- Red cell: the capture scans flat out for a red cell that goes venous, lung, arterial, organ within 30 ticks, replays the world and follows it.
+
+**Organs (O).** `OrganLife.cs`: each organ's activity is a pure function of named kernel values, sampled once a tick and eased (rise 2.5, fall 0.8 per second). `OrganShapes.Static` gives each organ its own relief, baked into the terrain (creatures stand on it); `CellViewFlesh.shader` adds the organ's palette, pattern and the activity motion and glow; `LivingLandscape.Character` gives each face its character.
+
+| Organ | Look | Driven by |
+|---|---|---|
+| Heart | crimson knot of spiral bands, squeezes inward on each beat; clenched brow | `PumpWorkPrev` against the highest seen; falter (weaker, stuttering beat, tired lids) from the count of heart muscle cells below half their design ATP, as a share of the heart region's residents |
+| Lungs | two pink lobes either side of a deep cleft, alveolar dimples; twin gentle faces | lobes inflate with `BreathWorkPrev` against the highest seen |
+| Gut | ochre ringed folds round a wide mouth pit | mouth works with lumen glucose + amino acids + fatty acids (`PoolAmt`, Gut.E); folds glow inward with the share of gut cells exporting (Transport) this tick |
+| Brain | lilac high dome of folds; heavy-lidded face | pulses run along the folds and the eyes brighten with the share of neurons firing Connect / Signal |
+| Liver | dark brown lobe of nodules; busy brows | nodules light yellow (glycogen stored), green (released), violet (urea made), by the share of liver cells whose rule does each (from the rule's recipe) |
+| Kidneys | plum twin beans with pores; twin focused faces | flow glow through the pores with the share of tubule cells transporting |
+| Fat | buttery round dome of sacs; sleepy smile when full, smaller and worried when empty | dome height and colour from total `StoredFat` in fat cells against the design total |
+| Marrow | bone ridges round a sunken nest; warm face | the nest glows on births in the marrow this tick (`CBornTick`) |
+| Skin | layered rim; set brow, worried when damaged | inflamed flush with `Sig.Damage` in Skin.T against `Budget.BreachDamageLevel` |
+| Pancreas | pale gold lobules | glow with `Sig.Insulin` in Pancreas.B against the highest seen |
+| Muscle | red band of parallel bundles | bundles bunch with `World.WorkPrev` (Move work) of the region |
+| Lymph | bluish knotted nodes; watchful face | brightness with residents against design count |
+
+Placenta: not in the adult graph, skipped.
+
+**Performance (F).** View-cone culling in `CreatureRenderer.Fill` (off-screen creatures skip look, matrix and parameter work; they still count as living), far-detail creatures (beyond `LodDistance` 55) get no face animation, particles only within 55 (`FxRange`). Pooling and caps as before. CPU time per frame (visual update + render submission) at x1, 3169 creatures, effects on: in the final `viewer-check` run, close view (gut at 26 units) 6.17 ms before, 5.63 ms after (678 culled, visual update 4.64 to 4.03 ms); overview 6.12 ms before, 5.87 ms after. An earlier run gave 8.98 to 6.47 ms close; the render-submission share varies between runs. All well within a 60 fps frame (16.7 ms). GPU time is not measured in batch mode.
+
+**Captures** in `out/viewer/v6/final/`: `organ_<Name>.png` (12), `overview.png`, `organ_values.txt`; `heart_beat_sheet.png`, `lung_breath_sheet.png` (+ .txt); `fat_high.png`, `fat_low.png`, `heart_before.png`, `heart_failure.png`; the corrected `division`, `gut_pair`, `redcell_o2` sheets and mp4s; `tour.mp4` (about 57 s at x0.25 / x1: overview, a division and the daughter's walk home, brain, gut, heart, lungs, liver, kidneys, fat, marrow) and `freerider.mp4` (gut, fat and heart at days 1, 8 and 16, and the heart at death); `final_figures.txt`.
+
+E02 free-rider figures: fat total 19.26 M of 20 M on day 1, 10.87 M on day 8, 1.69 M on day 16 (shown 0.96, 0.54, 0.08); `PumpWorkPrev` 15, 15, 18, then 11 at death (tick 25872, all neurons dead); no heart muscle below half its design ATP at any stage, so the heart never falters in this run.
+
+**What changed for the watcher**
+
+- Organs: each now has its own shape, colour and face; watch the heart squeeze, the lung lobes rise and fall, the gut mouth work, the brain folds pulse, liver nodules light in three colours.
+- Fat mound: shrinks and greys as the body's fat drains (E02-spec0).
+- Gut lining in E02: generous creatures stand open-handed, free riders hunch; bellies are fuller on creatures holding more.
+- Division: the mother swells on one flank and the daughter steps out of it.
+- Off-screen creatures are not animated; nothing to press. Keys are unchanged.
+
+**Not done, or uncertain:**
+
+- On the fat mound the capillary loop fluid can show jagged edges where the dome moves (motion capped at 0.8 units).
+- Kidneys and marrow read less clearly than the others at gallery distance; twin faces and colour carry them.
+- Heart falter never triggers in the reachable runs (the body dies of neurons first), so it is shown only by the formula and tests.
+- Organ motion (lung inflation, fat dome, muscle bunching) moves the drawn ground by up to about 2 units, while creatures stand on the static relief; small floats or sinks are possible on those mounds.
+- Frame time is CPU-side only.
+
 ## 5. Telemetry wanted from the simulation session
 
 (Agent: one line per item: what the viewer cannot show truthfully today, and the smallest kernel observation that would allow it.)
@@ -230,6 +279,9 @@ Figures from the final `viewer-check` run (passed, 33/33 EditMode tests):
 - **Plug versus bleed-out.** `DefenseClot` (platelet used in the plug) and bleeding through the breach both record `Cause.Injury`. Smallest addition: a separate cause (for example `Clot`) for platelets consumed in a plug.
 - **Death causes.** Oxygen, Nutrition, Hydration, Waste, Integrity and Pathogen deaths did not occur in M0, S05, S06 or E02; their sequences exist but have not been seen in a run.
 - **Glia tending neurons.** Glia rules are metabolic; `GliaExportLactate` is rarely the last rule, so support to neurons cannot be told apart from glia metabolism.
+- **Organ throughput.** Liver, kidney, gut-export and brain activity are shares of cells whose last rule this tick was of a kind, not amounts processed; a cell doing two kinds in a tick shows one. Smallest addition: per-compartment per-tick sums by Fn (or by rule) of the amounts moved.
+- **Kidney filtration.** The urine side and the amounts filtered are not observed; the pores glow with tubule Transport only. Smallest addition: per-tick amounts moved to the kidney exterior pool.
+- **Lymph traffic.** Lymphocyte arrivals and departures per tick are not summarised; the lymph node shows residents against design. Smallest addition: per-compartment arrivals and departures per tick.
 - **Crowding.** The Crowding signal is read by rules but not observed per cell, so crowding pressure cannot be shown apart from general mood.
 
 ## 6. Acceptance (owner)
