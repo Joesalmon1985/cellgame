@@ -32,12 +32,13 @@ namespace Cell.Sim.Rules
 
         // ---- beta cell ----
         public const int BetaTakeGlucose = 272, BetaSecreteInsulin = 273, BetaSecreteBasal = 274;
-        public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286;
+        public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
 
         static Cond AtpLt(int v) => Cond.Lt(Op.CellSlot, S.ATP, v);
         static Cond Fed => Cond.Ge(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinFed);
         static Cond Unfed => Cond.Lt(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinFed);
         static Cond GluAtLeast(int v) => Cond.Ge(Op.PoolConc, S.Glucose, v);
+        static Cond GluBelow(int v) => Cond.Lt(Op.PoolConc, S.Glucose, v);
         static Cond Low => Cond.Lt(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinBasal);
 
         static Rule Burn(int id, string name, int recipe, int q, params Cond[] c) => new Rule { Id = id, Name = name, Fn = Fn.Metabolise, Recipe = recipe, Quantum = q, Conds = c };
@@ -90,6 +91,9 @@ namespace Cell.Sim.Rules
             t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200)));
             t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, 1500, 4, Low, Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, 1500, Low));
+            // counter-regulation (B18): low tissue glucose releases glycogen even while Insulin is still decaying after a meal
+            t.Add(Give(LiverExportGlucoseLow, "LiverExportGlucoseLow", S.Glucose, Target.OwnPool, 1500, 4, GluBelow(Budget.FuelGlucoseUptakeFloor), Cond.Ge(Op.CellSlot, S.Glucose, 200)));
+            t.Add(Recipe(LiverReleaseGlycogenLow, "LiverReleaseGlycogenLow", Budget.RGlycogenRelease, 1500, GluBelow(Budget.FuelGlucoseUptakeFloor)));
             t.Add(Recipe(LiverGluconeo, "LiverGluconeo", Budget.RGluconeoAmino, 100, Low, Cond.Ge(Op.CellSlot, S.AminoAcid, 100)));
             t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 600, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
             t.Add(Take(LiverTakeGlucose, "LiverTakeGlucose", S.Glucose, Target.OwnPool, 600, 4, GluAtLeast(Budget.FuelGlucoseTake), Cond.Lt(Op.CellSlot, S.Glucose, 1200)));

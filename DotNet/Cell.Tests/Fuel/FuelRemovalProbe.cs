@@ -24,6 +24,32 @@ namespace Cell.Tests.Fuel
         }
 
         [Test, Explicit]
+        public void KetoWindow()
+        {
+            var w = FuelFixture.Build(1, out var cl, brainLike: true);
+            var sb = new ScenarioBuilder(); FuelFixture.Reg.Scenario(2).Define(sb);
+            var sim = new Simulation(w, sb);
+            sim.RunUntil(3000);
+            int l = w.LocalOfComp[Budget.CLiver];
+            long lac0 = w.Ledger.RecipeNetComp[l * S.Count + S.Lactate], dr0 = cl.Brain.DrawnLactate, bg0 = cl.Brain.BrainGlucose;
+            var o = new StringBuilder();
+            int lt = w.TissuePool(Budget.CLiver), lb = w.BloodPool(Budget.CLiver), v = w.BloodPool(Budget.CVenous);
+            for (int t = 0; t < 240; t++)
+            {
+                sim.StepTick();
+                if (t % 20 == 0)
+                {
+                    o.Append($"{w.Tick} livT {w.Amount(lt, S.Lactate) * 1000 / w.PoolVol[lt]} livB {w.Amount(lb, S.Lactate) * 1000 / w.PoolVol[lb]} ven {w.Amount(v, S.Lactate) * 1000 / w.PoolVol[v]} cells:");
+                    for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == Budget.TLiverCell) o.Append($" {w.CellSlot(i, S.Lactate)}/{w.CellSlot(i, S.FattyAcid)}/{w.CellSlot(i, S.Glycogen)}/{w.CellSlot(i, S.ATP)}");
+                    o.AppendLine();
+                }
+            }
+            o.AppendLine($"liver lactate made in 240 ticks {w.Ledger.RecipeNetComp[l * S.Count + S.Lactate] - lac0}; drawn {cl.Brain.DrawnLactate - dr0}; brain glucose {cl.Brain.BrainGlucose - bg0}");
+            for (int c = 0; c < w.NC; c++) { long x = w.Ledger.RecipeNetComp[c * S.Count + S.Lactate]; if (x != 0) o.AppendLine($"  local {c} lactate net {x}"); }
+            File.WriteAllText(Path.Combine(Src.SimDir, "..", "..", "out", "cell", "fuel-keto.txt"), o.ToString());
+        }
+
+        [Test, Explicit]
         public void Removals()
         {
             var o = new StringBuilder("case scen days firstCrit minGluPermille insMaxAfter120 glyc60 glycEnd glycMax needDeaths o2musDemand\n");
