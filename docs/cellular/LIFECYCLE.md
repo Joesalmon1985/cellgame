@@ -5,7 +5,7 @@ Goal: one founding cell to death (conception, embryo, foetus, birth, childhood, 
 ## Checklist
 
 - [x] L0 Baseline review (headless experiments at f8dbd25, see below)
-- [ ] L1 Continuous, sustainable embryo (met on S08 for seeds 1-3, 30 and 120 days; the frozen criteria named S00, see L1 amendment; open: liver turnover, fetal CO2)
+- [ ] L1 Continuous, sustainable embryo (met on S08 for seeds 1-3, 30 and 120 days; S08 approved by the owner 7 Dec 2026 as the standard gestation, S00 kept as a restricted-supply experiment; liver turnover and fetal CO2 resolved by LC15)
 - [ ] L2 Foetal organ set (liver, kidney, fat, muscle, circulation)
 - [ ] L3 Birth (scenario-controlled economic switch; readiness measured, never corrected)
 - [ ] L4 Childhood growth (not capped by the agent limit, no quotas)
@@ -40,9 +40,10 @@ Hypotheses at L0, now tested: heart deaths came from overproduction and starvati
 - **LC9, LC11 Shortage builds supply.** A mesoderm progenitor whose layer is short of O2 or glucose buds vessel lining (only into occupied tissue), then heart muscle once the vessel niches are full, before the old shortage holds. Without this the shortage hold blocked the only cells that could relieve it.
 - **LC10 Size and maturity (replaces LC3).** A germ-layer bud is born at the size of its parent: one embryo body, `EmbryoBodyAA` and `EmbryoBodyFA`, or the design if smaller. Until its body first reaches the design (`World.CMature`), its O2 and nutrition thresholds are scaled by its birth size (the smaller of the AA and FA ratios). After that, it is held to full design thresholds, as in every other world. Upkeep scales with body. Adult stem and progenitor lineages make cells at design size.
 - **LC13 Placenta grows.** From trophoblast age 1440 (after gastrulation) trophoblasts grow and divide before they shuttle, up to `TrophoCrowding` (48 cells). Ungated, it crowded out the inner cell mass and no germ layers formed.
-- **LC14 Red cells on demand.** Life-world progenitors have no red-cell window. They burst into red cells while marrow tissue O2 is below `LifeRedO2Conc` (10,000; the cord gives 11,000 to 14,000, adult marrow about 32,000), or on Epo. After birth, the cord's loss should drive production.
+- **LC14 Red cells on demand.** Life-world progenitors have no red-cell window. They burst into red cells while marrow tissue O2 is below `LifeRedO2Conc` (14,000 since LC15; adult marrow about 32,000), or on Epo. After birth, the cord's loss should drive production.
+- **LC15 Placental branch.** The placenta (EmbryoOuter) is a systemic branch of the blood-flow loop: it takes `PlacentaVesselShare` (800 permille of an organ's weight) scaled by cord vessels up to 8, exchanges with the placental fluid at `PlacentaCapRate1024` (1024) and returns through liver blood (umbilical vein to portal route), so the liver sees maternally supplied blood first. Placental blood volume 1500. Maternal CO2 held at 9 per volume (was 15) so CO2 diffuses out. The branch exists only while `CordOpen` (hashed in Life); closing the cord removes it. Red-cell set point raised to 14,000 after a sweep (10,000: liver 540 births in 30 days, mostly Oxygen deaths; 14,000: about 50; 20,000: the body reaches the cap, 72,000 cap blocks).
 - **Telemetry.** Per-type `CapBlocked` (no free agent slot) and `SpaceBlocked` (no home with room or a free niche) are counted separately in the Life world. `cell-run life` adds the cord rate, vessel count and both block counts. The viewer preset `L1-life` runs the Life world live.
-- Controls: adult (S1, seeds 1 and 2, 3 days) and embryo (S0, seeds 1 and 3, 5 days) day hashes are identical to f8dbd25 after LC5 to LC14.
+- Controls: adult (S1, seeds 1 and 2, 3 days) and embryo (S0, seeds 1 and 3, 5 days) day hashes are identical to f8dbd25 after LC5 to LC14; after LC15 adult S1 and embryo S0, seeds 1 and 2, 30 days, identical.
 
 ## L1 criteria (frozen 7 Dec 2026, before validation)
 
@@ -97,7 +98,7 @@ L1 status: the essential populations emerge, persist and renew for 120 days, and
 
 ## Next (dependency order)
 
-1. Placental branch in the blood-flow loop: a share of cardiac output through the placenta (arterial to placenta to venous), replacing the once-per-tick venous exchange. Expected to clear fetal CO2 and urea and end the liver's Waste and Oxygen turnover.
+1. Done (LC15): placental branch. Seeds 1-3, 30 days: live 2,797 to 2,864, red cells about 1,760, liver 8 cells with about 50 births in 30 days (was about 540), arterial O2 about 20,000, arterial CO2 about 25,000 (was about 40,000), ledgers balanced every day. Cap blocks are now small but non-zero (gut 300 to 420, skin 140 to 170, stem 30 to 75): lymphocytes (about 230, design 133) and platelets (about 350, design 317) overshoot and must be trimmed before L2 organs need the room.
 2. Life-world organism death criteria (the Count0-based heart and neuron criteria never fire, and the living-fraction one fires on the founding cell's first deaths).
 3. L2 organs: kidney, muscle, fat and beta cells are never budded.
 4. Then L3 birth: a cord cut and lung switch in a scenario.

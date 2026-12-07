@@ -33,6 +33,11 @@ namespace Cell.Sim.Fixtures
             // LC12: the Maternal pool at the placenta is the mother's blood flowing past it each tick: Budget.UteroplacentalVol
             // (S08 holds it at the mother's blood composition, so its volume is how much maternal blood the placenta meets per tick).
             fb.SetVolume(w.ExteriorPool(Budget.CEmbryoOuter), Budget.UteroplacentalVol);
+            // LC15: the placental branch holds a share of the fetoplacental blood (the outer "blood" pool; water at fluid concentration)
+            int pb = w.BloodPool(Budget.CEmbryoOuter);
+            long ratio = Budget.PlacentaBloodVol * 1000 / w.PoolVol[pb];
+            for (int s = 0; s < World.PS; s++) fb.SetPool(pb, s, w.PoolAmt[pb * World.PS + s] * ratio / 1000);
+            fb.SetVolume(pb, Budget.PlacentaBloodVol);
             fb.Spawn(Budget.TBlastomere, Budget.CEmbryoOuter);
             return fb.Build();
         }

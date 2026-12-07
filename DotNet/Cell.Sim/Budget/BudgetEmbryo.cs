@@ -81,8 +81,16 @@ namespace Cell.Sim
         /// <summary>LC6: the cord is vessel lining; its conductance grows with the body's vessel-lining count up to this many
         /// (none before the first vessel cell: no cord before vasculogenesis).</summary>
         public const int UmbilicalDesignVessels = 8;
+        /// <summary>LC15 (Life world): the placental branch's share of the systemic circulation, in the units of CompBudget.VesselShare
+        /// (adult organs: 60 to 350, sum about 1,700): a fetal placenta takes about a third of cardiac output.</summary>
+        public const int PlacentaVesselShare = 800;
+        /// <summary>LC15: capillary rate between placental blood and placental fluid (the villous surface; EmbryoOuter.CapRate is 256).</summary>
+        public const int PlacentaCapRate1024 = 1024;
+        /// <summary>LC15 (Life fixture): volume of the placental blood pool (embryo fixture: EmbryoOuter.BloodVol, 100). Adult
+        /// lung blood is 2,000: the placenta is the fetus's gas exchanger.</summary>
+        public const int PlacentaBloodVol = 1500;
         /// <summary>LC12 (S08 gestation): the mother's blood gases at the placenta, per volume unit (the adult design arterial blood).</summary>
-        public const int MaternalO2PerVol = 45, MaternalCO2PerVol = 15;
+        public const int MaternalO2PerVol = 45, MaternalCO2PerVol = 9;   // LC15: CO2 as the adult model's arterial blood actually runs (about 9,200)
         /// <summary>LC12 (Life fixture): volume of the Maternal pool at the placenta (embryo fixture: EmbryoOuter.ExteriorVol, 500).</summary>
         public const int UteroplacentalVol = 4000;
         /// <summary>LC13 (Life world): trophoblast age from which the placenta grows (after gastrulation; earlier growth crowds the
@@ -91,7 +99,7 @@ namespace Cell.Sim
         /// <summary>LC14 (Life world): marrow progenitors burst into red cells while marrow tissue O2 (amount x 1000 / volume) is below
         /// this. The cord delivers about 11,000 to 14,000 there (adult marrow: about 32,000), so in the womb red cells are made when
         /// delivery falls short; once the cord is cut, the lungs and red cells must take over and the shortfall drives production.</summary>
-        public const int LifeRedO2Conc = 10000;
+        public const int LifeRedO2Conc = 14000;
         /// <summary>LC8 (Life world): an organ's niches for a type are its designed cell positions: buds settle in a tissue place only
         /// while it holds fewer than this permille of the type's placement weight there (TypeBudget.Place; organ Capacity is sized to
         /// the same design). A structural upper bound, never a target: supply and survival set the numbers below it.</summary>

@@ -55,6 +55,11 @@ namespace Cell.Sim
             int n = 0; for (int c = 0; c < NC; c++) if (Comps[c].Kind == CompKind.Systemic) n++;
             sysLocal = new int[n]; sysWeight = new long[n]; edgeFlow = new long[n];
             n = 0; for (int c = 0; c < NC; c++) if (Comps[c].Kind == CompKind.Systemic) sysLocal[n++] = c;
+            // LC15 (Life world): the placenta is one more branch of the systemic circulation (umbilical arteries -> placental blood ->
+            // umbilical vein), last in the list so the adult organs keep their order.
+            placentaLocal = Graph == Graph.Life ? LocalOfCompSafe(Budget.CEmbryoOuter) : -1;
+            liverLocal = placentaLocal >= 0 ? LocalOfCompSafe(Budget.CLiver) : -1;
+            if (placentaLocal >= 0) { Array.Resize(ref sysLocal, n + 1); Array.Resize(ref sysWeight, n + 1); Array.Resize(ref edgeFlow, n + 1); sysLocal[n] = placentaLocal; }
             poolOutflow = new long[NP]; delta = new long[NP * PS]; sigDelta = new int[NP * NSig];
             capRateNow = new long[NC];
         }
@@ -97,6 +102,7 @@ namespace Cell.Sim
                 var b = Comps[sysLocal[k]].B;
                 long w = b.VesselShare * 1000L;
                 if (b.DesignVessels > 0) w = w * Math.Min(VesselCount[sysLocal[k]], 2 * b.DesignVessels) / b.DesignVessels;
+                if (sysLocal[k] == placentaLocal) w = CordOpen ? Budget.PlacentaVesselShare * 1000L * CordVessels() / Budget.UmbilicalDesignVessels : 0;
                 sysWeight[k] = w; sysWeightTotal += w;
             }
             if (q <= 0 || sysWeightTotal <= 0) return;   // LC6: no perfused organ (no vessel lining anywhere), no way out of the arteries
@@ -104,6 +110,9 @@ namespace Cell.Sim
             for (int k = 0; k < sysLocal.Length; k++) edgeFlow[k] = sysWeightTotal > 0 ? q * sysWeight[k] / sysWeightTotal : 0;
             poolOutflow[pv] = q; poolOutflow[pl] = q;
             long arterialOut = 0; for (int k = 0; k < sysLocal.Length; k++) { arterialOut += edgeFlow[k]; poolOutflow[3 * sysLocal[k]] = edgeFlow[k]; }
+            // LC15: the umbilical vein drains into the liver (the placental branch returns through the liver's blood to the veins)
+            int kPl = placentaLocal >= 0 ? sysLocal.Length - 1 : -1, pLiver = liverLocal >= 0 ? 3 * liverLocal : -1;
+            if (kPl >= 0 && pLiver >= 0) poolOutflow[pLiver] += edgeFlow[kPl];
             poolOutflow[pa] = arterialOut;
             int steps = 1;
             for (int p = 0; p < NP; p += 3) if (poolOutflow[p] > 0 && PoolVol[p] > 0) steps = (int)Math.Max(steps, (poolOutflow[p] + PoolVol[p] - 1) / PoolVol[p]);
@@ -117,7 +126,8 @@ namespace Cell.Sim
                 {
                     long f = edgeFlow[k] / steps + (st < edgeFlow[k] % steps ? 1 : 0);
                     Move(pa, 3 * sysLocal[k], f);
-                    Move(3 * sysLocal[k], pv, f);
+                    if (k == kPl && pLiver >= 0) { Move(3 * sysLocal[k], pLiver, f); Move(pLiver, pv, f); }
+                    else Move(3 * sysLocal[k], pv, f);
                 }
                 for (int k = 0; k < delta.Length; k++) PoolAmt[k] += delta[k];
                 for (int k = 0; k < sigDelta.Length; k++) PoolSig[k] += sigDelta[k];
@@ -157,6 +167,7 @@ namespace Cell.Sim
                 for (int k = 0; k < sysLocal.Length; k++) { r -= sysWeight[k]; if (r < 0) return 3 * sysLocal[k]; }
                 return 3 * sysLocal[sysLocal.Length - 1];
             }
+            if (c == placentaLocal) return liverLocal >= 0 ? 3 * liverLocal : 3 * VenousLocal;   // LC15: umbilical vein to the liver
             if (Comps[c].Kind == CompKind.Systemic) return 3 * VenousLocal;
             return p;
         }
@@ -194,6 +205,7 @@ namespace Cell.Sim
                 if (vb <= 0 || vt <= 0) continue;
                 long rate = b.CapRate;
                 if (b.DesignVessels > 0) rate = rate * Math.Min(VesselCount[c], 2 * b.DesignVessels) / b.DesignVessels;
+                if (c == placentaLocal) rate = CordOpen ? Budget.PlacentaCapRate1024 : 0;   // LC15: villous exchange surface
                 if (rate > 1024) rate = 1024;
                 if (rate < 0) rate = 0;
                 capRateNow[c] = rate;
@@ -255,15 +267,21 @@ namespace Cell.Sim
         /// type's design if smaller): its birth size as permille of the type's design body (the smaller of the two, as BodyPermille).</summary>
         int JuvenileBirthPermille(int t) => (int)Math.Min(1000, Math.Min((long)Budget.EmbryoBodyAA * 1000 / tBodyAA[t], (long)Budget.EmbryoBodyFA * 1000 / tBodyFA[t]));
         public int UmbilicalRateNow;
+        /// <summary>LC15: the cord. Open from conception; a scenario Birth event closes it for good (the cord is cut).</summary>
+        public bool CordOpen = true;
+        int placentaLocal = -1, liverLocal = -1;
+        /// <summary>Vessel-lining cells in the body, up to Budget.UmbilicalDesignVessels: the cord is vessel lining.</summary>
+        long CordVessels() { long v = 0; for (int c = 0; c < NC; c++) v += VesselCount[c]; return Math.Min(v, Budget.UmbilicalDesignVessels); }
         void Umbilical()
         {
+            UmbilicalRateNow = 0;
+            if (!CordOpen) return;
             int o = LocalOfCompSafe(Budget.CEmbryoOuter);
             if (o < 0 || VenousLocal < 0) return;
             int pa = 3 * o + 1, pb = 3 * VenousLocal;
             long va = PoolVol[pa], vb = PoolVol[pb];
             if (va <= 0 || vb <= 0) return;
-            long v = 0; for (int c = 0; c < NC; c++) v += VesselCount[c];
-            long rate = (long)Budget.UmbilicalRate1024 * Math.Min(v, Budget.UmbilicalDesignVessels) / Budget.UmbilicalDesignVessels;
+            long rate = (long)Budget.UmbilicalRate1024 * CordVessels() / Budget.UmbilicalDesignVessels;
             UmbilicalRateNow = (int)rate;
             if (rate <= 0) return;
             for (int s = 0; s < PS; s++)

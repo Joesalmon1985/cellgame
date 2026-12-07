@@ -304,7 +304,7 @@ namespace Cell.Sim
                 if (Graph == Graph.Life) Mix(CMature[i]);   // LC10: other worlds hash as before
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
-            Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent);
+            Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent); if (Graph == Graph.Life) Mix(CordOpen ? 1UL : 0UL);
             for (int k = 0; k < Ledger.Ext.Length; k++) Mix((ulong)Ledger.Ext[k]);
             Mix((ulong)Ledger.AtpMade); Mix((ulong)Ledger.AtpUpkeep); Mix((ulong)Ledger.AtpAction); Mix((ulong)Ledger.AtpDeathHeat);
             for (int k = 0; k < Ledger.RecipeNet.Length; k++) Mix((ulong)Ledger.RecipeNet[k]);
