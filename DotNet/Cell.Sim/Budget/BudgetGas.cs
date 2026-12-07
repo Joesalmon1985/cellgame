@@ -69,6 +69,10 @@ namespace Cell.Sim
         public const int NeuronToneDrive = 1, BreathToneLevel = 10;
         /// <summary>N3/N5: SenseO2Low scaled with AirO2Conc (34000 x 75/60, between the rest and the 60 % brain blood O2); RelayDrive 64 -> 128
         /// (the Heart motor neuron is gone, so the relay cannot re-excite itself; the Lung relay alone now keeps the Heart drive above DriveToMuscle).</summary>
+        /// <summary>N9: exertion feed-forward. A vessel-lining cell whose pool carries Demand sends ExertionDrive per action to the Brain pool
+        /// (6 in Muscle: about 6 x 8 x 4 = 190, kept below RelayLevel); a brain neuron whose pool drive is at least ExertionRelayLevel (and below
+        /// RelayLevel) sends ExertionRelayDrive to the Lung, which lifts the Lung drive above DriveToMuscle and RelayLevel (breathing and heart).</summary>
+        public const int ExertionDrive = 8, ExertionRelayLevel = 60, ExertionRelayDrive = 24;
         public const int SenseO2Low = 42000, SenseCO2High = 20000, SenseDrive = 40, RelayLevel = 260, RelayDrive = 128, DriveToMuscle = 60;
 
         // ---- Gas concentration scale (amount per volume unit) of the designed steady state ----
