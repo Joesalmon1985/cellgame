@@ -63,8 +63,8 @@ namespace Cell.Sim.Rules
             t.Add(Take(GutLumenGlucose, "GutLumenGlucose", S.Glucose, Target.Exterior, 600, 3, Cond.Lt(Op.CellSlot, S.Glucose, 600)));
             t.Add(Take(GutLumenAmino, "GutLumenAmino", S.AminoAcid, Target.Exterior, 400, 3, Cond.Lt(Op.CellSlot, S.AminoAcid, 400)));
             t.Add(Take(GutLumenFatty, "GutLumenFatty", S.FattyAcid, Target.Exterior, 200, 3, Cond.Lt(Op.CellSlot, S.FattyAcid, 200)));
-            t.Add(Take(GutLumenAminoGrow, "GutLumenAminoGrow", S.AminoAcid, Target.Exterior, 200, 3, Cond.Lt(Op.BodyPermille, 1, 1500), Cond.Lt(Op.CellSlot, S.AminoAcid, 100)));
-            t.Add(Take(GutLumenFattyGrow, "GutLumenFattyGrow", S.FattyAcid, Target.Exterior, 100, 3, Cond.Lt(Op.BodyPermille, 2, 1500), Cond.Lt(Op.CellSlot, S.FattyAcid, 20)));
+            t.Add(Take(GutLumenAminoGrow, "GutLumenAminoGrow", S.AminoAcid, Target.Exterior, 200, 3, Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.CellSlot, S.AminoAcid, 100)));
+            t.Add(Take(GutLumenFattyGrow, "GutLumenFattyGrow", S.FattyAcid, Target.Exterior, 100, 3, Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.CellSlot, S.FattyAcid, 20)));
             t.Add(Take(GutPoolAmino, "GutPoolAmino", S.AminoAcid, Target.OwnPool, 100, 2, Cond.Lt(Op.CellSlot, S.AminoAcid, 200), Cond.Ge(Op.PoolConc, S.AminoAcid, 200)));
             t.Add(Take(GutPoolFatty, "GutPoolFatty", S.FattyAcid, Target.OwnPool, 30, 2, Cond.Lt(Op.CellSlot, S.FattyAcid, 10)));
             t.Add(Take(GutPoolGlucose, "GutPoolGlucose", S.Glucose, Target.OwnPool, 20, 2, Cond.Lt(Op.CellSlot, S.Glucose, 20), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));

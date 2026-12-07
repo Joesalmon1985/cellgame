@@ -9,16 +9,21 @@ namespace Cell.Tests.Fuel
     public class FuelGutProbe
     {
         [Test, Explicit]
-        public void TraceGut()
+        public void TraceGut() => Run(1, 380, 620, "fuel-gut.txt");
+
+        [Test, Explicit]
+        public void TraceGutRefeed() => Run(2, 6150, 7200, "fuel-gut-refeed.txt");
+
+        static void Run(int scen, int from, int to, string file)
         {
             var w = FuelFixture.Build(1, out _);
-            var sb = new ScenarioBuilder(); FuelFixture.Reg.Scenario(1).Define(sb);
+            var sb = new ScenarioBuilder(); FuelFixture.Reg.Scenario(scen).Define(sb);
             var sim = new Simulation(w, sb);
             var o = new StringBuilder("tick n ATPmin ATPavg Glu AA FA Water dmgMax body poolGlu poolAA poolFA lumenG lumenAA lumenW\n");
             int lumen = w.ExteriorPool(Budget.CGut), pt = w.TissuePool(Budget.CGut);
-            for (int t = 0; t < 620; t++)
+            for (int t = 0; t < to; t++)
             {
-                if (t >= 380 && t % 3 == 0)
+                if (t >= from && t % 6 == 0)
                 {
                     long n = 0, amin = long.MaxValue, a = 0, g = 0, aa = 0, fa = 0, wa = 0, dm = 0, body = 0;
                     for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == Budget.TGutLining)
@@ -28,7 +33,7 @@ namespace Cell.Tests.Fuel
                 }
                 sim.StepTick();
             }
-            File.WriteAllText(Path.Combine(Src.SimDir, "..", "..", "out", "cell", "fuel-gut.txt"), o.ToString());
+            File.WriteAllText(Path.Combine(Src.SimDir, "..", "..", "out", "cell", file), o.ToString());
         }
     }
 }
