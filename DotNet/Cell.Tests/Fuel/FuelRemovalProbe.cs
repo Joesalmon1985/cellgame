@@ -50,6 +50,30 @@ namespace Cell.Tests.Fuel
         }
 
         [Test, Explicit]
+        public void C2Summary()
+        {
+            var o = new StringBuilder();
+            foreach (bool brain in new[] { false, true })
+            {
+                var r = new FuelRun(2, 6, brainLike: brain);
+                long g0 = r.Glycogen[0], f0 = r.Fat[0]; int gh = -1, ft = -1, back = -1;
+                for (int t = 0; t <= 4 * 1440; t++) { if (gh < 0 && r.Glycogen[t] * 2 <= g0) gh = t; if (ft < 0 && r.Fat[t] * 10 <= f0 * 9) ft = t; }
+                for (int t = 4 * 1440; t <= 6 * 1440; t++) if (back < 0 && r.Glycogen[t] * 10 >= g0 * 8) back = t;
+                long mn = long.MaxValue; int mt = 0; for (int t = 1; t <= r.Ticks; t++) if (r.Glucose[t] < mn) { mn = r.Glucose[t]; mt = t; }
+                int v = r.W.BloodPool(Budget.CVenous);
+                o.AppendLine($"brain {brain}: glyc0 {g0} half at {gh}; fat0 {f0} -10% at {ft}; fat fast {r.Fat[1440]} refeed {r.Fat[5760]}; min glucose {mn} at {mt} (day0 {r.Glucose[0]}); glycogen 80% back at {back}, max after refeed {r.Max(r.Glycogen, 5760, r.Ticks)}; needDeaths {FuelFixture.NeedDeaths(r.W)}; liverLactate {r.W.Ledger.RecipeNetComp[r.W.LocalOfComp[Budget.CLiver] * S.Count + S.Lactate]}");
+                if (brain) o.AppendLine($"  brain design glucose/day {r.Clamps.Brain.BrainGlucosePerDay}; drawn lactate {r.Clamps.Brain.DrawnLactate}; brain glucose {r.Clamps.Brain.BrainGlucose}; others switched {r.Clamps.Brain.SwitchedTicks}");
+                long atp = 0; for (int i = 0; i < r.W.High; i++) if (r.W.IsAlive(i) && r.W.CType[i] == Budget.TLiverCell) atp = System.Math.Max(atp, r.W.CellSlot(i, S.ATP));
+                o.AppendLine($"  max liver cell ATP at end {atp}");
+            }
+            var s1 = new FuelRun(2, 4, brainLike: true);
+            long lmax = 0; // venous lactate during fast sampled at the end of day 3
+            int vv = s1.W.BloodPool(Budget.CVenous);
+            o.AppendLine($"  venous lactate conc at end of day 4 (brain run) {s1.W.Amount(vv, S.Lactate) * 1000 / s1.W.PoolVol[vv]} {lmax}");
+            File.WriteAllText(Path.Combine(Src.SimDir, "..", "..", "out", "cell", "fuel-c2.txt"), o.ToString());
+        }
+
+        [Test, Explicit]
         public void Removals()
         {
             var o = new StringBuilder("case scen days firstCrit minGluPermille insMaxAfter120 glyc60 glycEnd glycMax needDeaths o2musDemand\n");

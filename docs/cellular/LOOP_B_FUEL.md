@@ -60,3 +60,63 @@ Explicit probes (not in the suite): `FuelProbe` (hourly trace of S01 3 days and 
 3. **Tissue O2**: liver and muscle need tissue O2 of about 20 per volume or more to keep their burn quanta; agent A's lung and red cells set this.
 4. **Breathing muscle** contracts on about half of ticks (one action per tick, ATP top-ups compete), so breathing gains must allow for it. NeuralDrive >= 20 in the Lung tissue pool doubles breathing work.
 5. **Insulin thresholds**: Fed >= 500, low < 60 in a tissue pool. Any other agent reading Insulin should use these.
+
+## P2 follow-up (branch `cell/fuel2`, R15): ketone stand-in, and loop A merged
+
+### Ketone stand-in (frozen-core item under R15)
+
+- **Recipe `KetoStandIn` (id 15, `BudgetCore.cs`)**: palmitate + 8 O2 -> 5 lactate + CO2 + water, ATP 26. It balances C, H and O as well as mass (256 + 256 = 450 + 44 + 18). The master's draft (+17 O2 -> 2 lactate + 10 CO2 + 10 water) also balances. I chose the 5-lactate form because the draft passed only 30 of fat's 106 ATP to the brain and needed 17 O2 per fatty acid in the liver. That is more O2 than the liver compartment can receive. ATP 26 is beta-oxidation of palmitate to acetyl units. The 5 lactate carry 75 more, so 101 of 106 is kept.
+- **The abstraction**: blood lactate stands for circulating ketone bodies (acetoacetate and beta-hydroxybutyrate). The frozen chemistry has no ketone substance. **Fasting blood lactate therefore rises**: Venous blood sits at about 3,600-4,000 per volume during S02 days 1-3, against a standard of 1,000. S07's lactate line ("rises and returns within 2 hours") must be read with this in mind.
+- **Liver rules** (`FuelRules.cs` 284-288):
+  - **When ketone-making starts.** Once a liver cell's glycogen is below `FuelKetoGlycogen` (1,000), it takes fatty acid (`LiverTakeFattyKeto`, q 800). While Insulin is low it runs `LiverKeto` (q 400) as long as its tissue lactate is below `FuelKetoTarget` (12,000), and exports the lactate (`LiverExportKetone`).
+  - **No path from fat back to glucose.** The liver takes lactate for gluconeogenesis (Cori) only at or above `FuelCoriLactate` = 2 x the ketone target. Muscle's fasting lactate release stops above that level.
+  - **Counter-regulation** (`LiverExportGlucoseLow` and `LiverReleaseGlycogenLow`). The liver releases glycogen when its tissue glucose is below 7,000, even while Insulin is still decaying after a meal. Without this, post-meal dips reached the critical band once A's flows were in.
+
+### Brain-like demand (test fixture)
+
+`BrainLikeFuelClamp` (Cell.Tests) draws the brain's designed glucose: 1,018,080 per day for neurons and glia together. It meets this need first from Venous lactate above the standard, at 2 lactate per glucose, and takes only the rest as glucose. **The brain part never switches to fatty acid.** The other non-fuel organs still switch to fatty acid below 50 % Venous glucose; heart, kidney and muscle-type tissue burn fat in fasting.
+
+Measured on S02 with this clamp (test `S02_C2_HoldsWithBrainLikeDemandFedByLiverKetoneStandIn`, seed 1, fixture evidence):
+
+| C2 line | Measured |
+|---|---|
+| Glycogen falls 50 % before fat falls 10 % | glycogen at 50 % of day 0 (740,000) at tick 2,101; fat down 10 % at tick 4,016 |
+| Stored fat falls over the fast | 19.94 M at fast start, 16.51 M at refeed |
+| Arterial glucose never critical | minimum 39 % of day 0 (tick 4,179); fasting plateau about 44-46 % |
+| Glycogen back to 80 % within 2 days | at tick 6,778, 1,018 ticks after refeeding; maximum 980,510 |
+| Liver supplies the ketone stand-in | liver net lactate 3.15 M over 6 days; brain-like draw 3.62 M lactate, which is 1.81 M glucose equivalent, about 59 % of the brain's 3-day fasting need; no deaths from an unmet need |
+
+With the original clamp (fatty-acid switch for all organs), C2 also holds: glycogen down 50 % at tick 2,355, fat down 10 % at 4,023, glucose minimum 41 %, glycogen back to 80 % at 6,809.
+
+### A's neurons and glia (read only; not edited)
+
+- **Neurons** (`NeuronMetabLactate`, `NeuronAbsorbLactate`) already burn lactate taken from their tissue pool. Brain tissue lactate follows the blood, so neurons use the ketone stand-in with no change.
+- **Glia do not burn lactate.** They take glucose (`GliaAbsorbGlucose`) and burn it (`GliaMetabGlucose`). They ferment glucose to lactate for the neurons (`GliaGlycolysis`) while Brain tissue lactate is below `GliaLactateTarget` (6,000). Fasting blood lactate here is about 4,000, so **glia keep fermenting glucose in fasting, and the brain's glucose use is not spared.**
+- **Changes A's types need:**
+  1. Gate `GliaGlycolysis` so it does not run when tissue glucose is low, for example a second condition `PoolConc Glucose >= 7000`. Or lower `GliaLactateTarget` to at most the fasting lactate level, about 3,000.
+  2. Add a glia lactate burn: `Metabolise RLactateOx` when `ATP < GliaAtpLow`, placed after `GliaMetabGlucose`. Add a lactate absorb from the own pool when cell glucose is below 100.
+
+  Then the integrated brain's glucose use falls toward the glia's own upkeep in fasting.
+
+### Adapting to loop A (merged `cellular-life` 312f7a9, A11 red-cell delivery)
+
+These are fixture changes only:
+
+- **Tissue O2 clamps.** Plasma no longer delivers O2 to tissue (A11), and the fuel fixture has no red cells. Placing them failed: red cells age out with no marrow, and beta cells died of Oxygen because the Pancreas got almost no red-cell O2. `TissueO2Clamp`s therefore hold O2 at 40 per volume in the tissue pools of Gut, Liver, Muscle, Fat, Pancreas and Lung; loop A's tissue sits at 25-40.
+- **Arterial plasma** is held at O2 45 per volume, which is A's level.
+- **Arterial CO2** is held at **10**, not A's 15 (B17). At 15, A's larger Brain and Heart flow shares leave the liver and muscle unable to clear CO2: cells reached CO2 above 10,000 and died of Waste.
+- **Cardiac output clamp** is 2 x `HeartWorkRest` = 30, A's resting heart work.
+- **Amino-acid draw (B16).** Both other-organ clamps stop drawing amino acid below 50 % of standard Venous amino acid, because fasting organs use their own protein. Otherwise plasma amino acid emptied in fasting and the gut lining could not renew.
+- **Skeletal muscle** now has `GasRules.BreatheDriven` and `GasRules.BreatheRest` after its fuel rules, as A asked. Its O2 burns are at most q150 glucose (900 O2), against O2Crit 100.
+
+Rule and number changes made while adapting:
+
+- Liver glycogen release and glucose export: q600 -> 1,500.
+- Muscle fed glucose uptake (`MuscleTakeGlucoseFed`) is now gated by pool glucose >= 9,000 instead of Insulin. Insulin-gated uptake caused reactive hypoglycaemia after refeeding.
+
+### Status at the end of P2 follow-up
+
+`cell-check.ps1` passed: 78 tests, 11.8 s suite, 15.0 s in all.
+
+- C's platelet test passes on this branch after the loop A merge. The integration agent should still recheck it, because the merge changed the random stream (A12).
+- The 9 fuel tests pass: the 8 old ones unchanged, plus the brain-like C2 test.
