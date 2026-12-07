@@ -19,6 +19,13 @@ namespace CellView
         public Observer Obs { get; private set; }
         public string Preset { get; private set; }
         public ulong Seed { get; private set; }
+        /// <summary>Run history (panels, timeline, charts, landscape condition); fed after every tick.</summary>
+        public Chronicle Chron { get; private set; }
+
+        /// <summary>Fast-forward: step at the time-boxed maximum until the next day starts or the next timeline event, then pause.</summary>
+        public enum Forward { None = 0, NextDay = 1, NextEvent = 2 }
+        public Forward FastForward { get; private set; }
+        int forwardTarget;
 
         public bool Paused;
         public int SpeedIndex = 2;
@@ -50,7 +57,8 @@ namespace CellView
             Obs = Observer.Attach(W);
             Obs.ClearEvents();
             FrameEvents.Clear();
-            tickDebt = 0; TotalTicksStepped = 0;
+            Chron = new Chronicle(W, Obs, EvoSetup.Preset(preset));
+            tickDebt = 0; TotalTicksStepped = 0; FastForward = Forward.None;
         }
 
         public int Tick => W.Tick;                         // reads World.Tick
@@ -60,6 +68,7 @@ namespace CellView
         public string DeathCause => W.DeathCause;          // reads World.DeathCause
         public int SpeedTps => Speeds[SpeedIndex];
         public bool IsMaxSpeed => Speeds[SpeedIndex] < 0;
+        public bool Running => !Paused && !(PauseOnDeath && Dead);
 
         public string ClockText()
         {
@@ -72,6 +81,7 @@ namespace CellView
             Sim.StepTick();
             var ev = Obs.Events;
             for (int i = 0; i < ev.Count; i++) FrameEvents.Add(ev[i]);
+            Chron.OnTick(ev);
             Obs.ClearEvents();
             TotalTicksStepped++;
         }
@@ -89,12 +99,27 @@ namespace CellView
         /// <summary>Single step, also when paused.</summary>
         public void StepSingle() { Advance(1); }
 
+        /// <summary>Starts a fast-forward (unpauses; pauses again when reached or when the organism dies).</summary>
+        public void StartForward(Forward f)
+        {
+            FastForward = f;
+            forwardTarget = f == Forward.NextDay ? (Day + 1) * TicksPerDay : Chron.Events.Count;
+            if (f != Forward.None) Paused = false;
+        }
+
+        bool ForwardReached()
+        {
+            if (FastForward == Forward.NextDay) return W.Tick >= forwardTarget;
+            if (FastForward == Forward.NextEvent) return Chron.Events.Count > forwardTarget;
+            return false;
+        }
+
         /// <summary>Per-frame stepping at the current speed, limited to MaxStepMs of wall time. Returns ticks stepped.</summary>
         public int Update(float dt)
         {
-            if (Paused || (PauseOnDeath && Dead)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; return 0; }
+            if (Paused || (PauseOnDeath && Dead)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Dead) FastForward = Forward.None; return 0; }
             int want;
-            if (IsMaxSpeed) want = int.MaxValue;
+            if (IsMaxSpeed || FastForward != Forward.None) want = int.MaxValue;
             else
             {
                 tickDebt += SpeedTps * (double)dt;
@@ -109,6 +134,7 @@ namespace CellView
             {
                 StepOne(); n++;
                 if (PauseOnDeath && Dead) break;
+                if (FastForward != Forward.None && ForwardReached()) { FastForward = Forward.None; Paused = true; break; }
                 if (sw.ElapsedTicks >= budgetTicks) { tickDebt = 0; break; }   // time box: drop the rest, run slower
             }
             sw.Stop();

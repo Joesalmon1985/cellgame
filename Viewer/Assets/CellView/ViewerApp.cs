@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -18,6 +19,16 @@ namespace CellView
         public ObserverCamera View { get; private set; }
         public Terms Terms { get; } = new Terms();
         public Selection Selection { get; } = new Selection();
+        public LivingLandscape Living { get; private set; }
+        public CreatureOverlay Overlay { get; private set; }
+        public Charts Charts { get; private set; }
+        public Chronicle Chron => Host.Chron;
+        /// <summary>Selected organ region (local compartment), -1 = none. A creature selection clears it and vice versa.</summary>
+        public int SelectedRegion = -1;
+        public readonly List<PanelLine> RegionLines = new List<PanelLine>();
+        public readonly List<PanelLine> OrganismLines = new List<PanelLine>();
+        public readonly TissueFacts RegionFacts = new TissueFacts();
+        readonly float[] weightBuf;
 
         /// <summary>Wall time of the last visual update (Animate + Fill), milliseconds.</summary>
         public double LastVisualMs { get; private set; }
@@ -27,19 +38,47 @@ namespace CellView
         Camera attached;
         readonly Stopwatch sw = new Stopwatch();
 
+        ViewerApp(int regions) { weightBuf = new float[regions]; }
+
         public static ViewerApp Create(string preset = "M0-reference", ulong seed = 1)
         {
-            var app = new ViewerApp();
-            app.Host = new SimHost(preset, seed);
-            var w = app.Host.W;
+            var host = new SimHost(preset, seed);
+            var w = host.W;
+            var app = new ViewerApp(w.Comps.Length);
+            app.Host = host;
             app.Layout = new WorldLayout(w.Comps, w.Reg, LayoutSeed);
             app.Land = new Landscape(app.Layout);
+            app.Living = new LivingLandscape(app.Layout);
+            app.Charts = new Charts();
             app.Pop = new CreaturePopulation(app.Layout, w, app.Host.Obs);
             app.Renderer = new CreatureRenderer(w);
+            app.Overlay = new CreatureOverlay(w, host.Obs);
+            app.Renderer.Overlay = app.Overlay;
             app.View = new ObserverCamera(app.Layout.Bounds);
             app.Pop.Sync();
             app.Renderer.Fill(app.Pop, app.View.Eye);
+            app.Living.Snap(app.Chron);
+            app.Living.Update(app.Chron, 0f, false);
             return app;
+        }
+
+        /// <summary>Restart with a preset and seed: a fresh kernel world; layout, landscape and creature meshes are kept (they
+        /// depend only on the adult compartments and the type registry, the same for every preset).</summary>
+        public void Restart(string preset, ulong seed)
+        {
+            var mode = Overlay.Mode;
+            Host.Build(preset, seed);
+            var w = Host.W;
+            Pop = new CreaturePopulation(Layout, w, Host.Obs);
+            Renderer.Rebind(w);
+            Overlay = new CreatureOverlay(w, Host.Obs) { Mode = mode };
+            Renderer.Overlay = Overlay;
+            Selection.Clear(); SelectedRegion = -1; RegionLines.Clear();
+            Pop.Sync();
+            Renderer.Fill(Pop, View.Eye);
+            Living.Snap(Chron);
+            Living.Update(Chron, 0f, false);
+            RefreshPanel();
         }
 
         /// <summary>Steps n ticks flat out (no time box) and brings the visual state in line. No animation.</summary>
@@ -62,7 +101,7 @@ namespace CellView
         {
             int n = Host.Update(dt);
             SyncFromHost();
-            float tps = Host.Paused || Host.Dead ? 0f : (Host.IsMaxSpeed ? n / Mathf.Max(dt, 1e-3f) : Host.SpeedTps);
+            float tps = Host.Paused || Host.Dead ? 0f : (Host.IsMaxSpeed || Host.FastForward != SimHost.Forward.None ? n / Mathf.Max(dt, 1e-3f) : Host.SpeedTps);
             UpdateVisuals(dt, tps);
         }
 
@@ -75,6 +114,7 @@ namespace CellView
                 View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
             Renderer.SelectedSlot = Selection.Has && !Selection.Dead ? Selection.Slot : -1;
             Renderer.Fill(Pop, View.Eye);
+            Living.Update(Chron, dt, ticksPerSecond > 0f);
             sw.Stop();
             LastVisualMs = sw.Elapsed.TotalMilliseconds;
         }
@@ -83,13 +123,68 @@ namespace CellView
         public int SelectAt(Ray ray)
         {
             int s = Renderer.Pick(ray, Pop);
-            if (s >= 0) Selection.Select(s, Pop.SlotUid[s]); else Selection.Clear();
+            if (s >= 0) { Selection.Select(s, Pop.SlotUid[s]); SelectedRegion = -1; }
+            else
+            {
+                Selection.Clear();
+                SelectedRegion = RegionAt(ray);
+            }
             RefreshPanel();
             return s;
         }
 
-        /// <summary>Rebuilds the selection panel lines from the kernel (or keeps the corpse's last values).</summary>
-        public void RefreshPanel() { Selection.Refresh(Host.W, Host.Obs, Terms); }
+        /// <summary>The organ region under a camera ray: the ground point (marching the ray against the terrain height) or an
+        /// organ face it passes near; the strongest region weight there. -1 for trunks, the void or nothing.</summary>
+        public int RegionAt(Ray ray)
+        {
+            // faces first: they stand above the ground
+            int bestFace = -2; float bestD = float.MaxValue;
+            for (int f = 0; f < Living.FaceCount; f++)
+            {
+                int r = Living.FaceRegion[f];
+                var c = Living.FacePosition(r, out float size);
+                var oc = c - ray.origin; float along = Vector3.Dot(oc, ray.direction);
+                if (along <= 0f) continue;
+                float d = (oc - ray.direction * along).magnitude;
+                if (d < size * 0.4f && along < bestD) { bestD = along; bestFace = r; }
+            }
+            if (bestFace >= 0) return bestFace;
+            if (bestFace == -1) return -1;
+            float t = 0f, step = 0.5f;
+            Vector3 p = ray.origin;
+            for (int i = 0; i < 4000; i++)
+            {
+                p = ray.origin + ray.direction * t;
+                if (p.y <= Layout.HeightAt(p.x, p.z)) break;
+                t += step; step = Mathf.Min(step * 1.02f, 3f);
+            }
+            var q = new Vector2(p.x, p.z);
+            float sum = Layout.RegionWeights(q, weightBuf);
+            if (sum <= 0.05f) return -1;
+            int best = -1; float bw = 0f;
+            for (int l = 0; l < weightBuf.Length; l++) if (weightBuf[l] > bw) { bw = weightBuf[l]; best = l; }
+            return best >= 0 && !Layout.Regions[best].IsTrunk && Chron.DesignTotal[best] > 0 ? best : -1;
+        }
+
+        public void SelectRegion(int comp) { Selection.Clear(); SelectedRegion = comp; RefreshPanel(); }
+
+        /// <summary>Rebuilds the selection, tissue and organism panel lines from the kernel (the creature panel keeps a corpse's last values).</summary>
+        public void RefreshPanel()
+        {
+            Selection.Refresh(Host.W, Host.Obs, Terms);
+            if (SelectedRegion >= 0) TissuePanel.Build(Host.W, Chron, Terms, SelectedRegion, RegionLines, RegionFacts);
+            TissuePanel.Organism(Host.W, Chron, Terms, OrganismLines);
+            Charts.Update(Chron);
+        }
+
+        /// <summary>Points the camera at a region (timeline jumps, region selection).</summary>
+        public void LookAtRegion(int comp)
+        {
+            if (comp < 0 || comp >= Layout.Regions.Length) { View.Overview(); return; }
+            var r = Layout.Regions[comp];
+            var c = r.IsRim ? Layout.OutlinePoint(-Mathf.PI * 0.5f, 0.97f) : r.Center;
+            View.LookAt(new Vector3(c.x, 0f, c.y - 4f), Mathf.Clamp(r.Radius * 2.4f, 26f, 100f), 0f, 55f);
+        }
 
         /// <summary>Adds this viewer's draw command buffer to a camera (once).</summary>
         public void AttachTo(Camera cam)
@@ -115,6 +210,7 @@ namespace CellView
             View.Apply(cam, Layout);
             cb.Clear();
             Land.Draw(cb);
+            Living.Draw(cb);
             Renderer.Draw(cb);
         }
 
@@ -123,7 +219,10 @@ namespace CellView
             DetachCamera();
             cb.Release();
             Land?.Dispose();
+            Living?.Dispose();
+            Charts?.Dispose();
             Renderer?.Dispose();
+            LivingLandscape.Neutral();
         }
     }
 }

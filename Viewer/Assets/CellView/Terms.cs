@@ -126,6 +126,7 @@ namespace CellView
 
         /// <summary>Both names of a substance slot (for tests).</summary>
         public static (string Bio, string Alien) SubstanceNames(int slot) => substances[slot];
+        public static (string Bio, string Alien) NeedNames(Need n) => needs[(int)n];
         public static (string Bio, string Alien) RegionNames(string name) => regions[name];
         public static (string Bio, string Alien) TypeNames(string name) => types[name];
     }

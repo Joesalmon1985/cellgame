@@ -148,8 +148,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: aa03c69e845d6c34fba5e6c2b1ce3103, type: 3}
   m_Name: 
   m_EditorClassIdentifier: CellView::CellView.ViewerBehaviour
-  Preset: M0-reference
-  Seed: 1
+  Preset: E03-spec0-single
+  Seed: 6
 --- !u!4 &1007811840
 Transform:
   m_ObjectHideFlags: 0

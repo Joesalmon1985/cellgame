@@ -1,8 +1,10 @@
 # Viewer check (docs/cellular/VIEWER.md, B7): kernel sync, expected day-1 hash from cell-run, Unity EditMode tests (batchmode,
 # no graphics), a batchmode capture run with graphics that renders screenshots and figures to out/viewer/, and a play-mode smoke run.
 # Prints a PASS/FAIL summary; exit 0 only if every step passes. No Unity editor may have Viewer/ open.
-# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File AgentScripts/viewer-check.ps1 [-Unity <path to Unity.exe>]
-param([string]$Unity = 'C:\Users\joesa\UnityEditors\6000.3.28f1\Editor\Unity.exe')
+# Then the Darwinian capture (Agent D) to out/viewer/darwin/. With -Build (slow): also a Windows player build into
+# Viewer/Builds/Windows/ and a windowless player smoke run (-batchmode -cellview-shot) that renders one frame and quits.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File AgentScripts/viewer-check.ps1 [-Build] [-Unity <path to Unity.exe>]
+param([switch]$Build, [string]$Unity ='C:\Users\joesa\UnityEditors\6000.3.28f1\Editor\Unity.exe')
 $ErrorActionPreference = 'Continue'
 $root = Split-Path -Parent $PSScriptRoot
 $proj = Join-Path $root 'Viewer'
@@ -68,6 +70,35 @@ $pm = Join-Path $out 'playmode.txt'
 if ($p.ExitCode -ne 0 -or -not (Test-Path $pm) -or -not (Select-String -Path $pm -Pattern 'PLAYMODE PASS' -Quiet)) {
     $fail += 'playmode'; $lines += "playmode: FAIL (exit $($p.ExitCode); see $out\playmode.log)"
 } else { $lines += "playmode: ok ($((Get-Content $pm)[0]))" }
+
+# 6. Darwinian capture (Agent D): default free-rider run, a lethal run and a mutation run with the lineage overlay, frame texts,
+# organ faces, panels, timeline, legend, charts and performance figures in out/viewer/darwin/
+Step 'Unity Darwinian capture (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.ViewerCapture.RunDarwinBatch', '-logFile', "`"$out\darwin.log`"") -Wait -PassThru -NoNewWindow
+$df = Join-Path $out 'darwin/darwin_figures.txt'
+if ($p.ExitCode -ne 0 -or -not (Test-Path $df) -or -not (Select-String -Path $df -Pattern 'DARWIN CAPTURE PASS' -Quiet)) {
+    $fail += 'darwin'; $lines += "darwin capture: FAIL (exit $($p.ExitCode); see $out\darwin.log)"
+} else {
+    $lines += 'darwin capture: ok'
+    Get-Content $df | Where-Object { $_ -notmatch 'luminance' } | ForEach-Object { $lines += "  $_" }
+}
+
+# 7. Optional: Windows build and a windowless player smoke run
+if ($Build) {
+    Step 'Unity Windows build'
+    $p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.ViewerBuild.BuildBatch', '-logFile', "`"$out\build.log`"") -Wait -PassThru -NoNewWindow
+    $exe = Join-Path $proj 'Builds/Windows/CellViewer.exe'
+    if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { $fail += 'build'; $lines += "build: FAIL (exit $($p.ExitCode); see $out\build.log)" }
+    else {
+        $lines += "build: ok ($(Get-Content (Join-Path $out 'build.txt') -TotalCount 1))"
+        Step 'player smoke (batchmode, no window)'
+        $shot = Join-Path $out 'player_shot.png'
+        $pp = Start-Process -FilePath $exe -ArgumentList @('-batchmode', '-cellview-shot', "`"$shot`"", '-logFile', "`"$out\player.log`"") -PassThru -NoNewWindow
+        if (-not $pp.WaitForExit(300000)) { $pp.Kill(); $fail += 'player'; $lines += 'player smoke: FAIL (timeout, killed)' }
+        elseif (-not (Test-Path $shot) -or -not (Test-Path "$shot.txt") -or -not (Select-String -Path "$shot.txt" -Pattern 'PLAYER SHOT PASS' -Quiet)) { $fail += 'player'; $lines += "player smoke: FAIL (exit $($pp.ExitCode); see $out\player.log)" }
+        else { Get-Content "$shot.txt" | ForEach-Object { $lines += "  player: $_" } }
+    }
+}
 
 $sw.Stop()
 Write-Host ''

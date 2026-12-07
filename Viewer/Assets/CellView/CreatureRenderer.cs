@@ -145,7 +145,7 @@ namespace CellView
             public Batch() { for (int k = 0; k < PropCount; k++) V[k] = new Vector4[BatchSize]; }
         }
 
-        readonly World W;
+        World W;
         public readonly Material Mat;
         public readonly Mesh[] Meshes;              // [type * 2 + lod], lod 0 near, 1 far
         public readonly AnatomyRow[] Rows;          // by type id
@@ -189,6 +189,9 @@ namespace CellView
             }
             for (int g = 0; g < groups.Length; g++) groups[g] = new List<Batch>();
         }
+
+        /// <summary>Points the renderer at a rebuilt world of the same registry (restart): meshes and levels depend only on the types.</summary>
+        public void Rebind(World w) { W = w; SelectedSlot = -1; }
 
         public NeedLevels LevelsOf(int type) => type >= 0 && type < levels.Length ? levels[type] : default;
         public float HeightOf(int type) => (type >= 0 && type < Rows.Length ? Infos[type].Height * Rows[type].Size : 1f) * CreatureScale;
@@ -242,6 +245,7 @@ namespace CellView
             var w = W; var types = w.Reg.TypeById;
             float lod2 = LodDistance * LodDistance;
             bool overlay = Overlay != null && Overlay.Enabled;
+            var pattern = overlay ? Overlay as ICreaturePattern : null;
             int living = 0;
             for (int s = 0; s < p.Cap; s++)
             {
@@ -278,6 +282,7 @@ namespace CellView
                 }
                 look.P2 = new Vector4((float)row.Gait, 0f, flash, 0f);
                 if (overlay) look.Overlay = Overlay.ColorFor(w, s);
+                if (pattern != null) look.P2.w = pattern.PatternFor(w, s);   // lineage skin pattern (World.CLineage)
                 float sz = Rows[drawType].Size * scale * CreatureScale;
                 var pos = p.Pos[s];
                 var m = Matrix4x4.TRS(pos, Quaternion.Euler(0f, p.Yaw[s], 0f), new Vector3(sz, sz, sz));
@@ -326,12 +331,11 @@ namespace CellView
             }
         }
 
-        /// <summary>Nearest living creature hit by a ray (selection): tests a sphere around each creature's body; the hit nearest
-        /// the camera wins; otherwise the creature closest to the ray within a small margin. -1 if none.</summary>
+        /// <summary>Selection pick: the living creature whose body centre is nearest the cursor in screen space (angle from the
+        /// ray), within its body radius or a small fixed cone; nearest to the camera on (near) ties. -1 if none.</summary>
         public int Pick(Ray ray, CreaturePopulation p)
         {
-            int best = -1; float bestT = float.MaxValue;
-            int near = -1; float nearD = float.MaxValue;
+            int best = -1; float bestA = float.MaxValue, bestAlong = float.MaxValue;
             for (int s = 0; s < p.Cap; s++)
             {
                 if (p.Active[s] == 0) continue;
@@ -340,14 +344,15 @@ namespace CellView
                 var c = p.Pos[s] + Vector3.up * h * 0.5f;
                 var oc = c - ray.origin;
                 float along = Vector3.Dot(oc, ray.direction);
-                if (along <= 0f) continue;
+                if (along <= 0.05f) continue;
                 float d = (oc - ray.direction * along).magnitude;
                 float r = Mathf.Max(0.35f, h * 0.6f);
-                if (d < r && along < bestT) { bestT = along; best = s; }
-                float rel = d / (r * (1f + along * 0.01f));
-                if (rel < 2.5f && rel < nearD) { nearD = rel; near = s; }
+                float ang = d / along;                                   // screen-space distance (tangent of the angle)
+                if (d > r * 1.3f && ang > 0.02f) continue;               // outside the body and outside ~25 px
+                bool better = ang < bestA - 0.002f || (ang < bestA + 0.002f && along < bestAlong);
+                if (better) { bestA = ang; bestAlong = along; best = s; }
             }
-            return best >= 0 ? best : near;
+            return best;
         }
 
         public void Dispose()

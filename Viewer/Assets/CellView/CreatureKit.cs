@@ -231,6 +231,59 @@ namespace CellView
             return mesh;
         }
 
+        /// <summary>A large face grown out of tissue, for organ regions and the organism (D5): a fleshy mound with the creature face
+        /// parts (brow ridges, eye pits with glowing pupils and lids, nose, mouth fold, jaw; no tusks), cheek folds and forehead
+        /// wrinkles, sunk into a flattened skirt that merges with the ground. Same vertex channels as the creatures, so the creature
+        /// shader gives it the same mood vocabulary. Faces +Z, about 1 unit wide.</summary>
+        public static Mesh BuildTissueFace()
+        {
+            var flesh = new Color(0.80f, 0.52f, 0.54f);
+            var b = new MeshBuilder(4242U) { Jitter = 0.12f };
+            var skirt = VA.Of(flesh * 0.82f); skirt.Chest = 0.5f;
+            var skin = VA.Of(flesh); skin.Head = 0.3f;
+            var fold = VA.Of(flesh * 0.7f); fold.Head = 0.3f;
+            // a low wide swelling of tissue, and the raised face pushed out of it (z = out of the ground)
+            b.Ellipsoid(new Vector3(0, -0.02f, -0.06f), new Vector3(0.42f, 0.36f, 0.1f), 18, 8, skirt);
+            b.Ellipsoid(new Vector3(0, 0f, 0.0f), new Vector3(0.30f, 0.29f, 0.1f), 16, 9, skin);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                var ec = new Vector3(s * 0.105f, 0.045f, 0.095f);
+                // eye pit: a dark wet hollow
+                var pit = VA.Of(new Color(0.16f, 0.03f, 0.05f), 0f); pit.Head = 0.3f;
+                b.Ellipsoid(ec, new Vector3(0.072f, 0.058f, 0.03f), 10, 6, pit, null, 0.05f);
+                // glowing pupil deep in the pit (glows with the face's eye brightness)
+                var pup = VA.Of(new Color(1.0f, 0.72f, 0.32f), 0f); pup.Head = 0.3f; pup.Eye = 1f;
+                b.Ellipsoid(ec + new Vector3(0, -0.004f, 0.02f), new Vector3(0.026f, 0.03f, 0.016f), 8, 5, pup, null, 0f);
+                // fleshy upper lid that droops over the pit
+                var lid = skin; lid.Lid = 1f; lid.Col = flesh * 0.9f;
+                b.Ellipsoid(ec + new Vector3(0, 0.066f, 0.0f), new Vector3(0.08f, 0.04f, 0.032f), 10, 5, lid);
+                // heavy brow ridge
+                var brow = fold; brow.Brow = 1f;
+                b.Ellipsoid(ec + new Vector3(s * 0.008f, 0.118f, 0.012f), new Vector3(0.1f, 0.028f, 0.04f), Quaternion.Euler(0, 0, s * 4f), 10, 5, brow);
+                // cheek swelling that lifts with the mouth corners
+                var cheek = skin; cheek.Corner = 0.4f;
+                b.Ellipsoid(new Vector3(s * 0.15f, -0.075f, 0.075f), new Vector3(0.075f, 0.06f, 0.045f), Quaternion.Euler(0, 0, s * 25f), 9, 5, cheek);
+                // nostril pits
+                b.Ellipsoid(new Vector3(s * 0.025f, -0.045f, 0.118f), new Vector3(0.014f, 0.01f, 0.01f), 6, 4, pit, null, 0f);
+            }
+            // forehead wrinkles that rise with the brows
+            for (int k = 0; k < 3; k++)
+            {
+                var wr = fold; wr.Brow = 0.6f - 0.15f * k;
+                b.Ellipsoid(new Vector3(0, 0.19f + k * 0.032f, 0.07f - k * 0.02f), new Vector3(0.14f - 0.025f * k, 0.011f, 0.035f), 10, 4, wr);
+            }
+            // nose ridge
+            b.Ellipsoid(new Vector3(0, -0.01f, 0.11f), new Vector3(0.035f, 0.065f, 0.03f), 8, 5, fold);
+            // mouth: a deep fold whose corners lift (content) or drop (distressed); the lower lip below opens with the jaw
+            var mouth = VA.Of(new Color(0.14f, 0.02f, 0.05f), 0f); mouth.Head = 0.3f;
+            b.Ellipsoid(new Vector3(0, -0.12f, 0.085f), new Vector3(0.13f, 0.018f, 0.03f), 12, 4, mouth, (d, a) => { a.Corner = Mathf.Abs(d.x); return a; }, 0f);
+            var lip = skin; lip.Jaw = 1f; lip.Col = flesh * 0.85f;
+            b.Ellipsoid(new Vector3(0, -0.155f, 0.075f), new Vector3(0.12f, 0.035f, 0.04f), 10, 5, lip);
+            var chin = fold; chin.Jaw = 0.6f;
+            b.Ellipsoid(new Vector3(0, -0.21f, 0.05f), new Vector3(0.1f, 0.035f, 0.04f), 9, 5, chin);
+            return b.ToMesh("CellView tissue face");
+        }
+
         static void AddFace(MeshBuilder b, AnatomyRow row, Vector3 hc, float H, bool far, bool plain, int lon, int lat, int sd)
         {
             float Ey = row.Eye;

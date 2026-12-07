@@ -31,6 +31,7 @@ namespace CellView
         {
             int w = L.GridW, h = L.GridH, n = w * h;
             var verts = new Vector3[n]; var cols = new Color[n];
+            var reg1 = new Vector2[n]; var reg2 = new Vector2[n];   // (region local index, weight) of the two strongest regions: living-landscape condition
             var weights = new float[L.Regions.Length];
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++)
@@ -39,6 +40,16 @@ namespace CellView
                     var p = L.GridMin + new Vector2(i, j) * L.GridStep;
                     verts[k] = new Vector3(p.x, L.Height[k], p.y);
                     float sum = L.RegionWeights(p, weights);
+                    int i1 = -1, i2 = -1;
+                    for (int l = 0; l < weights.Length; l++)
+                    {
+                        if (weights[l] <= 0f) continue;
+                        if (i1 < 0 || weights[l] > weights[i1]) { i2 = i1; i1 = l; }
+                        else if (i2 < 0 || weights[l] > weights[i2]) i2 = l;
+                    }
+                    float infl = Mathf.Clamp01(sum * 1.6f) / Mathf.Max(sum, 1e-4f);
+                    reg1[k] = i1 >= 0 ? new Vector2(i1, weights[i1] * infl) : Vector2.zero;
+                    reg2[k] = i2 >= 0 ? new Vector2(i2, weights[i2] * infl) : Vector2.zero;
                     Color c = BodyBase * (0.85f + 0.3f * Noise.Fbm(p.x * 0.08f, p.y * 0.08f, L.Seed + 31U, 2));
                     if (sum > 0f)
                     {
@@ -49,7 +60,7 @@ namespace CellView
                     float q = L.BodyQ(p, out _);
                     c = Color.Lerp(c, Void, Mathf.SmoothStep(0f, 1f, (q - 1.02f) / 0.2f));
                     float edge = Mathf.Min(Mathf.Min(i, w - 1 - i), Mathf.Min(j, h - 1 - j)) / 12f;
-                    if (edge < 1f) { c = Color.Lerp(Void, c, edge); verts[k].y -= (1f - edge) * 6f; }
+                    if (edge < 1f) { c = Color.Lerp(Void, c, edge); verts[k].y -= (1f - edge) * 6f; reg1[k].y *= edge; reg2[k].y *= edge; }
                     // groove walls darker and redder
                     float g = L.Groove[k];
                     c = Color.Lerp(c, new Color(0.22f, 0.02f, 0.06f), g * 0.7f);
@@ -74,6 +85,7 @@ namespace CellView
                 }
             var mesh = new Mesh { name = "CellView terrain", indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
             mesh.vertices = verts; mesh.colors = cols; mesh.triangles = idx;
+            mesh.SetUVs(0, reg1); mesh.SetUVs(1, reg2);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
         }

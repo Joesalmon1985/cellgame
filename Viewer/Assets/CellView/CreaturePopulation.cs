@@ -228,7 +228,11 @@ namespace CellView
             bool fluid;
             if (ch != null && ch.Branches.Count > 0)
             {
-                p = L.SampleBranch(ch, Branch[s], PathT[s], Lateral[s] * 2.9f); fluid = true;
+                // spread across the channel width (groove half-width 3.6 at the trunk end, 2.4 at the organ end) with a slow
+                // cosmetic drift, so blood riders do not queue in single file
+                float half = Mathf.Lerp(3.6f, 2.4f, PathT[s]) * 0.78f;
+                float lat = Mathf.Clamp(Lateral[s] * 2f + 0.22f * Mathf.Sin(Time * 0.31f + Phase[s] * 3.1f), -1f, 1f);
+                p = L.SampleBranch(ch, Branch[s], PathT[s], lat * half); fluid = true;
             }
             else
             {

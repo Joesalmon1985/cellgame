@@ -30,7 +30,7 @@ Shader "CellView/Creature"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Overlay)   // rgb overlay colour, a strength (overlay colour mode hook)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _P0)        // inflation, swell, pallor, phase
                 UNITY_DEFINE_INSTANCED_PROP(float4, _P1)        // action kind, action progress (-1 none), gait motion 0..1, selected
-                UNITY_DEFINE_INSTANCED_PROP(float4, _P2)        // gait kind, dissolve, flash, reserved
+                UNITY_DEFINE_INSTANCED_PROP(float4, _P2)        // gait kind, dissolve, flash, lineage pattern (0 none, 1 stripes, 2 spots, 3 rings)
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Face)      // brow lift, brow inner (+ worry, - furrow), lid droop, mouth corner
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Need)      // worst need id, severity 0..1, slump 0..1, satisfied 0..1
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Glow)      // organ glow rgb, eye brightness
@@ -161,7 +161,7 @@ Shader "CellView/Creature"
                 // tints from need: bluish when short of oxygen, sickly green with waste
                 float3 tc = oxy > waste ? float3(0.45, 0.55, 1.0) : float3(0.55, 0.85, 0.35);
                 o.tint = float4(tc, saturate(oxy + waste) * 0.45);
-                o.misc = float4(P2.y, P1.w, P0.z, 0);
+                o.misc = float4(P2.y, P1.w, P0.z, P2.w);
                 o.ovl = UNITY_ACCESS_INSTANCED_PROP(Props, _Overlay);
                 return o;
             }
@@ -178,6 +178,15 @@ Shader "CellView/Creature"
                 float skin = i.col.a;
                 float3 albedo = i.col.rgb;
                 albedo = lerp(albedo, i.ovl.rgb, i.ovl.a * saturate(skin + 0.3));
+                // lineage pattern on the skin (overlay mode lineage): stripes, spots or rings in a darker and lighter shade
+                if (i.misc.w > 0.5)
+                {
+                    float pk = i.misc.w;
+                    float pat = pk < 1.5 ? step(0.5, frac(i.lpos.y * 9.0 + i.lpos.x * 2.0))
+                              : pk < 2.5 ? step(0.62, cv_noise(i.lpos * 14.0))
+                              : step(0.5, frac(length(i.lpos.xz) * 12.0));
+                    albedo = lerp(albedo, albedo * (pat > 0.5 ? 0.6 : 1.2), skin * 0.8);
+                }
                 albedo = lerp(albedo, albedo * i.tint.rgb * 1.6, i.tint.a * skin);
                 float grey = dot(albedo, float3(0.35, 0.45, 0.2));
                 albedo = lerp(albedo, float3(grey, grey, grey) * 0.9 + float3(0.14, 0.13, 0.15), saturate(i.misc.z) * 0.75 * saturate(skin + 0.2));

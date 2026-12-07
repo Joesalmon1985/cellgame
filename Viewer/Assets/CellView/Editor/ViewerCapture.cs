@@ -14,7 +14,7 @@ namespace CellView.EditorTools
     /// <summary>Batchmode entry points: the one-object viewer scene, and the screenshot / figures run used by
     /// AgentScripts/viewer-check.ps1. Renders in edit mode: the viewer's CommandBuffer on a hidden camera, camera.Render()
     /// into a RenderTexture, ReadPixels, PNG.</summary>
-    public static class ViewerCapture
+    public static partial class ViewerCapture
     {
         public const string ScenePath = "Assets/CellView/Scenes/Viewer.unity";
 
