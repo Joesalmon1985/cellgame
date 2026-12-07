@@ -1,0 +1,9 @@
+# Cellular Life: run log
+
+One line per merge and per agent start: time, head, merged, running, next step. To resume after an interruption: read this file, inspect each `cellgame*` worktree's head and `git status`, then continue each agent from where it stopped.
+
+| Time (7 Dec) | Head | Merged | Running | Next |
+|---|---|---|---|---|
+| 08:34 | (logistics-rts-sim) 40ac90d5 | branch unity/cellular-life created | none | P0 docs skeleton |
+| 08:47 | (logistics-rts-sim) c6388cad | P0 docs committed; push refused | K in wt-cell-k | wait for K |
+| 08:55 | — | owner moved the work to repo cellgame | K | re-home P0 and K |
