@@ -87,14 +87,27 @@ Because 1000 is the upper bound, mutation alone pushes the mean down. The contro
 7. **At high mutation, selection drives export down.** Mean specialist falls to 222 against 530 in the control: 308 lower, more than 7 standard errors. It falls in every seed, and the spread between seeds is a third of the control's.
    - The decline slows after day 20 (292 at day 20, 222 at day 30), and no seed went below 93 at any sampled day.
    - The organism lives in all 20 seeds. Exports per cell-hour fall only about 25 %, because skipped exports are mostly done a tick later. Arterial glucose at day 30 averages 148 % of its starting value, against about 232 % at low mutation.
-   - So mutation plus selection erodes cooperation steadily. In 30 days the body still copes, but the trend points towards the E02 outcome (export 0, death). Whether it gets there needs longer runs.
+   - So mutation plus selection erodes cooperation steadily. In 30 days the body still copes, but the trend points towards the E02 outcome (export 0, death). The 120-day run below answers this.
+
+**E06 long (120 days, high mutation, 20 seeds per arm).**
+
+| Day | 15 | 30 | 60 | 90 | 120 |
+|---|---:|---:|---:|---:|---:|
+| Mean specialist, mutating (bodies alive) | 375 | 222 | 227 | 189 (13) | 240 (4) |
+| Mean specialist, control | 629 | 530 | 542 | 519 | 513 |
+
+8. **The organism dies in 16 of 20 mutating bodies, and in none of the 20 controls.** Deaths fall between day 72 and day 120 (median about day 91). In 15 of them all the heart muscle dies; in the other, too few cells are left alive.
+   - The gene plateaus at about 200-250 from day 30. It does not run down to 0 before death: one to two days before death the mean is 57-252, the same range as the 4 survivors.
+   - Exports per cell-hour in the last 5 days before death (5.8-11.0) overlap the survivors' (11.4-13.7) but are lower on average.
+   - So a long, moderate shortfall of gut export kills the body, not a final collapse. Arterial glucose and amino acids stay high throughout, so the shortage that reaches the heart is probably something else the gut exports, most likely fatty acids, the heart's main fuel. The series does not record fatty acids, so this path is not shown.
+   - In both arms arterial amino acid rises several hundredfold over the run. That is a property of the reference body, not of evolution, and should be looked at separately.
 
 ### Evidence for and against selection favouring cooperation
 **Against, in this tissue:**
 - Within the gut lining, selection favours less cooperation at every tested level.
 - Nothing local pays a cell back for exporting.
 - With an all-or-nothing cheater the organism dies.
-- Under spontaneous mutation (E06 high) export declines faster than in the neutral control in every seed.
+- Under spontaneous mutation (E06 high) export declines faster than in the neutral control in every seed, and the organism dies in 16 of 20 bodies by day 120 against 0 of 20 controls.
 
 **For:** only in the trivial sense that the reference behaviour holds when no variant arises. No tested mutant was resisted except by drift: specialist 900 fixed once, the neutral marker never.
 
@@ -106,10 +119,10 @@ Survival of cooperation will need either a local mechanism that ties a cell's re
 - The gut lining ages as a cohort and its mothers keep their age at division (J1). That shapes drift and may favour whichever lineage holds more material when a cohort dies.
 - The cost of exporting arises from rule order and the one-action-per-tick rule. A different rule order could change its size.
 - No immune surveillance or apoptosis acts on gut cells. E05 so far tests only the crowding gene.
-- E06 mutates only `specialist`, ran 30 days only, and used two mutation settings. The high setting (30 % of divisions, steps up to 300) is far above any biological rate; it compresses time, it is not realistic.
+- E06 mutates only `specialist`, and used two mutation settings (only the high one ran 120 days). The path from gut to heart death is not traced. The high setting (30 % of divisions, steps up to 300) is far above any biological rate; it compresses time, it is not realistic.
 - The run summaries' "B lost in 20" line is an artefact for E06, where no B cells exist at the start; use the gene table above.
 
 ## Next three tasks
-1. **E06 long:** run E06 high for 90-120 days (and `crowd_sense` mutation alone, then both together) to see whether eroding export ends in organism death and when.
+1. **Trace the E06 death:** record fatty acids (and heart deaths by cause) in the evo series, to confirm which gut export the heart is missing.
 2. **E04:** repeat E02-E03 under scarcity (S02 fasting) and with a second dividing tissue (skin or marrow progenitors), to see whether conditions change which strategy wins.
 3. **E05:** add one physically grounded local enforcement mechanism, and test whether it stops the specialist-0 invasion and the E06 decline without arbitrary penalties. Candidates are apoptosis on a cell's own hoarded stock, or phagocyte surveillance of cells over a body threshold.
