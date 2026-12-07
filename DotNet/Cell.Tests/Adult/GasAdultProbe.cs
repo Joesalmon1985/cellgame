@@ -149,3 +149,47 @@ namespace Cell.Tests.Adult
         }
     }
 }
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Fix N diagnostic (explicit): heart muscle fuel in S02 with and without fat cells (removed at tick 60), seed GAS_HF_SEED (1).
+    /// Every GAS_HF_EVERY (20) ticks from GAS_HF_FROM (900): arterial glucose %, heart cells' ATP/glucose/fatty/lactate/O2 (mean),
+    /// heart tissue glucose/fatty/lactate concentration, heart work. Then fate, first arterial glucose below 25 %, need deaths by type.
+    /// Writes out/cell/adult/gas-heart-fuel-sSEED.txt.</summary>
+    public class GasHeartFuelProbe
+    {
+        static int Env(string n, int d) { var v = System.Environment.GetEnvironmentVariable(n); return string.IsNullOrEmpty(v) ? d : int.Parse(v); }
+
+        [Test, Explicit]
+        public void HeartFuelInFast()
+        {
+            int seed = Env("GAS_HF_SEED", 1), every = Env("GAS_HF_EVERY", 20), from = Env("GAS_HF_FROM", 900), days = Env("GAS_HF_DAYS", 6);
+            var sb = new System.Text.StringBuilder();
+            foreach (bool remove in new[] { false, true })
+            {
+                var w = Cell.Sim.Fixtures.AdultFixture.BuildAdult((ulong)seed);
+                var sc = AdultWorld.Scenario(2); if (remove) sc.Removal(60, Cell.Sim.Budget.TFatCell);
+                var sim = new Cell.Sim.Simulation(w, sc);
+                int art = w.BloodPool(Cell.Sim.Budget.CArterial), ht = w.TissuePool(Cell.Sim.Budget.CHeart);
+                long g0 = AdultWorld.Conc(w, art, Cell.Sim.S.Glucose); int crit = -1;
+                sb.AppendLine($"== S02 {(remove ? "fat cells removed at 60" : "control")}, seed {seed}");
+                sb.AppendLine(" tick glu% | heart cell atp glu fa lac o2 | tissue glu fa lac | pump");
+                for (int t = 1; t <= days * Cell.Sim.Budget.TicksPerDay && !w.OrganismDead; t++)
+                {
+                    sim.StepTick();
+                    long gp = AdultWorld.Conc(w, art, Cell.Sim.S.Glucose) * 100 / System.Math.Max(1, g0);
+                    if (crit < 0 && t > 60 && gp < 25) crit = t;
+                    if (t < from || t % every != 0) continue;
+                    long a = 0, g = 0, f = 0, l = 0, o = 0; int n = 0;
+                    for (int c = 0; c < w.High; c++) if (w.CAlive[c] != 0 && w.CType[c] == Cell.Sim.Budget.THeartMuscle)
+                    { int b = c * Cell.Sim.World.CS; n++; a += w.Inv[b + Cell.Sim.S.ATP]; g += w.Inv[b + Cell.Sim.S.Glucose]; f += w.Inv[b + Cell.Sim.S.FattyAcid]; l += w.Inv[b + Cell.Sim.S.Lactate]; o += w.Inv[b + Cell.Sim.S.O2]; }
+                    n = System.Math.Max(1, n);
+                    sb.AppendLine($"{t,5} {gp,4} | {a / n} {g / n} {f / n} {l / n} {o / n} | {AdultWorld.Conc(w, ht, Cell.Sim.S.Glucose)} {AdultWorld.Conc(w, ht, Cell.Sim.S.FattyAcid)} {AdultWorld.Conc(w, ht, Cell.Sim.S.Lactate)} | {w.PumpWorkPrev}");
+                }
+                sb.AppendLine($"first arterial glucose < 25 % after tick 60: {crit}; organism {(w.OrganismDead ? "DEAD tick " + w.DeathTick + " " + w.DeathCause : "alive")}");
+                sb.AppendLine($"heart deaths {w.Ledger.DeathsOf(Cell.Sim.Budget.THeartMuscle)}, neuron deaths {w.Ledger.DeathsOf(Cell.Sim.Budget.TNeuron)}");
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AdultProbe.OutDir, $"gas-heart-fuel-s{seed}.txt"), sb.ToString());
+        }
+    }
+}

@@ -59,6 +59,13 @@ namespace Cell.Sim
         public const int MuscleFatPoolMin = 1000;
         /// <summary>I5: heart takes lactate only while its pool holds at least this (x1000 per volume).</summary>
         public const int HeartLactatePoolMin = 2000;
+        /// <summary>N11: heart lactate per burn and its lactate exchange volume. With VolLactate 50 a heart cell held about 270 lactate at the
+        /// tissue's 5400 per volume, and an absorbed load leaked back out by the next tick's exchange; one burn of 270 (4,000 ATP) did not cover
+        /// the 3,500 upkeep plus contraction, so with fat cells removed in S02 both heart cells died of Energy beside 5,400 tissue lactate.</summary>
+        public const int HeartLactateBurn = 800, HeartVolLactate = 300;
+        /// <summary>N11: heart muscle takes glucose only while its pool holds at least this (x1000 per volume). Without it, a heart with a
+        /// glucose-poor tissue spent every action absorbing a few units and stopped contracting (S02, fat cells removed, tick 1968).</summary>
+        public const int HeartGlucosePoolMin = 1000;
         /// <summary>Glia ferment glucose to lactate while the brain tissue lactate concentration (permille units) is below this.</summary>
         public const int GliaLactateTarget = 3000;   // I4: was 6000; at or below the fasting blood lactate (ketone stand-in) so glia spare glucose
         /// <summary>Reflex: sensing thresholds on the blood across the neuron's wall (concentration x1000), drive added per action,
@@ -144,7 +151,7 @@ namespace Cell.Sim
             Id = THeartMuscle, Name = "HeartMuscle", Family = "Structure", Place = new[] { CHeart, 2 },
             Upkeep = 3500, ActionAtp = 500, BodyAA = 5000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 300, MixFat = 700, TurnoverAAPerDay = 50,
-            VolO2 = 600, VolCO2 = 400, VolWater = 50, VolUrea = 20, VolLactate = 50, ExRate = 1024,
+            VolO2 = 600, VolCO2 = 400, VolWater = 50, VolUrea = 20, VolLactate = HeartVolLactate, ExRate = 1024,
             O2Crit = 600, WaterCrit = 175000, CO2Crit = 24000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
             Start = new[] { S.ATP, 20000, S.Glucose, 300, S.FattyAcid, 300, S.O2, 600 * 15, S.CO2, 400 * 35, S.Water, 250000 },
         };
