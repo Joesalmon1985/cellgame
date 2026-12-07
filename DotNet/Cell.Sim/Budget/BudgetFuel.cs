@@ -54,6 +54,10 @@ namespace Cell.Sim
         public const int GutGlucoseBloodMax = 100000;
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
+        /// <summary>J1: gut lining at or above this age (three quarters of its design lifespan) grows to a dividing body even when the gut is
+        /// crowded (rules GutPrimeAA/FA). Without it a full gut (30 lining + 10 other cells = crowding 500, the roomy limit) never
+        /// grows, so a cohort of same-age lining cells dies together with nobody ready to divide (seed 3, FIX_J_GUT.md).</summary>
+        public const int GutPrimeAge = TicksPerDay * 3 / 8;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
         public const int FuelFattyRelease = 30000, FuelFattyReleaseFast = 120000;   // G17: fast (Insulin low) release level
         /// <summary>Glycogen per cell above which liver and muscle stop storing.</summary>
