@@ -24,8 +24,18 @@ namespace Cell.Sim
         /// <summary>Beta cells secrete Insulin in two tiers read from their own tissue glucose: fed (at or above FuelGlucoseHigh,
         /// FuelInsulinPerAction) and basal (at or above FuelGlucoseBasal, FuelInsulinBasalPerAction). Below basal glucose they
         /// stop, Insulin decays, and the liver releases glucose (a one-hormone stand-in for glucagon).</summary>
-        public const int FuelGlucoseHigh = 11000, FuelGlucoseBasal = 9000;
-        public const int FuelInsulinPerAction = 4000, FuelInsulinBasalPerAction = 400;
+        public const int FuelGlucoseHigh = 13000, FuelGlucoseBasal = 9000, FuelBetaBasal = 8500;   // G1: fed tier 11000 -> 20000; beta basal tier 9000 -> FuelBetaBasal (FuelGlucoseBasal stays the muscle fed-uptake level)
+        public const int FuelInsulinPerAction = 1500, FuelInsulinBasalPerAction = 500;   // G1: fed tier 4000 -> 2000 (shorter insulin tail after meals)
+        /// <summary>G1: graded secretion: two more tiers (mid between basal and fed, and a trickle below basal), so Insulin
+        /// rises and falls with glucose instead of switching between 0 and the fed level.</summary>
+        public const int FuelGlucoseMid = 10500, FuelInsulinMidPerAction = 1000, FuelGlucoseTrickle = 7000, FuelInsulinTricklePerAction = 200;
+        /// <summary>G2: liver release graded by Insulin (the beta cells are the body's arterial glucose sensor; the liver's own
+        /// tissue and sinusoid glucose carry its own output). Below FuelInsulinRelease1 the liver exports glucose and releases
+        /// glycogen in quantum Q1; below FuelInsulinRelease2, Q2; below FuelInsulinRelease3, Q3.</summary>
+        /// <summary>G2: counter-regulation: the liver also releases (Q2) and exports while its own tissue glucose is below this.</summary>
+        public const int FuelLiverCounterGlu = 8000;
+        public const int FuelInsulinRelease1 = 300, FuelInsulinRelease2 = 150, FuelInsulinRelease3 = FuelInsulinBasal;
+        public const int FuelLiverReleaseQ1 = 250, FuelLiverReleaseQ2 = 500, FuelLiverReleaseQ3 = 900, FuelLiverExportQ = 1000;
         /// <summary>Insulin in a tissue pool at or above FuelInsulinFed: fed (store glycogen and fat, burn glucose first, no lipolysis).
         /// Below FuelInsulinBasal: glucose is low (liver releases glycogen, exports glucose, makes glucose from amino acids).
         /// Since R11 (decay rounds up) Insulin reaches 0 when beta cells stop secreting.</summary>
@@ -34,6 +44,9 @@ namespace Cell.Sim
         public const int FuelGlucoseTake = 10500;
         /// <summary>Muscle, fat and gut lining take glucose from their pool only at or above this (glucose sparing in fasting).</summary>
         public const int FuelGlucoseUptakeFloor = 7000;
+        /// <summary>G4: gut lining glucose take (lumen) and export (capillary) quantum; 600 before G4. Smaller quanta spread a
+        /// meal's absorption over several hours so liver and muscle storage keep up.</summary>
+        public const int GutGlucoseQuantum = 300;
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
@@ -46,6 +59,9 @@ namespace Cell.Sim
         /// (when Insulin is low) and runs KetoStandIn (fatty acid -> 5 lactate) while its tissue pool lactate is below
         /// FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
         public const int FuelKetoTarget = 12000, FuelKetoQuantum = 400, FuelKetoGlycogen = 1000;
+        /// <summary>G7: the liver exports ketone stand-in lactate only from this cell level up (one KetoStandIn action makes 2,000);
+        /// at 400 it pumped out, every other tick, the lactate it had taken up passively from its pool (about 300-600).</summary>
+        public const int FuelKetoExportMin = 1500;
         /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone
         /// target, so the ketone stand-in is never turned back into glucose (no fat-to-glucose path, B14).</summary>
         public const int FuelCoriLactate = 2 * FuelKetoTarget;
@@ -55,7 +71,7 @@ namespace Cell.Sim
         public static readonly CompBudget Liver = new CompBudget { Id = CLiver, Name = "Liver", BloodVol = 300, TissueVol = 600, VesselShare = 200, CapRate = 1024, DesignVessels = 5, Capacity = 20, BloodStart = Plasma(300), TissueStart = Interstitial(600) };
         public static readonly CompBudget Muscle = new CompBudget { Id = CMuscle, Name = "Muscle", BloodVol = 195, TissueVol = 1500, VesselShare = 130, CapRate = 768, DesignVessels = 6, Capacity = 40, BloodStart = Plasma(195), TissueStart = Interstitial(1500) };
         public static readonly CompBudget Fat = new CompBudget { Id = CFat, Name = "Fat", BloodVol = 120, TissueVol = 800, VesselShare = 80, CapRate = 768, DesignVessels = 4, Capacity = 40, BloodStart = Plasma(120), TissueStart = Interstitial(800) };
-        public static readonly CompBudget Pancreas = new CompBudget { Id = CPancreas, Name = "Pancreas", BloodVol = 15, TissueVol = 100, VesselShare = 10, CapRate = 512, DesignVessels = 3, Capacity = 8, BloodStart = Plasma(15), TissueStart = Interstitial(100) };
+        public static readonly CompBudget Pancreas = new CompBudget { Id = CPancreas, Name = "Pancreas", BloodVol = 15, TissueVol = 100, VesselShare = 50, CapRate = 512, DesignVessels = 3, Capacity = 8, BloodStart = Plasma(15), TissueStart = Interstitial(100) };
 
         public static readonly TypeBudget FatCell = new TypeBudget
         {

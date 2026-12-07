@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "SkeletalMuscle"; t.Roles = Role.None;
-            t.Rule(R.MuscleBurnGlucoseFed).Rule(R.MuscleBurnFat).Rule(R.MuscleBurnGlucose).Rule(R.MuscleGlycolysis).Rule(R.MuscleUseGlycogen)
+            t.Rule(R.MuscleBurnGlucoseFed).Rule(R.MuscleBurnFat).Rule(R.MuscleBurnGlucose).Rule(R.MuscleBurnSmall).Rule(R.MuscleGlycolysis).Rule(R.MuscleUseGlycogen)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.MuscleContractDemand)
              .Rule(Cell.Sim.Rules.GasRules.BreatheDriven).Rule(Cell.Sim.Rules.IntegrationRules.BreatheTone)
