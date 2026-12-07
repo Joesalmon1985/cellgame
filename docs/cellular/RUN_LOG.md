@@ -11,3 +11,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 09:14 | d02c92f | cell/kernel (G1 verified by master: cell-check PASSED 6.6 s, 37/37; bench 4.27 s per 30 days, 40 B alloc) | none | start A, B, C |
 | 09:15 | 5a97552 | — | A (cell/gas, cellgame-a), B (cell/fuel, cellgame-b), C (cell/water, cellgame-c); deadline 12:45 | merge A, then B, then C, verifying each |
 | 09:40 | (after merge) | cell/water (C verified: cell-check 51/51; R11 decay fix) | A, B | start D early |
+| 09:41 | c68c7d2 | — | A, B, D (cell/defense, cellgame-d, deadline 13:00) | merge A, B as they finish; then P3 integration |
