@@ -69,11 +69,119 @@ Each phase ends with `AgentScripts/viewer-check.ps1` passing in this worktree, c
 
 ## 4. Findings and results
 
-(Agent: causes found, what was changed, how it was verified, figures, what is not done.)
+### Phase 1: clock, queue, ground (7 Dec)
+
+`viewer-check.ps1` passed: 26/26 EditMode tests, day-1 hash 3de855edbd31c7a0 (unchanged from the baseline), CAPTURE, DARWIN CAPTURE and V6 CAPTURE all PASS, mp4s made, 204.9 s.
+
+**What the kernel actually moves** (M0-reference seed 1, day 2, measured with a console reading the synced DLL). Mean live 3859. Pool changes per tick: mean 1000.5, max 1438. All of them are blood flow (`Engine.Ride`, up to 4 hops a tick), plus Marrow.T to Marrow.B the tick after each burst birth (1672 a day, the same as the burst count). By type per tick: red cells 728, platelets 180, phagocytes 93. Busiest pairs per tick: Lung.B to Arterial 275, Venous to Lung.B 175, Arterial to Kidney.B 65. 36 distinct pairs. About 30% of organ exits reach Lung.B in one tick. A red cell changes pool every 3.6 ticks.
+
+Other kernel counts:
+
+- No `Move` action changes a pool. `Fn.Move` with `OwnPool` is pump, breath or muscle work, so tissue cells never relocate.
+- Per day: 90 births, 1672 burst births, 803 deaths.
+- A birth reused a slot freed by a death in the same tick 46 times a day.
+- A daughter is never born and moved in the same tick.
+- Differentiation events: 0 on day 1, on day 2 and in E03.
+
+**Causes of floating, obstacle crossing and teleports in the old viewer.** Probe of 10 s at each speed (counts are over the 10 s):
+
+| Speed | Pool changes | Snapped, target more than 70 u away | Snapped after a 2.5 s timeout | Mean jump | Rider-frames over dry ground | Ground walkers more than 0.6 above ground |
+|---|---|---|---|---|---|---|
+| 1 tick/s | 8473 | 3904 | 1790 | 98.7 u | 5868 | 0 |
+| 15 tick/s | 127743 | 41281 | 12 | 122.8 u | 2360 | 121 |
+| 60 tick/s | 580116 | 187169 | 29 | 123.2 u | 186752 | 155 |
+
+What caused these, in the code:
+
+- **Teleports**: straight 3D interpolation between compartment centres, with a far-distance snap and a timeout snap. Travel speed was 18 x sqrt(tick rate). Nearly every red-cell ride produced a snap or a straight line across tissue.
+- **Obstacle crossing**: the interpolation was clamped only from below, so creatures crossed grooves and tissue.
+- **Floating**: swimmers were placed at the fluid surface minus 0.03, so the whole body sat on the opaque surface, and a shader bob was added on top. Ground walkers interpolating between grooves rose above the ground.
+- **Sliding feet**: the gait phase was driven by time, not by distance travelled.
+- **Wandering tissue**: tissue cells had an idle wander offset of up to 0.45 and turned their heads while idle.
+- **Slot reuse** was harmless: uid checks already respawned the creature.
+- **Differentiation** never occurs in the runs measured.
+
+**What was changed** (all in `Viewer/`):
+
+- **Clock (P1–P3)**, `Playback.cs` and `SimHost`:
+  - Speed table, configurable: x0.05, x0.1, x0.25, x0.5, x1, x4, x15, x60, x240, max. Default x0.25.
+  - Fractional speeds accumulate.
+  - The animation clock always runs in real time. Action durations come from the interval between ticks (`Playback.ActionSeconds`), never from the speed.
+  - Single step (N or `.`) waits until the previous step's transitions have finished (`AnimQueue.TransitionsBusy`) and does not fast-forward them.
+  - Under pause, transitions already playing finish and idle life continues. Nothing new starts, because no tick arrives.
+  - Keys: 1–9 and 0 pick a speed; `-` and `=` step one speed slower or faster.
+- **Queue (P4, P5)**, `AnimQueue.cs`:
+  - Each creature holds at most one pending entry per kind (9 kinds, in the brief's priority order). A newer entry of the same kind merges into the old one, so the bound is 9 x slots.
+  - Transitions (birth, division, differentiation, death, movement) play one after another for each creature. Gestures run in parallel with them.
+  - At x0.05 to x1 every event plays in full.
+  - Above x1, gestures that cannot start at once are dropped. Several relocations merge into one trip to the newest kernel pool, and durations shorten.
+  - `Reconcile()` snaps the shown state to the kernel at any moment. It is used for advances, restarts and the end of a flat-out run.
+  - Interface for phase 2: `IAnimPresenter.Present(slot, kind, data, tier, tps)`, implemented by `CreaturePopulation`.
+  - Births, deaths, pool changes, actions and skipped specialist work all go through the queue. A daughter is shown being born at her mother's side, then relocates as a separate transition (P5). Deaths retire at once, as a corpse, so the shown set always equals the kernel's.
+- **Ground (M1–M6)**, `RouteGraph.cs`:
+  - One shared graph of next hops over the kernel's own connections: organ T, B and E; arterial to systemic organ B; systemic organ B to venous; venous to Lung.B, through the heart chamber; Lung.B to arterial.
+  - Routes are made of legs along the real channel curves: capillary loops, arterial and venous branches, a chamber groove V0 to A0 baked into the layout, and short connectors. 196 canonical routes are cached. Building a route is an allocation-free walk over at most 24 legs.
+  - Each creature has a deterministic home place in its pool:
+    - blood: on a loop or branch
+    - tissue: an anchor off the grooves
+    - vessel lining: on the loop bank
+    - exterior: in the pocket
+  - Positioning:
+    - Walkers stand on the terrain (foot offset from the mesh's lowest point), pitch to the slope, turn at up to 240 degrees a second, and take their gait phase from distance travelled.
+    - Swimmers sit inside the fluid: body centre at the surface minus 0.55 x body height, never below the floor. They use the swim gait.
+    - Fixed tissue cells do not wander.
+  - Relocation hierarchy (`RelocKind`), chosen per move:
+    - walk, at 2 u/s
+    - run, at 5.5 to 9 u/s
+    - channel ride, speed set by the time to the next tick and capped by tier
+    - migrate (developmental, after a birth)
+    - dissolve and reform as emissive motes, only when there is no route or the walk would take more than 3.5 s
+  - Snaps are counted by cause (spawn, reconcile, dissolve, unexplained), with a detector for any frame jump the move speed cannot explain.
+
+**Verification.** EditMode tests in `Tests/V6Tests.cs`:
+
+- speed table
+- animation clock independent of sim speed
+- single step waits
+- queue bounded after a max-speed burst, with the shown set equal to the kernel's
+- a route exists for every kernel connection, and every route point lies in fluid or in an allowed region
+- feet on the ground, swimmers in the fluid, fixed cells stay put, and no unexplained jumps at x0.25, x1, x15 and x60
+
+`Editor/V6Capture.cs` (also step 6b of `viewer-check.ps1`) writes these to `out/viewer/v6/`:
+
+- `follow_red_sheet.png` and `video_red/`
+- `follow_walker_sheet.png` and `video_walker/`
+- `side_channel.png`, `side_tissue.png` and `side_walker.png`
+- `v6_figures.txt`
+- mp4s, when ffmpeg is present
+
+Figures from the final `viewer-check` run (a day-2 world, 3689 live). The max-speed numbers move by a few percent between runs, because max is limited by wall-clock time.
+
+- **x1**: 836 pool changes per tick, all shown as channel rides. 0 unexplained jumps, 0 dissolves.
+- **Max speed** (2806 ticks in 120 frames): 2.6 relocations started per tick. 112.8 pool changes per tick merged into a later trip. 32.6 gestures dropped per tick. 0 unexplained jumps, 0 dissolves.
+- **Queue**: high-water mark 4805 entries against 3689 live (bound 9 x slots).
+- **Visual update**: mean 5.29 ms, max 7.61 ms, at 3689 creatures.
+- **Side views**: a tissue cell's lowest mesh point equals the ground (5.54). A red cell's centre is at 3.63, between the channel floor (3.29) and the fluid surface (4.06).
+- **Follows at x0.25**:
+  - The red cell goes from the venous trunk, through the heart chamber groove, into the lung loop over 4 ticks.
+  - The walker is a burst-born phagocyte: it climbs over the marrow bank on foot (Migrate), then swims into the marrow capillary.
+
+**Not done, or uncertain:**
+
+- Ground walking is rare because the kernel never moves tissue cells. In this run the only walks are daughters settling after births or marrow releases, about 0.02 a tick. Most of what moves is blood.
+- Burst siblings released together walk the same route and bunch up.
+- At max speed, the stream of riders is representative, not complete: about 2.5 trips start per tick, against about 114 pool changes per tick. Merged riders lag the kernel until the next reconcile.
+- Spawns at max speed (about 2700 over 2800 ticks) are births whose mother was not visible or had died. They appear at their home place and grow in.
+- Differentiation could not be seen, because the kernel produced none.
 
 ## 5. Telemetry wanted from the simulation session
 
 (Agent: one line per item: what the viewer cannot show truthfully today, and the smallest kernel observation that would allow it.)
+
+- **Multi-hop rides.** The pools a cell passes through within one tick (up to 4 hops in `Engine.Ride`) are not observable; only the start and end pools are. The viewer infers the path from the graph. Smallest addition: a per-cell hop count, or the list of pools visited in the last tick.
+- **Choice of organ.** The arterial-to-organ choice in `NextBloodPool` is random, so the viewer cannot know ahead of time which organ a rider is heading for. That is harmless now. A per-cell "next pool" would only be needed for anticipatory animation.
+- **Ground locomotion.** Tissue cells never change pool through their own action. If walking between tissues is meant to exist (for example migrating immune cells), the kernel would need a locomotion action. The viewer shows none on its own.
+- **Differentiation.** No `Differentiation` observer events occur in M0-reference or E03. The morph transition is implemented, but nothing triggers it in these runs.
 
 ## 6. Acceptance (owner)
 
