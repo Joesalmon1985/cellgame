@@ -32,7 +32,7 @@ namespace Cell.Tests.Adult
             int from = days > 2 ? 2 * D + 1 : D + 1;
             var sb = new StringBuilder();
             sb.AppendLine($"scen {scen} seed {seed} days {days}; day-0 arterial glucose {g0}/1000vol");
-            sb.AppendLine("tick   glu%  ins  livGlu  livGly   musGly   fat      venLac venFA  brLac lumGlu  live  panGlu panBld");
+            sb.AppendLine("tick   glu%  ins  livGlu  livGly   musGly   fat      venLac venFA  brLac lumGlu  live  panGlu panBld stem marGlu marO2");
             for (int t = 1; t <= ticks && !w.OrganismDead; t++)
             {
                 sim.StepTick();
@@ -45,7 +45,7 @@ namespace Cell.Tests.Adult
                     long wp = AdultWorld.BodyWater(w) * 100 / water0; if (wp >= 90 && wp <= 110) waterok++;
                 }
                 if (t % step == 0)
-                    sb.AppendLine($"{t,5} {glu[t] * 100 / g0,5} {w.Signal(liv, Sig.Insulin),5} {AdultWorld.Conc(w, liv, S.Glucose),6} {FuelFixture.CellTotal(w, S.Glycogen, Budget.TLiverCell),7} {FuelFixture.CellTotal(w, S.Glycogen, Budget.TSkeletalMuscle),7} {fat[t],9} {AdultWorld.Conc(w, ven, S.Lactate),6} {AdultWorld.Conc(w, ven, S.FattyAcid),5} {AdultWorld.Conc(w, brain, S.Lactate),6} {w.Amount(lum, S.Glucose),7} {w.Live,5} {AdultWorld.Conc(w, pan, S.Glucose),6} {AdultWorld.Conc(w, pan - 1, S.Glucose),6}");
+                    sb.AppendLine($"{t,5} {glu[t] * 100 / g0,5} {w.Signal(liv, Sig.Insulin),5} {AdultWorld.Conc(w, liv, S.Glucose),6} {FuelFixture.CellTotal(w, S.Glycogen, Budget.TLiverCell),7} {FuelFixture.CellTotal(w, S.Glycogen, Budget.TSkeletalMuscle),7} {fat[t],9} {AdultWorld.Conc(w, ven, S.Lactate),6} {AdultWorld.Conc(w, ven, S.FattyAcid),5} {AdultWorld.Conc(w, brain, S.Lactate),6} {w.Amount(lum, S.Glucose),7} {w.Live,5} {AdultWorld.Conc(w, pan, S.Glucose),6} {AdultWorld.Conc(w, pan - 1, S.Glucose),6} {w.CountByType[Budget.TBloodStem],3} {AdultWorld.Conc(w, w.TissuePool(Budget.CMarrow), S.Glucose),6} {AdultWorld.Conc(w, w.TissuePool(Budget.CMarrow), S.O2),6}");
             }
             int last = w.OrganismDead ? Math.Min(ticks, w.DeathTick) : ticks;
             int ok = 0, n = 0; long mn = long.MaxValue, mx = 0; int crit = -1;

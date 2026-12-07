@@ -82,13 +82,13 @@ namespace Cell.Sim.Rules
             t.Add(Burn(LiverBurnGlucoseFed, "LiverBurnGlucoseFed", Budget.RAerobicGlucose, 300, AtpLt(7000), Fed));   // fed liver pool O2 is high; quantum 1800 O2
             // I9: liver burn and uptake quanta doubled so fuelling leaves ticks for glucose export (one action per tick)
             t.Add(Burn(LiverBurnAmino, "LiverBurnAmino", Budget.RAminoOx, 400, AtpLt(7000), Cond.Ge(Op.CellSlot, S.O2, 400 * 6 + 120)));   // G5: O2 headroom (n = min(q, AA/2) still skips an empty cell)
-            t.Add(Recipe(LiverUseGlycogen, "LiverUseGlycogen", Budget.RGlycogenRelease, 300, AtpLt(4000), Cond.Lt(Op.CellSlot, S.Glucose, 300)));
+            t.Add(Recipe(LiverUseGlycogen, "LiverUseGlycogen", Budget.RGlycogenRelease, 600, AtpLt(6000), Cond.Lt(Op.CellSlot, S.Glucose, 300)));   // G6: 300 at ATP < 4000 starved a fed liver cell with no fat or amino acid
             t.Add(Burn(LiverBurnFat, "LiverBurnFat", Budget.RFatOx, 160, AtpLt(7000), Cond.Ge(Op.CellSlot, S.O2, 160 * 23 + 120)));
             t.Add(Burn(LiverBurnGlucose, "LiverBurnGlucose", Budget.RAerobicGlucose, 300, AtpLt(7000), Cond.Ge(Op.CellSlot, S.O2, 300 * 6 + 120)));
             t.Add(Burn(LiverBurnGlucoseSmall, "LiverBurnGlucoseSmall", Budget.RAerobicGlucose, 80, AtpLt(4000), Cond.Ge(Op.CellSlot, S.O2, 80 * 6 + 120)));
             t.Add(Burn(LiverTopUpFat, "LiverTopUpFat", Budget.RFatOx, 80, AtpLt(12000), Cond.Ge(Op.CellSlot, S.O2, 80 * 23 + 1000)));
             t.Add(Burn(LiverTopUpGlucose, "LiverTopUpGlucose", Budget.RAerobicGlucose, 300, AtpLt(12000), Cond.Ge(Op.CellSlot, S.O2, 300 * 6 + 1000)));
-            t.Add(Take(LiverFeedGlucose, "LiverFeedGlucose", S.Glucose, Target.OwnPool, 300, 2, AtpLt(4000), Cond.Lt(Op.CellSlot, S.Glucose, 300)));   // G6: a short liver cell feeds on pool glucose below the take level
+            t.Add(Take(LiverFeedGlucose, "LiverFeedGlucose", S.Glucose, Target.OwnPool, 600, 2, AtpLt(6000), Cond.Lt(Op.CellSlot, S.Glucose, 300)));   // G6: a liver cell without glycogen (LiverUseGlycogen failed) feeds on pool glucose below the take level
             t.Add(Take(LiverTakeAmino, "LiverTakeAmino", S.AminoAcid, Target.OwnPool, 1000, 4, Cond.Lt(Op.CellSlot, S.AminoAcid, 400), Cond.Ge(Op.PoolConc, S.AminoAcid, 2000)));
             t.Add(Take(LiverTakeFatty, "LiverTakeFatty", S.FattyAcid, Target.OwnPool, 400, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 160)));
             // Cori (exertion lactate -> glucose) only at or above FuelCoriLactate, above the ketone target; in fasting, lactate is the circulating ketone stand-in (B14)
@@ -97,11 +97,12 @@ namespace Cell.Sim.Rules
             t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 2 * Budget.FuelKetoQuantum, 4, Low, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));   // G3: alongside glycogen release once Insulin is low
             t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
             t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200), Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));   // I8: passive lactate no longer drives Cori
-            // G2: release graded by how low Insulin is (three quanta)
+            // G2: release graded by how low Insulin is (three quanta), each up to a ceiling of the liver's own tissue glucose (its output
+            // leaves with the liver blood flow, so the ceiling bounds the output rate and damps the insulin loop)
             t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, Budget.FuelLiverExportQ, 4, InsBelow(Budget.FuelInsulinRelease1), Cond.Ge(Op.CellSlot, S.Glucose, 200)));
-            t.Add(Recipe(LiverReleaseGlycogenFast, "LiverReleaseGlycogenFast", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ3, InsBelow(Budget.FuelInsulinRelease3)));
-            t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ2, InsBelow(Budget.FuelInsulinRelease2)));
-            t.Add(Recipe(LiverReleaseGlycogenLow, "LiverReleaseGlycogenLow", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ1, InsBelow(Budget.FuelInsulinRelease1)));
+            t.Add(Recipe(LiverReleaseGlycogenFast, "LiverReleaseGlycogenFast", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ3, InsBelow(Budget.FuelInsulinRelease3), GluBelow(Budget.FuelLiverCeiling3)));
+            t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ2, InsBelow(Budget.FuelInsulinRelease2), GluBelow(Budget.FuelLiverCeiling2)));
+            t.Add(Recipe(LiverReleaseGlycogenLow, "LiverReleaseGlycogenLow", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ1, InsBelow(Budget.FuelInsulinRelease1), GluBelow(Budget.FuelLiverCeiling1)));
             // counter-regulation (B18, G2): low own tissue glucose exports and releases (quantum Q2) even while Insulin is still decaying
             t.Add(Give(LiverExportGlucoseLow, "LiverExportGlucoseLow", S.Glucose, Target.OwnPool, Budget.FuelLiverExportQ, 4, GluBelow(Budget.FuelLiverCounterGlu), Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogenCounter, "LiverReleaseGlycogenCounter", Budget.RGlycogenRelease, Budget.FuelLiverReleaseQ2, GluBelow(Budget.FuelLiverCounterGlu)));

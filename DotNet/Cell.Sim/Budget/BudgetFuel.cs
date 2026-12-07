@@ -34,6 +34,8 @@ namespace Cell.Sim
         /// glycogen in quantum Q1; below FuelInsulinRelease2, Q2; below FuelInsulinRelease3, Q3.</summary>
         /// <summary>G2: counter-regulation: the liver also releases (Q2) and exports while its own tissue glucose is below this.</summary>
         public const int FuelLiverCounterGlu = 8000;
+        /// <summary>G8: each release tier stops while the liver's own tissue glucose is at or above its ceiling.</summary>
+        public const int FuelLiverCeiling1 = 30000, FuelLiverCeiling2 = 45000, FuelLiverCeiling3 = 60000;
         public const int FuelInsulinRelease1 = 300, FuelInsulinRelease2 = 150, FuelInsulinRelease3 = FuelInsulinBasal;
         public const int FuelLiverReleaseQ1 = 250, FuelLiverReleaseQ2 = 500, FuelLiverReleaseQ3 = 900, FuelLiverExportQ = 1000;
         /// <summary>Insulin in a tissue pool at or above FuelInsulinFed: fed (store glycogen and fat, burn glucose first, no lipolysis).
@@ -46,7 +48,7 @@ namespace Cell.Sim
         public const int FuelGlucoseUptakeFloor = 7000;
         /// <summary>G4: gut lining glucose take (lumen) and export (capillary) quantum; 600 before G4. Smaller quanta spread a
         /// meal's absorption over several hours so liver and muscle storage keep up.</summary>
-        public const int GutGlucoseQuantum = 300;
+        public const int GutGlucoseQuantum = 250;
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
@@ -58,7 +60,7 @@ namespace Cell.Sim
         /// <summary>Ketone stand-in (B13-B15): once its glycogen is below FuelKetoGlycogen (fasting), the liver takes fatty acid
         /// (when Insulin is low) and runs KetoStandIn (fatty acid -> 5 lactate) while its tissue pool lactate is below
         /// FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
-        public const int FuelKetoTarget = 12000, FuelKetoQuantum = 400, FuelKetoGlycogen = 1000;
+        public const int FuelKetoTarget = 12000, FuelKetoQuantum = 150, FuelKetoGlycogen = 1000;   // G9: quantum 400 -> 150 (one action burned 3,200 O2 and killed liver cells of Oxygen)
         /// <summary>G7: the liver exports ketone stand-in lactate only from this cell level up (one KetoStandIn action makes 2,000);
         /// at 400 it pumped out, every other tick, the lactate it had taken up passively from its pool (about 300-600).</summary>
         public const int FuelKetoExportMin = 1500;
@@ -70,8 +72,8 @@ namespace Cell.Sim
             ExteriorStart = new long[] { S.Glucose, 300000, S.AminoAcid, 100000, S.FattyAcid, 50000, S.Water, 3000000, S.Mineral, 5000 } }; // lumen holds the last meal at tick 0
         public static readonly CompBudget Liver = new CompBudget { Id = CLiver, Name = "Liver", BloodVol = 300, TissueVol = 600, VesselShare = 200, CapRate = 1024, DesignVessels = 5, Capacity = 20, BloodStart = Plasma(300), TissueStart = Interstitial(600) };
         public static readonly CompBudget Muscle = new CompBudget { Id = CMuscle, Name = "Muscle", BloodVol = 195, TissueVol = 1500, VesselShare = 130, CapRate = 768, DesignVessels = 6, Capacity = 40, BloodStart = Plasma(195), TissueStart = Interstitial(1500) };
-        public static readonly CompBudget Fat = new CompBudget { Id = CFat, Name = "Fat", BloodVol = 120, TissueVol = 800, VesselShare = 80, CapRate = 768, DesignVessels = 4, Capacity = 40, BloodStart = Plasma(120), TissueStart = Interstitial(800) };
-        public static readonly CompBudget Pancreas = new CompBudget { Id = CPancreas, Name = "Pancreas", BloodVol = 15, TissueVol = 100, VesselShare = 50, CapRate = 512, DesignVessels = 3, Capacity = 8, BloodStart = Plasma(15), TissueStart = Interstitial(100) };
+        public static readonly CompBudget Fat = new CompBudget { Id = CFat, Name = "Fat", BloodVol = 120, TissueVol = 800, VesselShare = 60, CapRate = 768, DesignVessels = 4, Capacity = 40, BloodStart = Plasma(120), TissueStart = Interstitial(800) };
+        public static readonly CompBudget Pancreas = new CompBudget { Id = CPancreas, Name = "Pancreas", BloodVol = 15, TissueVol = 40, VesselShare = 30, CapRate = 1024, DesignVessels = 3, Capacity = 8, BloodStart = Plasma(15), TissueStart = Interstitial(40) };
 
         public static readonly TypeBudget FatCell = new TypeBudget
         {
