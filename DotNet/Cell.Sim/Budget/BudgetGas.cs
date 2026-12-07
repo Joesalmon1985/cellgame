@@ -39,7 +39,7 @@ namespace Cell.Sim
         /// <summary>Heart contraction work per action at rest and under Neural drive; ATP per resting action (driven costs scale with work).</summary>
         public const int HeartWorkRest = 15, HeartWorkDriven = 24, HeartContractAtp = 750;
         /// <summary>Breathing contraction work per action at rest and under Neural drive; ATP per resting action.</summary>
-        public const int BreathWorkRest = 10, BreathWorkDriven = 16, BreathContractAtp = 200;
+        public const int BreathWorkRest = 10, BreathWorkDriven = 24, BreathContractAtp = 200;
         public const int NeuronAtpLow = 5000, GliaAtpLow = 1500;
         /// <summary>N1: lactate burnt per neuron action (was 300). A large burn took 900 O2 out of the cell at once and, with every
         /// brain neuron burning on the same tick, emptied the shared brain tissue pool, so the last neurons fell below O2Crit at 60 % air.

@@ -86,3 +86,28 @@ namespace Cell.Tests.Adult
         }
     }
 }
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Fix N diagnostic (explicit): brain/lung/heart NeuralDrive, breath and pump work at rest (no scenario events), every 60 ticks.</summary>
+    public class GasRestDriveProbe
+    {
+        [Test, Explicit]
+        public void RestDrive()
+        {
+            var w = Cell.Sim.Fixtures.AdultFixture.BuildAdult(1);
+            var sim = new Cell.Sim.Simulation(w, new Cell.Sim.ScenarioBuilder());
+            var sb = new System.Text.StringBuilder("tick brainDrive lungDrive heartDrive breath pump kidneyTisO2\n");
+            int br = w.TissuePool(Cell.Sim.Budget.CBrain), lu = w.TissuePool(Cell.Sim.Budget.CLung), he = w.TissuePool(Cell.Sim.Budget.CHeart), kt = w.TissuePool(Cell.Sim.Budget.CKidney);
+            for (int t = 1; t <= 1800; t++)
+            {
+                sim.StepTick();
+                if (t % 60 != 0) continue;
+                sb.AppendLine($"{t} {w.Signal(br, Cell.Sim.Sig.NeuralDrive)} {w.Signal(lu, Cell.Sim.Sig.NeuralDrive)} {w.Signal(he, Cell.Sim.Sig.NeuralDrive)} {w.BreathWorkPrev} {w.PumpWorkPrev} {AdultWorld.Conc(w, kt, Cell.Sim.S.O2)}");
+            }
+            sb.AppendLine($"dead {w.OrganismDead} tick {w.DeathTick} cause {w.DeathCause}; neuron deaths {w.Ledger.DeathsOf(Cell.Sim.Budget.TNeuron)}");
+            sb.Append(AdultProbe.Snapshot(w));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AdultProbe.OutDir, "gas-rest-drive.txt"), sb.ToString());
+        }
+    }
+}
