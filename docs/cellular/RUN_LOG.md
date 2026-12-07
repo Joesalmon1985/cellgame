@@ -10,3 +10,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 08:39 | 65f3075 | P0 re-homed in cellgame; main + cellular-life pushed | K told to move to cellgame-k (cell/kernel), deadline 11:05 | wait for K, verify G1 |
 | 09:14 | d02c92f | cell/kernel (G1 verified by master: cell-check PASSED 6.6 s, 37/37; bench 4.27 s per 30 days, 40 B alloc) | none | start A, B, C |
 | 09:15 | 5a97552 | — | A (cell/gas, cellgame-a), B (cell/fuel, cellgame-b), C (cell/water, cellgame-c); deadline 12:45 | merge A, then B, then C, verifying each |
+| 09:40 | (after merge) | cell/water (C verified: cell-check 51/51; R11 decay fix) | A, B | start D early |
