@@ -101,10 +101,11 @@ namespace Cell.Tests.Adult
 
         public sealed class C7Result { public long B0, B1, H0, H1, LacPre, LacWin, LacPeak; public int LacBack = -1, DmgPeak, MuscleLost; public World W; }
 
-        public static C7Result MeasureC7(ulong seed, bool noNeurons)
+        public static C7Result MeasureC7(ulong seed, bool noNeurons, Registry reg = null, string tag = null, bool lungDemand = false)
         {
             var sc = new ScenarioBuilder(); S07Exertion.Define(sc, noNeurons);
-            var w = AdultFixture.BuildAdult(seed); var sim = new Simulation(w, sc);
+            if (lungDemand) sc.Exertion(S07Exertion.Start, 0, Budget.CLung, S07Exertion.Level, S07Exertion.Duration);   // what-if only
+            var w = AdultFixture.BuildAdult(seed, reg); var sim = new Simulation(w, sc);
             int s = S07Exertion.Start, e = s + S07Exertion.Duration, n = e + 121;
             var br = new long[n]; var hr = new long[n]; var lac = new long[n]; var dmg = new int[n];
             int ven = w.BloodPool(Budget.CVenous), mt = w.TissuePool(Budget.CMuscle), m0 = 0;
@@ -144,22 +145,26 @@ namespace Cell.Tests.Adult
 
         // ------------------------------------------------------------ diagnostics (Explicit, not a test of a line)
         /// <summary>Per tick around the exertion: Muscle work, muscle-cell ATP/O2/lactate means, Muscle tissue O2/CO2/lactate,
-        /// lung and brain capillary CO2/O2, drive in the Lung pool, breath and pump. CH_PROBE_SEED (1), CH_PROBE_NN (0).
+        /// lung and brain capillary CO2/O2, drive in the Lung pool, breath and pump. CH_PROBE_SEED (1), CH_PROBE_NN (0), CH_PROBE_FROM/TO/EVERY (ticks), CH_PROBE_S01=1 (S01 instead of S07).
         /// Writes out/cell/adult/c7-probe-sSEED.txt.</summary>
+        static int Env(string n, int d) => int.TryParse(Environment.GetEnvironmentVariable(n), out var v) ? v : d;
+
         [Test, Explicit]
         public void ExertionProbe()
         {
             int seed = int.TryParse(Environment.GetEnvironmentVariable("CH_PROBE_SEED"), out var sd) ? sd : 1;
             bool nn = Environment.GetEnvironmentVariable("CH_PROBE_NN") == "1";
-            var sc = new ScenarioBuilder(); S07Exertion.Define(sc, nn);
+            int from = Env("CH_PROBE_FROM", S07Exertion.Start - 20), to = Env("CH_PROBE_TO", S07Exertion.Start + S07Exertion.Duration + 150), every = Env("CH_PROBE_EVERY", 1);
+            var sc = Environment.GetEnvironmentVariable("CH_PROBE_S01") == "1" ? AdultWorld.Scenario(1) : new ScenarioBuilder();
+            if (sc.Events.Count == 0) S07Exertion.Define(sc, nn);
             var w = AdultFixture.BuildAdult((ulong)seed); var sim = new Simulation(w, sc);
             int mt = w.TissuePool(Budget.CMuscle), mb = w.BloodPool(Budget.CMuscle), lb = w.BloodPool(Budget.CLung), bb = w.BloodPool(Budget.CBrain), lt = lb + 1, ven = w.BloodPool(Budget.CVenous), art = w.BloodPool(Budget.CArterial);
             int ml = w.LocalOfCompSafe(Budget.CMuscle);
             var sb = new StringBuilder("tick | MuscleWork | muscle cells n ATP O2 lac glu gly | MuscleTis O2 CO2 lac | MuscleBlood O2 CO2 | LungCap O2 CO2 | BrainCap O2 CO2 | Art CO2 | Ven lac | LungDrive | breath pump\n");
-            for (int t = 1; t <= S07Exertion.Start + S07Exertion.Duration + 150; t++)
+            for (int t = 1; t <= to; t++)
             {
                 sim.StepTick();
-                if (t < S07Exertion.Start - 20) continue;
+                if (t < from || (t - from) % every != 0) continue;
                 long n = 0, atp = 0, o2 = 0, la = 0, gl = 0, gy = 0;
                 for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CPool[i] == mt && w.CType[i] == Budget.TSkeletalMuscle)
                     { int b = i * World.CS; n++; atp += w.Inv[b + S.ATP]; o2 += w.Inv[b + S.O2]; la += w.Inv[b + S.Lactate]; gl += w.Inv[b + S.Glucose]; gy += w.Inv[b + S.Glycogen]; }
@@ -167,7 +172,54 @@ namespace Cell.Tests.Adult
                 sb.AppendLine($"{t} | {w.WorkPrev[ml]} | {n} {atp / n} {o2 / n} {la / n} {gl / n} {gy / n} | {AdultWorld.Conc(w, mt, S.O2)} {AdultWorld.Conc(w, mt, S.CO2)} {AdultWorld.Conc(w, mt, S.Lactate)} | {AdultWorld.Conc(w, mb, S.O2)} {AdultWorld.Conc(w, mb, S.CO2)} | " +
                               $"{AdultWorld.Conc(w, lb, S.O2)} {AdultWorld.Conc(w, lb, S.CO2)} | {AdultWorld.Conc(w, bb, S.O2)} {AdultWorld.Conc(w, bb, S.CO2)} | {AdultWorld.Conc(w, art, S.CO2)} | {AdultWorld.Conc(w, ven, S.Lactate)} | {w.Signal(lt, Sig.NeuralDrive)} | {w.BreathWorkPrev} {w.PumpWorkPrev}");
             }
-            File.WriteAllText(Path.Combine(AdultProbe.OutDir, $"c7-probe-s{seed}{(nn ? "-nn" : "")}.txt"), sb.ToString());
+            File.WriteAllText(Path.Combine(AdultProbe.OutDir, $"c7-probe-s{seed}{(nn ? "-nn" : "")}{(Environment.GetEnvironmentVariable("CH_PROBE_S01") == "1" ? "-s01" : "")}.txt"), sb.ToString());
+        }
+        /// <summary>What-if measurement (Explicit, not a test of a line, nothing committed to Cell.Sim): a fresh Registry whose rules
+        /// are changed in memory before the adult is built, to measure the change C7 needs in files agent F does not own.
+        /// CH_WHATIF_CO2 = new NeuronSenseHighCO2 threshold (rule 143 cond; Budget.SenseCO2High is 20000);
+        /// CH_WHATIF_DEMANDGLY = 1 adds, first in the skeletal muscle's order, glycolysis and glycogen release gated by Demand >= 1
+        /// (quanta CH_WHATIF_GLYQ, default 100); CH_WHATIF_LUNGDEMAND = 1 also sets Demand in the Lung tissue pool (breathing muscles). Runs S07 seeds 1-3 and a 2-day S01 and S04 60 % check on seed 1.
+        /// Writes out/cell/adult/whatif-TAG.txt.</summary>
+        [Test, Explicit]
+        public void WhatIf()
+        {
+            int co2 = Env("CH_WHATIF_CO2", 0), gly = Env("CH_WHATIF_DEMANDGLY", 0), glyQ = Env("CH_WHATIF_GLYQ", 100), lung = Env("CH_WHATIF_LUNGDEMAND", 0);
+            string tag = $"co2{co2}-gly{gly}q{glyQ}-lung{lung}";
+            Registry Make()
+            {
+                var reg = new Registry();
+                if (co2 > 0) foreach (var r in reg.Rules.All) if (r.Name == "NeuronSenseHighCO2") r.Conds[0].Value = co2;
+                if (gly > 0)
+                {
+                    reg.Rules.Add(new Rule { Id = 690, Name = "WhatIfDemandGlycolysis", Fn = Fn.Metabolise, Recipe = Budget.RGlycolysis, Quantum = glyQ,
+                        Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Lt(Op.CellSlot, S.ATP, 4000) } });
+                    reg.Rules.Add(new Rule { Id = 691, Name = "WhatIfDemandGlycogen", Fn = Fn.Store, Recipe = Budget.RGlycogenRelease, Quantum = glyQ,
+                        Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Lt(Op.CellSlot, S.Glucose, glyQ) } });
+                    var t = reg.TypeById[Budget.TSkeletalMuscle];
+                    t.Rules.Insert(0, new RuleRef(691, 0)); t.Rules.Insert(0, new RuleRef(690, 0));
+                }
+                return reg;
+            }
+            var sb = new StringBuilder($"what-if {tag}").AppendLine();
+            for (ulong sd = 1; sd <= 3; sd++)
+            {
+                var c = MeasureC7(sd, false, Make(), "-" + tag, lung > 0);
+                sb.AppendLine($"seed {sd}: breathing {c.B0} -> {c.B1}, heart {c.H0} -> {c.H1}, venous lactate mean {c.LacPre} -> {c.LacWin} (peak {c.LacPeak}), back at {c.LacBack}");
+            }
+            {
+                var w = AdultFixture.BuildAdult(1, Make()); var sim = new Simulation(w, AdultWorld.Scenario(1));
+                long b = 0; int n = 0; while (w.Tick < 2 * Day) { sim.StepTick(); if (w.Tick > 300) { b += w.BreathWorkPrev; n++; } }
+                sb.AppendLine($"S01 2 days seed 1: organism {(w.OrganismDead ? "dead " + w.DeathCause : "alive")}, neuron deaths {w.Ledger.DeathsOf(Budget.TNeuron)}, heart deaths {w.Ledger.DeathsOf(Budget.THeartMuscle)}, need deaths {AdultWorld.NeedDeathsAll(w)}, mean breathing {b / Math.Max(1, n)}");
+            }
+            {
+                var sc = new ScenarioBuilder(); S04LowOxygen.Define(sc, 60);
+                var w = AdultFixture.BuildAdult(1, Make()); var sim = new Simulation(w, sc);
+                int s0 = Budget.S04Start, e0 = s0 + Budget.S04Duration; long b0 = 0, b1 = 0, h0 = 0, h1 = 0;
+                while (w.Tick < e0) { sim.StepTick(); int t = w.Tick; if (t > s0 - 60 && t <= s0) { b0 += w.BreathWorkPrev; h0 += w.PumpWorkPrev; } else if (t > s0) { b1 += w.BreathWorkPrev; h1 += w.PumpWorkPrev; } }
+                sb.AppendLine($"S04 60 % seed 1: breathing {b0 / 60} -> {b1 / (e0 - s0)}, heart {h0 / 60} -> {h1 / (e0 - s0)}, neuron deaths {w.Ledger.DeathsOf(Budget.TNeuron)}");
+            }
+            File.WriteAllText(Path.Combine(AdultProbe.OutDir, $"whatif-{tag}.txt"), sb.ToString());
+            TestContext.WriteLine(sb.ToString());
         }
     }
 }
