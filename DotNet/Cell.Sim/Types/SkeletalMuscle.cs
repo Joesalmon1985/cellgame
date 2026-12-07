@@ -18,9 +18,9 @@ namespace Cell.Sim.Types
              .Rule(R.MuscleContractDemand)
              .Rule(R.MuscleTakeFatty).Rule(R.MuscleTakeGlucose).Rule(R.MuscleTakeGlucoseFed).Rule(R.MuscleStoreGlycogen)
              .Rule(R.MuscleFastLactate).Rule(R.MuscleFastGlycogen)
-             .Rule(R.MuscleContractDriven)
+             .Rule(Cell.Sim.Rules.GasRules.BreatheDriven).Rule(R.MuscleContractDriven)
              .Rule(R.MuscleTopUpFat).Rule(R.MuscleTopUpGlucose)
-             .Rule(R.MuscleContractRest);
+             .Rule(Cell.Sim.Rules.GasRules.BreatheRest).Rule(R.MuscleContractRest);
         }
     }
 }

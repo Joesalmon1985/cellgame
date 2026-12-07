@@ -72,10 +72,18 @@ namespace Cell.Tests.Fuel
             long glu = Share(GlucosePerDay, w.Tick), fa = Share(FattyPerDay, w.Tick), aa = Share(AminoPerDay, w.Tick);
             long conc = w.Amount(v, S.Glucose) * 1000 / w.PoolVol[v];
             if (conc * 1000 < 10000L * GlucoseSwitchPermille) { fa += glu * Budget.AtpPerGlucose / Budget.AtpPerFattyAcid; glu = 0; SwitchedTicks++; }
+            if (AminoFromOwnProtein(w, v)) { aa = 0; AminoSkippedTicks++; }
             DrawnGlucose += w.ExternalOut(Iface.Clamp, v, S.Glucose, glu);
             DrawnFatty += w.ExternalOut(Iface.Clamp, v, S.FattyAcid, fa);
             DrawnAmino += w.ExternalOut(Iface.Clamp, v, S.AminoAcid, aa);
         }
+
+        /// <summary>B16: below AminoSwitchPermille of standard Venous amino acid (6 per volume), the other organs meet their
+        /// amino-acid use from their own protein (fasting proteolysis; the fixture has no protein store for them), so the clamp
+        /// draws none.</summary>
+        public const int AminoSwitchPermille = 500;
+        public long AminoSkippedTicks;
+        public static bool AminoFromOwnProtein(World w, int venous) => w.Amount(venous, S.AminoAcid) * 1000 / w.PoolVol[venous] * 1000 < 6000L * AminoSwitchPermille;
     }
 
     /// <summary>TEST-ONLY CLAMP, brain-like variant of OtherOrgansFuelClamp (B15). Draws the same designed daily glucose,
@@ -116,6 +124,7 @@ namespace Cell.Tests.Fuel
             if (lac > 0) { lac = w.ExternalOut(Iface.Clamp, v, S.Lactate, lac); DrawnLactate += lac; LactateTicks++; }
             long bg = w.ExternalOut(Iface.Clamp, v, S.Glucose, brain - lac / 2);
             BrainGlucose += bg; DrawnGlucose += bg;
+            if (OtherOrgansFuelClamp.AminoFromOwnProtein(w, v)) aa = 0;
             DrawnGlucose += w.ExternalOut(Iface.Clamp, v, S.Glucose, glu);
             DrawnFatty += w.ExternalOut(Iface.Clamp, v, S.FattyAcid, fa);
             DrawnAmino += w.ExternalOut(Iface.Clamp, v, S.AminoAcid, aa);
@@ -136,8 +145,11 @@ namespace Cell.Tests.Fuel
         public static bool IsFuelType(int id) => Array.IndexOf(FuelTypes, id) >= 0;
 
         /// <summary>Arterial O2 held at this concentration per volume unit (red cells and lungs are not in this fixture).</summary>
-        public const long ArterialO2PerVol = 60;
-        public const int RestPumpWork = 20;
+        public const long ArterialO2PerVol = 45, ArterialCO2PerVol = 15;   // loop A arterial plasma (LOOP_A_GAS.md)
+        /// <summary>Since A11 plasma barely delivers O2 to tissue (red cells do). This fixture has no red cells, so
+        /// TissueO2Clamp holds O2 in the tissue pool of each organ with fuel cells at this level (loop A tissue sits at 25-40).</summary>
+        public const long TissueO2PerVol = 30;
+        public const int RestPumpWork = 2 * Budget.HeartWorkRest;   // loop A: 2 heart cells at rest work 15 each (after A merged)
 
         public sealed class Clamps
         {
@@ -162,7 +174,12 @@ namespace Cell.Tests.Fuel
             long vol = w.PoolVol[a];
             w.TestBoundaries.Add(new CardiacOutputClamp(RestPumpWork));
             w.TestBoundaries.Add(new PoolClamp(a, S.O2, ArterialO2PerVol * vol));
-            w.TestBoundaries.Add(new PoolClamp(a, S.CO2, 10 * vol));
+            foreach (int c in new[] { Budget.CGut, Budget.CLiver, Budget.CMuscle, Budget.CFat, Budget.CPancreas, Budget.CLung })
+            {
+                int pt = w.TissuePool(c);
+                w.TestBoundaries.Add(new PoolClamp(pt, S.O2, TissueO2PerVol * w.PoolVol[pt]));   // TissueO2Clamp (A11)
+            }
+            w.TestBoundaries.Add(new PoolClamp(a, S.CO2, ArterialCO2PerVol * vol));
             w.TestBoundaries.Add(new PoolClamp(a, S.Water, 5000 * vol));
             w.TestBoundaries.Add(new PoolClamp(a, S.Urea, 1 * vol));
             w.TestBoundaries.Add(new PoolClamp(a, S.Mineral, 5 * vol));
