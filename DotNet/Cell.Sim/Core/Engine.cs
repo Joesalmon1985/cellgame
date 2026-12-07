@@ -234,7 +234,8 @@ namespace Cell.Sim
                 for (int k = 0; k < NSig; k++)
                 {
                     int v = PoolSig[b + k];
-                    if (v != 0) PoolSig[b + k] = v - (int)((long)v * decay[k] / 1024);
+                    if (v > 0) PoolSig[b + k] = v - (int)(((long)v * decay[k] + 1023) / 1024); // round the decay up so low signals reach 0 (R11)
+                    else if (v != 0) PoolSig[b + k] = v - (int)((long)v * decay[k] / 1024);
                 }
                 var cb = Comps[p / 3].B;
                 // tissue pools: cells against structural capacity; blood and exterior pools are never roomy (no growth in transit)
