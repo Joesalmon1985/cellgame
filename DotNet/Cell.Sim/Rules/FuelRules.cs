@@ -82,11 +82,11 @@ namespace Cell.Sim.Rules
             t.Add(Burn(LiverTopUpGlucose, "LiverTopUpGlucose", Budget.RAerobicGlucose, 300, AtpLt(12000), Cond.Ge(Op.CellSlot, S.Glucose, 300)));
             t.Add(Take(LiverTakeAmino, "LiverTakeAmino", S.AminoAcid, Target.OwnPool, 600, 4, Cond.Lt(Op.CellSlot, S.AminoAcid, 400), Cond.Ge(Op.PoolConc, S.AminoAcid, 2000)));
             t.Add(Take(LiverTakeFatty, "LiverTakeFatty", S.FattyAcid, Target.OwnPool, 240, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 80)));
-            // Cori (exertion lactate -> glucose) only while fed; in fasting, lactate is the circulating ketone stand-in (B14)
-            t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, 1500), Fed));
+            // Cori (exertion lactate -> glucose) only at or above FuelCoriLactate, above the ketone target; in fasting, lactate is the circulating ketone stand-in (B14)
+            t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));
             t.Add(Give(LiverExportKetone, "LiverExportKetone", S.Lactate, Target.OwnPool, 5 * Budget.FuelKetoQuantum, 2, Low, Cond.Ge(Op.CellSlot, S.Lactate, 400)));
             t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 2 * Budget.FuelKetoQuantum, 4, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.FuelKetoGlycogen), Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));
-            t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.FuelKetoGlycogen), Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
+            t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
             t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200)));
             t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, 1500, 4, Low, Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, 1500, Low));
@@ -104,11 +104,11 @@ namespace Cell.Sim.Rules
             t.Add(Burn(MuscleTopUpGlucose, "MuscleTopUpGlucose", Budget.RAerobicGlucose, 150, AtpLt(7000)));
             t.Add(Take(MuscleTakeFatty, "MuscleTakeFatty", S.FattyAcid, Target.OwnPool, 150, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 50)));
             t.Add(Take(MuscleTakeGlucose, "MuscleTakeGlucose", S.Glucose, Target.OwnPool, 150, 4, Cond.Lt(Op.CellSlot, S.Glucose, 150), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
-            t.Add(Take(MuscleTakeGlucoseFed, "MuscleTakeGlucoseFed", S.Glucose, Target.OwnPool, 300, 4, Fed, Cond.Lt(Op.CellSlot, S.Glucose, 300)));
+            t.Add(Take(MuscleTakeGlucoseFed, "MuscleTakeGlucoseFed", S.Glucose, Target.OwnPool, 300, 4, GluAtLeast(Budget.FuelGlucoseBasal), Cond.Lt(Op.CellSlot, S.Glucose, 300)));
             t.Add(Recipe(MuscleStoreGlycogen, "MuscleStoreGlycogen", Budget.RGlycogenStore, 200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.MuscleGlycogenCap)));
             // Fasting (Insulin below basal): glycogen -> lactate for the liver's Cori recipe, throttled by the pool's lactate.
-            t.Add(Burn(MuscleFastLactate, "MuscleFastLactate", Budget.RGlycolysis, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, 2000)));
-            t.Add(Recipe(MuscleFastGlycogen, "MuscleFastGlycogen", Budget.RGlycogenRelease, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, 2000)));
+            t.Add(Burn(MuscleFastLactate, "MuscleFastLactate", Budget.RGlycolysis, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
+            t.Add(Recipe(MuscleFastGlycogen, "MuscleFastGlycogen", Budget.RGlycogenRelease, 10, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
             t.Add(Contract(MuscleContractDemand, "MuscleContractDemand", 50, 600, Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
             t.Add(Contract(MuscleContractDriven, "MuscleContractDriven", 20, 200, Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.MuscleDriveLevel), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
             t.Add(Contract(MuscleContractRest, "MuscleContractRest", 10, 100, Cond.Ge(Op.CellSlot, S.ATP, 1000)));

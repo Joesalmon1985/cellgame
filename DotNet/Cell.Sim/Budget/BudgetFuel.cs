@@ -46,6 +46,9 @@ namespace Cell.Sim
         /// (when Insulin is low) and runs KetoStandIn (fatty acid -> 5 lactate) while its tissue pool lactate is below
         /// FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
         public const int FuelKetoTarget = 4000, FuelKetoQuantum = 400, FuelKetoGlycogen = 1000;
+        /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone
+        /// target, so the ketone stand-in is never turned back into glucose (no fat-to-glucose path, B14).</summary>
+        public const int FuelCoriLactate = 8000;
 
         public static readonly CompBudget Gut = new CompBudget { Id = CGut, Name = "Gut", BloodVol = 135, TissueVol = 400, ExteriorVol = 2000, VesselShare = 90, CapRate = 512, DesignVessels = 5, Capacity = 80, BloodStart = Plasma(135), TissueStart = Interstitial(400),
             ExteriorStart = new long[] { S.Glucose, 300000, S.AminoAcid, 100000, S.FattyAcid, 50000, S.Water, 3000000, S.Mineral, 5000 } }; // lumen holds the last meal at tick 0

@@ -145,10 +145,10 @@ namespace Cell.Tests.Fuel
         public static bool IsFuelType(int id) => Array.IndexOf(FuelTypes, id) >= 0;
 
         /// <summary>Arterial O2 held at this concentration per volume unit (red cells and lungs are not in this fixture).</summary>
-        public const long ArterialO2PerVol = 45, ArterialCO2PerVol = 15;   // loop A arterial plasma (LOOP_A_GAS.md)
+        public const long ArterialO2PerVol = 45, ArterialCO2PerVol = 10;   // O2 as loop A arterial plasma (LOOP_A_GAS.md); CO2 10 as before A (B17)
         /// <summary>Since A11 plasma barely delivers O2 to tissue (red cells do). This fixture has no red cells, so
         /// TissueO2Clamp holds O2 in the tissue pool of each organ with fuel cells at this level (loop A tissue sits at 25-40).</summary>
-        public const long TissueO2PerVol = 30;
+        public const long TissueO2PerVol = 40;
         public const int RestPumpWork = 2 * Budget.HeartWorkRest;   // loop A: 2 heart cells at rest work 15 each (after A merged)
 
         public sealed class Clamps

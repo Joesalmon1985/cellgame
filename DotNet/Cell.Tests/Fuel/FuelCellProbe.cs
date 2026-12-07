@@ -8,7 +8,7 @@ namespace Cell.Tests.Fuel
     /// <summary>Iteration aid ([Explicit], not in the suite): per-tick trace of the first cell of a type in the fuel fixture.</summary>
     public class FuelCellProbe
     {
-        [TestCase(Budget.TLiverCell, 150), TestCase(Budget.TSkeletalMuscle, 1500), TestCase(Budget.TGutLining, 300), TestCase(Budget.TFatCell, 1500), TestCase(Budget.TBetaCell, 240, true), TestCase(Budget.TLiverCell, 2400, true, 2, 1900), Explicit]
+        [TestCase(Budget.TLiverCell, 150), TestCase(Budget.TSkeletalMuscle, 1500), TestCase(Budget.TGutLining, 300), TestCase(Budget.TFatCell, 1500), TestCase(Budget.TBetaCell, 240, true), TestCase(Budget.TLiverCell, 3040, true, 2, 3000), Explicit]
         public void TraceCell(int type, int ticks, bool brain = false, int scen = 1, int from = 0)
         {
             var w = FuelFixture.Build(1, out _, brainLike: brain);

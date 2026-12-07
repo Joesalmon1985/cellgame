@@ -33,12 +33,13 @@ namespace Cell.Tests.Fuel
                 if (t % 60 == 0)
                 {
                     int a = w.BloodPool(Budget.CArterial), v = w.BloodPool(Budget.CVenous);
+                    long lco2 = 0, lurea = 0, llac = 0, lo2 = long.MaxValue; for (int i = 0; i < w.High; i++) if (w.IsAlive(i) && w.CType[i] == Budget.TLiverCell) { lco2 = Math.Max(lco2, w.CellSlot(i, S.CO2)); lurea = Math.Max(lurea, w.CellSlot(i, S.Urea)); llac = Math.Max(llac, w.CellSlot(i, S.Lactate)); lo2 = Math.Min(lo2, w.CellSlot(i, S.O2)); }
                     int liv0 = -1, mus0 = -1; for (int i = 0; i < w.High; i++) { if (!w.IsAlive(i)) continue; if (liv0 < 0 && w.CType[i] == Budget.TLiverCell) liv0 = i; if (mus0 < 0 && w.CType[i] == Budget.TSkeletalMuscle) mus0 = i; }
                     o.AppendLine($"{w.Tick} {FuelFixture.ArterialGlucoseConc(w)} {w.Amount(a, S.FattyAcid) * 1000 / w.PoolVol[a]} {w.Amount(a, S.AminoAcid) * 1000 / w.PoolVol[a]} {w.Amount(v, S.Urea) * 1000 / w.PoolVol[v]} " +
                         $"{w.Amount(lumen, S.Glucose)} {w.Amount(lumen, S.AminoAcid)} {w.Amount(lumen, S.FattyAcid)} {w.Amount(lumen, S.Water)} {w.Signal(liverT, Sig.Insulin)} {w.Signal(musT, Sig.Insulin)} " +
                         $"{FuelFixture.CellTotal(w, S.Glycogen, Budget.TLiverCell)} {FuelFixture.CellTotal(w, S.Glycogen, Budget.TSkeletalMuscle)} {FuelFixture.StoredFat(w)} " +
                         $"{w.CountByType[Budget.TFatCell]},{w.CountByType[Budget.TGutLining]},{w.CountByType[Budget.TSkeletalMuscle]},{w.CountByType[Budget.TLiverCell]},{w.CountByType[Budget.TBetaCell]},{w.CountByType[FuelTestBudget.TVesselStandIn]} {FuelFixture.NeedDeaths(w)} {(brain ? cl.Brain.LactateTicks : cl.Other.SwitchedTicks)} " +
-                        $"{w.Amount(liverT, S.O2) * 1000 / w.PoolVol[liverT]} {w.Amount(musT, S.O2) * 1000 / w.PoolVol[musT]} {(liv0 >= 0 ? w.CellSlot(liv0, S.ATP) : -1)} {(mus0 >= 0 ? w.CellSlot(mus0, S.ATP) : -1)} {w.Amount(v, S.Lactate) * 1000 / w.PoolVol[v]}");
+                        $"{w.Amount(liverT, S.O2) * 1000 / w.PoolVol[liverT]} {w.Amount(musT, S.O2) * 1000 / w.PoolVol[musT]} {(liv0 >= 0 ? w.CellSlot(liv0, S.ATP) : -1)} {(mus0 >= 0 ? w.CellSlot(mus0, S.ATP) : -1)} {w.Amount(v, S.Lactate) * 1000 / w.PoolVol[v]} L:{lco2}/{lurea}/{llac}/{lo2}");
                 }
                 if (t == days * Budget.TicksPerDay) break;
                 sim.StepTick();

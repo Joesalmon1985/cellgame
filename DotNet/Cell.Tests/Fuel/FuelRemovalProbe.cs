@@ -11,6 +11,19 @@ namespace Cell.Tests.Fuel
     public class FuelRemovalProbe
     {
         [Test, Explicit]
+        public void CriticalDips()
+        {
+            var o = new StringBuilder();
+            foreach (bool brain in new[] { false, true })
+            {
+                var r = new FuelRun(2, 6, brainLike: brain);
+                o.AppendLine("brain " + brain);
+                for (int t = 1; t <= r.Ticks; t++) if (r.Glucose[t] * 4 < r.Glucose[0]) o.AppendLine($"  {t} {r.Glucose[t]} glyc {r.Glycogen[t]} ins {r.LiverInsulin[t]}");
+            }
+            File.WriteAllText(Path.Combine(Src.SimDir, "..", "..", "out", "cell", "fuel-dips.txt"), o.ToString());
+        }
+
+        [Test, Explicit]
         public void Removals()
         {
             var o = new StringBuilder("case scen days firstCrit minGluPermille insMaxAfter120 glyc60 glycEnd glycMax needDeaths o2musDemand\n");
