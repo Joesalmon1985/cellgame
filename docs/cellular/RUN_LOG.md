@@ -31,3 +31,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 12:07 | 055db9b | cell/fix-gas N11 (verified: 107/107; S01 30 days alive seeds 1-3) | H, F | merge H, F; then P5 |
 | 12:07 | 1ddf7ff | — | H, F, G (C7 by-product recipe, R32); until 14:15 | merge; P5 |
 | 12:10 | d363549 | cell/challenges round 3, cell/fix-blood round 3 (verified 107/107; adult ablate seed 1: 18/19 met, not met: Gut lining, owner question) | G (C7, R32), until 14:15 | merge G; P5 |
+| 12:13 | da53cb7 | cell/fix-fuel round 4 (verified 108/108; C7b met seed 1 only). REGRESSION found: S01 30 d seed 3 dies day 19 since H merge (gut lining cohort dies out at tick ~1500, 56 births); seeds 1,2,4-10 alive; pre-H 10/10 alive | J (gut lining renewal), until 14:45 | merge J; P5 |
