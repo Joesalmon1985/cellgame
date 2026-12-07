@@ -71,6 +71,31 @@ namespace CellView.Tests
             Assert.IsFalse(float.IsNaN(L.HeightAt(pt.x, pt.y)));
         }
 
+        /// <summary>LIFECYCLE.md: the Life preset (one founding cell, embryo and adult compartments in one world) is viewable:
+        /// every pool has a place, and the instances follow the kernel from 1 cell through day 4 (heart and vessels exist).</summary>
+        [Test]
+        public void LifePreset_EveryPoolHasAPlace_AndInstancesFollowDevelopment()
+        {
+            var app = ViewerApp.Create("L1-life", 1);
+            try
+            {
+                var L = new WorldLayout(app.Host.W.Comps, app.Host.W.Reg, ViewerApp.LayoutSeed);
+                Assert.AreEqual(app.Host.W.NP, L.PoolCount);
+                for (int p = 0; p < L.PoolCount; p++) Assert.IsTrue(L.HasPlace(p), "pool " + p + " (" + L.Regions[p / 3].Name + ") has no place");
+                Assert.AreEqual(1, app.Host.W.Live, "one founding cell");
+                foreach (int n in new[] { 0, 720, 5040 })
+                {
+                    app.AdvanceTicks(n);
+                    app.UpdateVisuals(1f / 30f, 60f);
+                    var w = app.Host.W;
+                    Assert.AreEqual(w.Live, app.Renderer.InstancesDrawn, "instances at tick " + w.Tick);
+                    Assert.AreEqual(w.Live, app.Pop.ActiveCount, "population at tick " + w.Tick);
+                }
+                Assert.Greater(app.Host.W.CountByType[Budget.THeartMuscle], 0, "heart muscle by day 4");
+            }
+            finally { app.Dispose(); }
+        }
+
         [Test]
         public void Instances_EqualWorldLive_AfterTicks()
         {

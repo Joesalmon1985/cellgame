@@ -21,6 +21,12 @@ namespace CellView
                 Bio = "The reference adult body with no lineages marked. All cells follow the reference rules. Use it to see what normal looks like.",
                 Alien = "The world-body as it was made: no odd kin, every creature does its part.",
             },
+            ["L1-life"] = new Text
+            {
+                TitleBio = "Life from one cell (development)", TitleAlien = "The first seed",
+                Bio = "One founding cell in the womb. Watch it cleave, form the placenta and the three germ layers, then bud vessels, a beating heart, blood, brain, gut, skin and lungs into one growing body fed through the cord.",
+                Alien = "A single First-seed in the Cradle. It splits, grasps the mother, folds into three, and buds every kind of creature until a whole world-body lives and feeds through its cord.",
+            },
             ["E01-neutral"] = new Text
             {
                 TitleBio = "Neutral drift in the gut", TitleAlien = "Two equal kin-lines in the Feasting Furrows",
