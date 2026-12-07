@@ -20,3 +20,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 10:04 | f01cc72 | — | B2 (fuel2, 11:30), F (bench, 13:30), E (cell/embryo, cellgame-e, 13:15) | I when fuel2 is in |
 | 10:11 | aa19f2e | — (fuel2 merge undone: 1 defence test red) | F (bench), E (embryo), I (cell/integration, cellgame-i, from 5d62a1c, until 12:45) | verify I at G2 |
 | 10:15 | 3aac2b4 | cell/bench (verified: cell-check 86/86, 27.6 s; 32 bodies x 30 days 14.45 s, 32/32 equal alone, 0 B alloc; placeholder fixture) | E (embryo), I (integration) | F's S03/S07 brief after the adult exists |
+| 10:29 | fb5cf44 | cell/embryo (verified: cell-check 93/93, 34.4 s; S00 seed 2 run OK, deterministic; open defect Em9: budded adult cells die of unmet needs) | I (integration) | verify I at G2; then F (S03, S07) and D/E follow-ups on the adult |
