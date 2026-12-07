@@ -1,0 +1,69 @@
+# Viewer check (docs/cellular/VIEWER.md, B7): kernel sync, expected day-1 hash from cell-run, Unity EditMode tests (batchmode,
+# no graphics) and a batchmode capture run with graphics that renders screenshots and figures to out/viewer/.
+# Prints a PASS/FAIL summary; exit 0 only if every step passes. No Unity editor may have Viewer/ open.
+# Usage: powershell -NoProfile -ExecutionPolicy Bypass -File AgentScripts/viewer-check.ps1 [-Unity <path to Unity.exe>]
+param([string]$Unity = 'C:\Users\joesa\UnityEditors\6000.3.28f1\Editor\Unity.exe')
+$ErrorActionPreference = 'Continue'
+$root = Split-Path -Parent $PSScriptRoot
+$proj = Join-Path $root 'Viewer'
+$out = Join-Path $root 'out/viewer'
+$sw = [Diagnostics.Stopwatch]::StartNew()
+$fail = @()
+$lines = @()
+function Step($name) { Write-Host ("[{0,6:N1}s] {1}" -f $sw.Elapsed.TotalSeconds, $name) }
+
+if (Test-Path $out) { Remove-Item -Recurse -Force $out }
+New-Item -ItemType Directory -Force $out | Out-Null
+
+# 0. Unity must not already have the project open
+$busy = Get-CimInstance Win32_Process -Filter "Name='Unity.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine -match [regex]::Escape($proj) }
+if ($busy) { Write-Host "VIEWER CHECK FAILED: a Unity process already has $proj open (pid $($busy.ProcessId -join ', '))"; exit 1 }
+
+# 1. Kernel DLL into the project
+Step 'viewer-sync'
+& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'viewer-sync.ps1') | Out-File (Join-Path $out 'sync.txt')
+if ($LASTEXITCODE -ne 0) { $fail += 'sync'; $lines += 'sync: FAIL' } else { $lines += 'sync: ok' }
+
+# 2. Expected day-1 hash: cell-run on the same world as preset M0-reference (fixture adult, scenario 1, no evolution), seed 1
+Step 'cell-run day 1 (M0-reference world, seed 1)'
+$runProj = Join-Path $root 'DotNet/Cell.Run/Cell.Run.csproj'
+cmd /c "dotnet build `"$runProj`" -c Release --nologo -v q > `"$out\cellrun-build.txt`" 2>&1"
+$exe = Join-Path $root 'DotNet/Cell.Run/bin/Release/net10.0/cell-run.exe'
+$crDir = Join-Path $out 'cellrun'
+cmd /c "`"$exe`" run --fixture adult --scenario 1 --days 1 --seed 1 --out `"$crDir`" > `"$out\cellrun.txt`" 2>&1"
+$csv = Join-Path $crDir 'days.csv'
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path $csv)) { $fail += 'cell-run'; $lines += 'cell-run: FAIL' }
+else { $d1 = (Get-Content $csv | Select-Object -Skip 1 | Where-Object { $_ -like '1,*' }); $lines += "cell-run: day 1 hash $(($d1 -split ',')[3]), live $(($d1 -split ',')[2])" }
+
+# 3. EditMode tests
+Step 'Unity EditMode tests (batchmode, -nographics)'
+$xml = Join-Path $out 'editmode-results.xml'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-nographics', '-projectPath', "`"$proj`"", '-runTests', '-testPlatform', 'EditMode', '-testResults', "`"$xml`"", '-logFile', "`"$out\editmode.log`"") -Wait -PassThru -NoNewWindow
+if (Test-Path $xml) {
+    [xml]$doc = Get-Content $xml
+    $run = $doc.'test-run'
+    $lines += "editmode tests: $($run.result) (total $($run.total), passed $($run.passed), failed $($run.failed), skipped $($run.skipped))"
+    if ($run.failed -ne '0' -or $run.total -eq '0') {
+        $fail += 'tests'
+        $doc.SelectNodes("//test-case[@result='Failed']") | ForEach-Object { $lines += "  FAILED $($_.fullname): $(($_.failure.message.'#cdata-section' -split "`n")[0])" }
+    }
+} else { $fail += 'tests'; $lines += "editmode tests: FAIL (no results, exit $($p.ExitCode); see $out\editmode.log)" }
+
+# 4. Capture run with graphics: screenshots and figures
+Step 'Unity capture (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.ViewerCapture.RunBatch', '-logFile', "`"$out\capture.log`"") -Wait -PassThru -NoNewWindow
+$fig = Join-Path $out 'figures.txt'
+$pngs = @('overview_t0000.png', 'overview_t0120.png', 'overview_t1440.png', 'mid_t1440.png', 'close_t1440.png') | ForEach-Object { Join-Path $out $_ }
+$missing = $pngs | Where-Object { -not (Test-Path $_) }
+if ($p.ExitCode -ne 0 -or -not (Test-Path $fig) -or $missing) {
+    $fail += 'capture'
+    $lines += "capture: FAIL (exit $($p.ExitCode); missing: $($missing -join ', '); see $out\capture.log)"
+} else { $lines += 'capture: ok' }
+if (Test-Path $fig) { Get-Content $fig | ForEach-Object { $lines += "  $_" } }
+
+$sw.Stop()
+Write-Host ''
+$lines | ForEach-Object { Write-Host $_ }
+if ($fail.Count -eq 0) { Write-Host ("VIEWER CHECK PASSED in {0:N1}s" -f $sw.Elapsed.TotalSeconds); exit 0 }
+Write-Host ("VIEWER CHECK FAILED ({0}) in {1:N1}s" -f ($fail -join ', '), $sw.Elapsed.TotalSeconds)
+exit 1

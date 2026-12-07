@@ -1,0 +1,54 @@
+using UnityEngine;
+
+namespace CellView
+{
+    /// <summary>Orbit-style observer camera state (plain class): a focus point on the landscape, distance, yaw and pitch.
+    /// The MonoBehaviour feeds it input; editor code and tests set it directly.</summary>
+    public sealed class ObserverCamera
+    {
+        public Vector3 Focus;
+        public float Distance = 200f, Yaw = 0f, Pitch = 55f;
+        public float MinDistance = 4f, MaxDistance = 600f;
+        public float FieldOfView = 45f;
+        Rect worldBounds;
+
+        public ObserverCamera(Rect bounds) { worldBounds = bounds; Overview(); }
+
+        /// <summary>Whole-world view: centred on the landscape, far enough to see all of it, head towards the top of the screen.</summary>
+        public void Overview()
+        {
+            Focus = new Vector3(worldBounds.center.x, 0f, worldBounds.center.y - worldBounds.height * 0.04f);
+            Yaw = 0f; Pitch = 62f;
+            float half = Mathf.Max(worldBounds.height * 0.5f, worldBounds.width * 0.5f / 1.6f) * 0.9f;
+            Distance = Mathf.Clamp(half / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), MinDistance, MaxDistance);
+        }
+
+        public void LookAt(Vector3 focus, float distance, float yaw, float pitch)
+        {
+            Focus = focus; Distance = Mathf.Clamp(distance, MinDistance, MaxDistance); Yaw = yaw; Pitch = Mathf.Clamp(pitch, 10f, 89f);
+        }
+
+        /// <summary>Pan in screen-aligned ground directions; amounts are fractions of the current distance.</summary>
+        public void Pan(float right, float forward)
+        {
+            var rot = Quaternion.Euler(0f, Yaw, 0f);
+            Focus += rot * new Vector3(right, 0f, forward) * Distance;
+            Focus.x = Mathf.Clamp(Focus.x, worldBounds.xMin, worldBounds.xMax);
+            Focus.z = Mathf.Clamp(Focus.z, worldBounds.yMin, worldBounds.yMax);
+        }
+
+        public void Zoom(float factor) { Distance = Mathf.Clamp(Distance * factor, MinDistance, MaxDistance); }
+        public void Rotate(float dyaw, float dpitch) { Yaw += dyaw; Pitch = Mathf.Clamp(Pitch + dpitch, 10f, 89f); }
+
+        public void Apply(Camera cam, WorldLayout layout)
+        {
+            if (layout != null) Focus.y = Mathf.Lerp(Focus.y, layout.HeightAt(Focus.x, Focus.z), 0.5f);
+            var rot = Quaternion.Euler(Pitch, Yaw, 0f);
+            cam.transform.SetPositionAndRotation(Focus - rot * Vector3.forward * Distance, rot);
+            cam.fieldOfView = FieldOfView;
+            cam.nearClipPlane = Mathf.Max(0.1f, Distance * 0.01f);
+            cam.farClipPlane = Distance * 4f + 400f;
+            Looks.SetGlobals(Distance * 0.9f, Distance * 3.2f + 150f);
+        }
+    }
+}
