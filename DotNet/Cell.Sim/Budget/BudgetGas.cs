@@ -21,40 +21,72 @@ namespace Cell.Sim
         public const int FlowPerHeartWork = 25;           // resting: 2 heart cells * quantum 10 = 20 work -> 500 volume/tick
         public const int RestingCardiacOutput = 500;      // paper value (blood volume 5000 -> circuit about 10 ticks)
         /// <summary>Breathing: Air exchange fraction per 1024 = min(1024, lungWork * gasSurfaceCells * AirConductance / 1000).</summary>
-        public const int AirConductance = 853;            // resting: 3 breathing cells * 10 work * 20 alveolar -> about 512/1024
+        public const int AirConductance = 1900;           // retuned by A: resting breathing work about 21 x 20 alveolar -> about 800/1024
         /// <summary>O2 amount per volume unit in the Lung capillary pool at equilibrium with Air at 100% of normal O2.</summary>
         public const int AirO2Conc = 60;
         public const int NormalAirO2Percent = 100;
 
-        public static readonly CompBudget Arterial = new CompBudget { Id = CArterial, Name = "Arterial", BloodVol = 1000, BloodStart = Plasma(1000) };
-        public static readonly CompBudget Venous = new CompBudget { Id = CVenous, Name = "Venous", BloodVol = 2000, BloodStart = Plasma(2000) };
-        public static readonly CompBudget Lung = new CompBudget { Id = CLung, Name = "Lung", BloodVol = 500, TissueVol = 300, CapRate = 512, DesignVessels = 5, Capacity = 40, BloodStart = Plasma(500), TissueStart = Interstitial(300) };
-        public static readonly CompBudget Brain = new CompBudget { Id = CBrain, Name = "Brain", BloodVol = 210, TissueVol = 600, VesselShare = 140, CapRate = 512, DesignVessels = 5, Capacity = 30, BloodStart = Plasma(210), TissueStart = Interstitial(600) };
-        public static readonly CompBudget Heart = new CompBudget { Id = CHeart, Name = "Heart", BloodVol = 60, TissueVol = 200, VesselShare = 40, CapRate = 512, DesignVessels = 4, Capacity = 15, BloodStart = Plasma(60), TissueStart = Interstitial(200) };
+        // ---- Gas rule thresholds and quanta (GasRules.cs reads these; owner A) ----
+        /// <summary>Small structural cells (vessel lining, alveolar) burn fuel when ATP falls below this.</summary>
+        public const int SmallAtpLow = 400;
+        /// <summary>Working muscle (heart, breathing): glucose below MuscleAtpLow, fat below MuscleAtpRefill; contraction needs MuscleAtpReserve.</summary>
+        public const int MuscleAtpLow = 6000, MuscleAtpRefill = 10000, MuscleAtpReserve = 4000;
+        /// <summary>Heart contraction work per action at rest and under Neural drive; ATP per resting action (driven costs scale with work).</summary>
+        public const int HeartWorkRest = 27, HeartWorkDriven = 40, HeartContractAtp = 750;
+        /// <summary>Breathing contraction work per action at rest and under Neural drive; ATP per resting action.</summary>
+        public const int BreathWorkRest = 10, BreathWorkDriven = 16, BreathContractAtp = 200;
+        public const int NeuronAtpLow = 5000, GliaAtpLow = 1500;
+        /// <summary>Glia ferment glucose to lactate while the brain tissue lactate concentration (permille units) is below this.</summary>
+        public const int GliaLactateTarget = 6000;
+        /// <summary>Reflex: sensing thresholds on the blood across the neuron's wall (concentration x1000), drive added per action,
+        /// relay level and drive, and the Neural drive level at which a muscle switches to its driven rate.</summary>
+        /// <summary>S04: low-oxygen challenge start tick, duration (12 hours) and air O2 percent.</summary>
+        public const int S04Start = 240, S04Duration = 720, S04LowPercent = 60;
+        public const int SenseO2Low = 34000, SenseCO2High = 20000, SenseDrive = 40, RelayLevel = 260, RelayDrive = 64, DriveToMuscle = 60;
+
+        // ---- Gas concentration scale (amount per volume unit) of the designed steady state ----
+        // Arterial O2 about 45, venous about 40, organ tissue 15-35; CO2 about 15 in the lung, 20-35 in tissue.
+        /// <summary>Starting blood pool mix for gas-loop compartments: standard plasma with O2 and CO2 at the designed levels.</summary>
+        public static long[] GasBlood(long vol, long o2, long co2) => WithGas(Plasma(vol), vol, o2, co2);
+        public static long[] GasTissue(long vol, long o2, long co2) => WithGas(Interstitial(vol), vol, o2, co2);
+        static long[] Lactated(long[] mix, long vol, long lac) { for (int k = 0; k + 1 < mix.Length; k += 2) if (mix[k] == S.Lactate) mix[k + 1] = lac * vol; return mix; }
+        static long[] WithGas(long[] mix, long vol, long o2, long co2)
+        {
+            for (int k = 0; k + 1 < mix.Length; k += 2) { if (mix[k] == S.O2) mix[k + 1] = o2 * vol; if (mix[k] == S.CO2) mix[k + 1] = co2 * vol; }
+            return mix;
+        }
+
+        // Blood 5,000: Arterial 400, Venous 270, Lung capillary 2,000 (CO2 leaves at the lung in proportion to its volume),
+        // organ capillaries 2,330 (Brain 600 and Heart 500 enlarged: their cells' gas need sets the capillary-tissue exchange).
+        public static readonly CompBudget Arterial = new CompBudget { Id = CArterial, Name = "Arterial", BloodVol = 400, BloodStart = GasBlood(400, 45, 15) };
+        public static readonly CompBudget Venous = new CompBudget { Id = CVenous, Name = "Venous", BloodVol = 270, BloodStart = GasBlood(270, 40, 20) };
+        public static readonly CompBudget Lung = new CompBudget { Id = CLung, Name = "Lung", BloodVol = 2000, TissueVol = 300, CapRate = 512, DesignVessels = 5, Capacity = 40, BloodStart = GasBlood(2000, 45, 15), TissueStart = Lactated(GasTissue(300, 40, 15), 300, 5) };
+        public static readonly CompBudget Brain = new CompBudget { Id = CBrain, Name = "Brain", BloodVol = 600, TissueVol = 600, VesselShare = 300, CapRate = 1024, DesignVessels = 5, Capacity = 30, BloodStart = GasBlood(600, 40, 20), TissueStart = Lactated(GasTissue(600, 25, 30), 600, 5) };
+        public static readonly CompBudget Heart = new CompBudget { Id = CHeart, Name = "Heart", BloodVol = 500, TissueVol = 400, VesselShare = 150, CapRate = 1024, DesignVessels = 4, Capacity = 15, BloodStart = GasBlood(500, 40, 20), TissueStart = Lactated(GasTissue(400, 25, 30), 400, 5) };
 
         public static readonly TypeBudget RedCell = new TypeBudget
         {
             Id = TRedCell, Name = "RedCell", Family = "Blood", Place = new[] { CAllBlood, 2100 },
             BodyAA = 200, BodyFA = 50, LifespanTicks = 12 * TicksPerDay,
-            VolO2 = 30, VolCO2 = 10, ExRate = 768, Start = new[] { S.O2, 600, S.CO2, 100 },
+            VolO2 = 6, VolCO2 = 30, ExRate = 768, Start = new[] { S.O2, 6 * 50, S.CO2, 30 * 17 },
         };
         public static readonly TypeBudget Neuron = new TypeBudget
         {
             Id = TNeuron, Name = "Neuron", Family = "Nerve", Place = new[] { CBrain, 10, CHeart, 1, CLung, 1 },
             Upkeep = 1300, ActionAtp = 100, BodyAA = 3000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 30,
-            VolO2 = 150, VolCO2 = 100, VolWater = 50, VolUrea = 20, VolLactate = 20,
-            O2Crit = 100, WaterCrit = 175000, CO2Crit = 6000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 4000, S.Glucose, 200, S.O2, 800, S.Water, 250000, S.AminoAcid, 30 },
+            VolO2 = 150, VolCO2 = 300, VolWater = 50, VolUrea = 20, VolLactate = 0, ExRate = 1024,
+            O2Crit = 1500, WaterCrit = 175000, CO2Crit = 18000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
+            Start = new[] { S.ATP, 6000, S.Lactate, 1200, S.O2, 150 * 30, S.CO2, 300 * 35, S.Water, 250000, S.AminoAcid, 30 },
         };
         public static readonly TypeBudget Glia = new TypeBudget
         {
-            Id = TGlia, Name = "Glia", Family = "Nerve", Place = new[] { CBrain, 7 },
+            Id = TGlia, Name = "Glia", Family = "Nerve", Place = new[] { CBrain, 5, CHeart, 1, CLung, 1 },
             Upkeep = 600, ActionAtp = 30, BodyAA = 1500, BodyFA = 600, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 20,
-            VolO2 = 80, VolCO2 = 60, VolWater = 50, VolUrea = 20, VolLactate = 20,
-            O2Crit = 60, WaterCrit = 175000, CO2Crit = 4000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 2000, S.Glucose, 200, S.O2, 400, S.Water, 250000, S.Glycogen, 2000 },
+            VolO2 = 200, VolCO2 = 200, VolWater = 50, VolUrea = 20, VolLactate = 20, ExRate = 1024,
+            O2Crit = 300, WaterCrit = 175000, CO2Crit = 12000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
+            Start = new[] { S.ATP, 3000, S.Glucose, 600, S.O2, 200 * 15, S.CO2, 200 * 35, S.Water, 250000 },
         };
         public static readonly TypeBudget VesselLining = new TypeBudget
         {
@@ -73,16 +105,16 @@ namespace Cell.Sim
             MixGlucose = 700, MixFat = 300, TurnoverAAPerDay = 20,
             VolO2 = 30, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
             O2Crit = 20, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 400, S.Glucose, 20, S.O2, 120, S.Water, 250000 },
+            Start = new[] { S.ATP, 400, S.Glucose, 20, S.O2, 600, S.Water, 250000 },
         };
         public static readonly TypeBudget HeartMuscle = new TypeBudget
         {
             Id = THeartMuscle, Name = "HeartMuscle", Family = "Structure", Place = new[] { CHeart, 2 },
             Upkeep = 3500, ActionAtp = 500, BodyAA = 5000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 300, MixFat = 700, TurnoverAAPerDay = 50,
-            VolO2 = 300, VolCO2 = 200, VolWater = 50, VolUrea = 20, VolLactate = 50,
-            O2Crit = 200, WaterCrit = 175000, CO2Crit = 10000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 8000, S.Glucose, 200, S.FattyAcid, 50, S.O2, 2000, S.Water, 250000 },
+            VolO2 = 600, VolCO2 = 400, VolWater = 50, VolUrea = 20, VolLactate = 50, ExRate = 1024,
+            O2Crit = 600, WaterCrit = 175000, CO2Crit = 24000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
+            Start = new[] { S.ATP, 20000, S.Glucose, 300, S.FattyAcid, 300, S.O2, 600 * 15, S.CO2, 400 * 35, S.Water, 250000 },
         };
     }
 }

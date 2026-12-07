@@ -1,0 +1,19 @@
+using R = Cell.Sim.Rules.GasRules;
+using C = Cell.Sim.Rules.CoreRules;
+
+namespace Cell.Sim.Types
+{
+    /// <summary>Neuron (id 5, owner A): Brain 10 (sensing and integration), Heart 1 and Lung 1 (motor ends). Burns lactate
+    /// supplied by glia. Reflex (D16): a neuron whose own pool carries Neural drive relays it to the Heart; a neuron that
+    /// senses low O2 or high CO2 in the blood across its own wall sends drive to the Lung (breathing muscle). No cognition.</summary>
+    [CellType(Budget.TNeuron)]
+    public sealed class Neuron : ICellType
+    {
+        public void Define(TypeDef t)
+        {
+            t.Name = "Neuron"; t.Roles = Role.Neuron;
+            t.Rule(R.NeuronMetabLactate).Rule(R.NeuronAbsorbLactate).Rule(R.NeuronAbsorbAmino).Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
+             .Rule(R.NeuronRelayToHeart).Rule(R.NeuronSenseLowO2).Rule(R.NeuronSenseHighCO2);
+        }
+    }
+}
