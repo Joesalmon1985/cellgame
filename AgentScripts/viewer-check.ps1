@@ -104,6 +104,27 @@ if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
     }
 }
 
+# 6c. V6 life capture: division, burst, deaths by kernel cause, activities (O2, gut, neuron, heart, fat, wound,
+# infection) and the gut free-rider run, sheets and texts in out/viewer/v6/life/; mp4s at 15 fps when ffmpeg is on PATH
+Step 'Unity V6 life capture (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.V6LifeCapture.RunBatch', '-logFile', "`"$out\v6life.log`"") -Wait -PassThru -NoNewWindow
+$lf = Join-Path $out 'v6/life/life_figures.txt'
+if ($p.ExitCode -ne 0 -or -not (Test-Path $lf) -or -not (Select-String -Path $lf -Pattern 'V6 LIFE CAPTURE PASS' -Quiet)) {
+    $fail += 'v6life'; $lines += "v6 life capture: FAIL (exit $($p.ExitCode); see $out\v6life.log)"
+} else {
+    $lines += 'v6 life capture: ok'
+    Get-Content $lf | ForEach-Object { $lines += "  $_" }
+}
+if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+    Get-ChildItem (Join-Path $out 'v6/life') -Directory -Filter 'video_*' -ErrorAction SilentlyContinue | ForEach-Object {
+        $n = $_.Name.Substring(6)
+        if (Test-Path (Join-Path $_.FullName 'f0000.png')) {
+            cmd /c "ffmpeg -y -loglevel error -framerate 15 -i `"$($_.FullName)\f%04d.png`" -c:v libx264 -pix_fmt yuv420p `"$out\v6\life\$n.mp4`" 2>&1" | Out-Null
+            if (Test-Path (Join-Path $out "v6/life/$n.mp4")) { $lines += "  video: out/viewer/v6/life/$n.mp4" }
+        }
+    }
+}
+
 # 7. Optional: Windows build and a windowless player smoke run
 if ($Build) {
     Step 'Unity Windows build'
