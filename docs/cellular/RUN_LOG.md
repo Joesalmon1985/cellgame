@@ -8,4 +8,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 08:36 | (logistics-rts-sim) c6388cad | P0 docs committed; push refused | K in wt-cell-k | wait for K |
 | 08:38 | — | owner moved the work to repo cellgame | K | re-home P0 and K |
 | 08:39 | 65f3075 | P0 re-homed in cellgame; main + cellular-life pushed | K told to move to cellgame-k (cell/kernel), deadline 11:05 | wait for K, verify G1 |
-| 09:20 | d02c92f | cell/kernel (G1 verified by master: cell-check PASSED 6.6 s, 37/37; bench 4.27 s per 30 days, 40 B alloc) | none | start A, B, C |
+| 09:14 | d02c92f | cell/kernel (G1 verified by master: cell-check PASSED 6.6 s, 37/37; bench 4.27 s per 30 days, 40 B alloc) | none | start A, B, C |

@@ -4,8 +4,8 @@
 |---|---|---|
 | P0 | Branch `cellular-life` in repo `cellgame` (from `main`) | done |
 | P0 | `docs/cellular/` skeleton, `CLAUDE.md` section, first commit, `RUN_LOG.md` | done |
-| P1 | Kernel, registry, ledgers, rule engine, budget, single-cell life, first bench, `cell-check.ps1` | pending |
-| G1 | Suite < 2 min; conservation, determinism, budget tests; interfaces and acceptance frozen | pending |
+| P1 | Kernel, registry, ledgers, rule engine, budget, single-cell life, first bench, `cell-check.ps1` | done (cell/kernel 089b621) |
+| G1 | Suite < 2 min; conservation, determinism, budget tests; interfaces and acceptance frozen | passed 09:14, verified by master (cell-check 37/37, bench 4.27 s) |
 | P2 | A gas and circulation; B fuel; C water, waste and blood-cell line | pending |
 | P3 | Integrated adult body, no clamps | pending |
 | G2 | Adult acceptance with S02 and S04 | pending |
