@@ -30,3 +30,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 11:52 | 8b1301b | — (adult ablate: 11/19 met; adult bench met) | G (fat/liver/gut/beta rows), H (phagocyte ripple, skin/lymphocyte rows), F (sustained removal, cell-run all); until 14:15 | merge G, H, F; then P5 |
 | 12:07 | 055db9b | cell/fix-gas N11 (verified: 107/107; S01 30 days alive seeds 1-3) | H, F | merge H, F; then P5 |
 | 12:07 | 1ddf7ff | — | H, F, G (C7 by-product recipe, R32); until 14:15 | merge; P5 |
+| 12:10 | d363549 | cell/challenges round 3, cell/fix-blood round 3 (verified 107/107; adult ablate seed 1: 18/19 met, not met: Gut lining, owner question) | G (C7, R32), until 14:15 | merge G; P5 |
