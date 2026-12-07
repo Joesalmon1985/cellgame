@@ -14,7 +14,7 @@ namespace Cell.Sim.Types
             t.Name = "Skin";
             t.Rule(R.FatOxLow).Rule(R.GlucoseOxLow).Rule(C.AbsorbGlucose).Rule(C.AbsorbFatty).Rule(R.ProgAbsorbAmino)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.SkinRenew).Rule(R.SkinGrowAA).Rule(R.SkinGrowFA);
+             .Rule(R.SkinRenew).Rule(R.SkinGrowAA).Rule(R.SkinGrowFA).Rule(R.SkinGrowGapAA).Rule(R.SkinGrowGapFA);
         }
     }
 }
