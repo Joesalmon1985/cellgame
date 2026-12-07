@@ -14,9 +14,9 @@ namespace Cell.Run
         public List<LineResult> Lines;
         public double WallSec;
 
-        public static RecordedRun Execute(Registry reg, string fixture, string scenario, ulong seed, int days, Action<Simulation> extra = null, int snapTick = -1)
+        public static RecordedRun Execute(Registry reg, string fixture, string scenario, ulong seed, int days, Action<Simulation> extra = null, int snapTick = -1, bool noNeurons = false)
         {
-            var sim = Setup.Make(reg, fixture, scenario, seed, out var sc, out int sid);
+            var sim = Setup.Make(reg, fixture, scenario, seed, out var sc, out int sid, noNeurons);
             if (days <= 0) days = sc.Days;
             var r = new RecordedRun { Sim = sim, ScenarioId = sid, Fixture = fixture, ScenarioSpec = scenario, Seed = seed, Days = days };
             r.Rec = new Recorder(sim.W, days * Budget.TicksPerDay) { SnapTick = snapTick };
@@ -44,9 +44,10 @@ namespace Cell.Run
             string scen = Program.Opt(o, "scenario", "1");
             ulong seed = (ulong)Program.OptI(o, "seed", 1);
             int days = Program.OptI(o, "days", 0);
-            string name = Program.Opt(o, "name", $"{fixture}-s{Path.GetFileNameWithoutExtension(scen)}-seed{seed}" + (days > 0 ? $"-{days}d" : ""));
+            bool noNeurons = o.ContainsKey("no-neurons");
+            string name = Program.Opt(o, "name", $"{fixture}-s{Path.GetFileNameWithoutExtension(scen)}{(noNeurons ? "-noneurons" : "")}-seed{seed}" + (days > 0 ? $"-{days}d" : ""));
             string dir = Program.Opt(o, "out", Path.Combine("out", "cell", name));
-            var r = RecordedRun.Execute(reg, fixture, scen, seed, days);
+            var r = RecordedRun.Execute(reg, fixture, scen, seed, days, noNeurons: noNeurons);
             r.Name = name;
             WriteAll(dir, r);
             foreach (var d in r.Sim.Days) if (!d.Check.Balanced) Console.WriteLine($"day {d.Day} RESIDUAL {d.Check}");
@@ -188,6 +189,39 @@ namespace Cell.Run
         }
 
         // ------------------------------------------------------------------ HTML
+        static Svg.Series SerTick(string name, int from, int to, Func<int, double> f, string color = null)
+        {
+            var xs = new List<double>(); var ys = new List<double>();
+            for (int t = from; t <= to; t++) { xs.Add(t / (double)Day); ys.Add(f(t)); }
+            return new Svg.Series { Name = name, Color = color, X = xs.ToArray(), Y = ys.ToArray() };
+        }
+
+        /// <summary>Per-tick detail of a short challenge (S07 exertion: 1 hour before to 2 hours after) and per-day urine water
+        /// (S03 dehydration); the hourly charts above cannot show a 30-minute event.</summary>
+        static void ChallengeDetail(StringBuilder h, RecordedRun r, Recorder rec, List<Svg.Marker> marks)
+        {
+            ScenarioEvent ex = null; foreach (var e in r.Sim.Scenario.Events) if (e.Kind == EvKind.Exertion) { ex = e; break; }
+            if (ex != null)
+            {
+                int a = Math.Max(0, ex.Start - 60), b = Math.Min(rec.LastTick, ex.Start + Math.Max(1, ex.Duration) + 120);
+                var m = new List<Svg.Marker> { new Svg.Marker { X = ex.Start / (double)Day, Label = "exertion" }, new Svg.Marker { X = (ex.Start + ex.Duration) / (double)Day, Label = "end" } };
+                h.Append("<h2>Exertion window (per tick)</h2><p class=\"sub\">One hour before the exertion to two hours after it; x axis in days.</p>");
+                h.Append(Svg.Line("Breathing and heart work (mean over the last ticks)", "work units per tick", new List<Svg.Series> { SerTick("breathing", a, b, t => rec.Breath[t]), SerTick("heart", a, b, t => rec.Pump[t]) }, m, yMinForce: 0));
+                h.Append(Svg.Line("Lactate: Venous pool and Muscle tissue pool concentration", "amount per 1000 volume", new List<Svg.Series> { SerTick("venous", a, b, t => rec.VenLactate[t]), SerTick("muscle tissue", a, b, t => rec.MuscleLactate[t]) }, m, yMinForce: 0));
+                h.Append(Svg.Line("Muscle tissue pool O2 concentration", "amount per 1000 volume", new List<Svg.Series> { SerTick("muscle tissue O2", a, b, t => rec.MuscleO2[t]) }, m, yMinForce: 0));
+                h.Append(Svg.Line("Damage of skeletal muscle cells in the Muscle compartment (sum and largest one cell)", "damage", new List<Svg.Series> { SerTick("sum", a, b, t => rec.MuscleDmgSum[t]), SerTick("largest", a, b, t => rec.MuscleDmgMax[t]) }, m, yMinForce: 0));
+            }
+            bool water = false; foreach (var e in r.Sim.Scenario.Events) if (e.Kind == EvKind.Water && e.End > 0) water = true;
+            int nd = rec.DaysRecorded;
+            if (water && nd > 0)
+            {
+                var v = new double[nd][];
+                for (int d = 0; d < nd; d++) v[d] = new double[] { rec.UrineWaterOut[(d + 1) * Day] - rec.UrineWaterOut[d * Day], rec.SurfaceWaterOut[(d + 1) * Day] - rec.SurfaceWaterOut[d * Day] };
+                h.Append("<h2>Water out per day</h2>");
+                h.Append(Svg.StackedBars("Urine and BodySurface water per day (bar 1 = day 0)", "water units", new[] { "urine", "body surface" }, v));
+            }
+        }
+
         static Svg.Series Ser(Recorder rec, string name, Func<int, double> f, string color = null)
         {
             var xs = new List<double>(); var ys = new List<double>();
@@ -253,6 +287,8 @@ namespace Cell.Run
             h.Append(Svg.Line("Water out per hour through BodySurface and Urine", "water units per hour", new List<Svg.Series> {
                 Ser(rec, "body surface", t => t >= 60 ? rec.SurfaceWaterOut[t] - rec.SurfaceWaterOut[t - 60] : double.NaN),
                 Ser(rec, "urine", t => t >= 60 ? rec.UrineWaterOut[t] - rec.UrineWaterOut[t - 60] : double.NaN) }, marks, yMinForce: 0));
+
+            ChallengeDetail(h, r, rec, marks);
 
             h.Append("<h2>Population per cell type (hourly)</h2><p class=\"sub\">Count of living cells; grey line at the day-0 count.</p><div class=\"grid\">");
             var types = TypesPresent(rec);

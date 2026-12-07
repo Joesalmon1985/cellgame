@@ -13,9 +13,10 @@ namespace Cell.Sim.Types
         {
             t.Name = "KidneyTubule";
             t.Rule(R.KidneyFatOx).Rule(R.KidneyGlucoseOx).Rule(R.KidneyAminoOx)
-             .Rule(R.KidneyAbsorbFatty).Rule(R.KidneyAbsorbGlucose).Rule(R.KidneyAbsorbAmino)
+             .Rule(R.KidneyLactateOx)
+             .Rule(R.KidneyAbsorbFatty).Rule(R.KidneyAbsorbGlucose).Rule(R.KidneyAbsorbAmino).Rule(R.KidneyAbsorbLactate)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.KidneyEpo)
+             .Rule(R.KidneyEpo).Rule(R.KidneyEpoMid).Rule(R.KidneyEpoMild)
              .Rule(R.ExcreteUrea).Rule(R.ExcreteMineral).Rule(R.ShedWater)
              .Rule(R.ReclaimUrea).Rule(R.ReclaimMineral);
         }

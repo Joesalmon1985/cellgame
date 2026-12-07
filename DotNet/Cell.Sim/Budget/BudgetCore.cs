@@ -21,7 +21,11 @@ namespace Cell.Sim
         // ---- Recipe ids ----
         public const int RAerobicGlucose = 1, RGlycolysis = 2, RLactateOx = 3, RFatOx = 4, RAminoOx = 5,
             RGlycogenStore = 6, RGlycogenRelease = 7, RFatStore = 8, RFatRelease = 9,
-            RGluconeoLactate = 10, RGluconeoAmino = 11, RBuildBodyAA = 12, RBuildBodyFA = 13, RBreakBodyAA = 14;
+            RGluconeoLactate = 10, RGluconeoAmino = 11, RBuildBodyAA = 12, RBuildBodyFA = 13, RBreakBodyAA = 14,
+            /// <summary>Ketone stand-in (R15, agent B, B13): palmitate + 8 O2 -> 5 lactate + CO2 + water (C, H, O and mass balance:
+            /// 256 + 256 = 450 + 44 + 18). Lactate is the circulating "ketone" (there is no ketone substance). ATP 26 = beta-oxidation
+            /// of palmitate to acetyl units; the 5 lactate carry 75 more (5 x 15), 101 of fat oxidation's 106.</summary>
+            RKetoStandIn = 15;
 
         /// <summary>ATP made per unit of fuel by each oxidative/anaerobic recipe (used by the paper budget).</summary>
         public const int AtpPerGlucose = 30, AtpPerGlucoseAnaerobic = 2, AtpPerLactate = 15, AtpPerFattyAcid = 106, AtpPerAminoPair = 30;
@@ -43,6 +47,7 @@ namespace Cell.Sim
             new Recipe(RBuildBodyAA,     "BuildBodyAA",       4, 0,   new[]{ S.AminoAcid,1 },                             new[]{ S.BodyAA,1 }),
             new Recipe(RBuildBodyFA,     "BuildBodyFA",       2, 0,   new[]{ S.FattyAcid,1 },                             new[]{ S.BodyFA,1 }),
             new Recipe(RBreakBodyAA,     "BreakBodyAA",       0, 0,   new[]{ S.BodyAA,1 },                                new[]{ S.AminoAcid,1 }),
+            new Recipe(RKetoStandIn,     "KetoStandIn",       0, 26,  new[]{ S.FattyAcid,1, S.O2,8 },                     new[]{ S.Lactate,5, S.CO2,1, S.Water,1 }),
         };
 
         // ---- Damage and death ----
