@@ -174,6 +174,49 @@ Figures from the final `viewer-check` run (a day-2 world, 3689 live). The max-sp
 - Spawns at max speed (about 2700 over 2800 ticks) are births whose mother was not visible or had died. They appear at their home place and grow in.
 - Differentiation could not be seen, because the kernel produced none.
 
+### Phase 2: life and work (7 Dec)
+
+**Entry points.** `Activity.cs` (`ActivityTable`: type and rule to primitive, substance and signal colours; `Effects`: the pooled particle ring, cap 2046), `CreaturePopulation` (births, bursts, deaths, emission), `CreatureRenderer.DeathLook` and the shader (`_P4`, per-cause death, divide waist, contraction strength), `CreatureInspector` ("animation" line), `Editor/V6LifeCapture.cs` (step 6c of `viewer-check.ps1`), `Tests/V6LifeTests.cs` (7 tests).
+
+**Lifecycle.**
+
+- L1 division: the daughter buds from the real mother (`Observer` Birth, `Other` = mother), the mother waists and elongates, the bud separates and walks or swims to her own hashed home in the same region (`RouteGraph.Settle`, nearest of 12 candidates). At x1 and below every birth shows its mother; at fast tiers spawn-at-home stays.
+- L2 burst: BurstBirth litters bud at golden-angle offsets with staggered departures (0.55 s apart at x0.25); walkers on foot legs are spaced sideways.
+- L3 growth: body size follows `BodyPermille` = min(BodyAA, BodyFA) against the design body, clamped 0.55 to 1.15. The age-based scale was removed.
+- L4 differentiation: cross-blend morph keeping the same instance. Exercised only with a constructed event (test), because the kernel produces none.
+- L5 death: a distinct collapse per kernel `Cause` (11 sequences, test), pallor and tint by cause, remains lifeless and unselectable, then dissolve (2.5 to 5.5 s at x1). A platelet that dies by Injury in the Skin blood pool stays as a flattened plug for 9 s.
+
+**Activities (A1 to A3), all from the fired rule (`Obs.LastRule`) and its definition unless stated.**
+
+- Absorb and Release: substance motes coloured by substance, from the rule's source to its target (own pool, paired pool, exterior or a named compartment). Count from the rule quantum.
+- Red cells and platelets (no rules): O2 motes from the change of `World.Inv[O2]` between ticks (passive `Engine.Exchange`), in when it rises, out when it falls.
+- Neuron: Connect rules send NeuralDrive sparks towards the target compartment (Lung or Heart).
+- Heart: Move on its own pool is a contraction; its strength is `World.PumpWorkPrev` against the highest seen.
+- Gut lining: export rules 230 to 233 send glucose, amino-acid and fat motes into the blood; the belly swells with Inv Glucose + AA + FA.
+- Fat: Store with a glycogen or fat output is shown as storing, otherwise mobilising; body plumpness from StoredFat.
+- Phagocytes: Defend with pathogen present in the pool draws dark motes in.
+- Every rule of the adult types maps to a primitive (246 rules, 0 unmapped). The inspector says "simulated: <rule>" or "idle (cosmetic)".
+
+**Darwinian visibility (D).** A free rider sends no export particles while reference neighbours do (test: 102 against 0). Hoarding shows as a swollen belly, reproduction as a brood glow (children / 6), damage and crowding through the existing mood.
+
+**Captures** in `out/viewer/v6/life/`: a sheet, a frame folder and a text per sequence, mp4s at 15 fps (12 this run): division, burst, redcell_o2, heart, neuron, death_age, death_removed, wound_platelets, death_injury, infection_phagocyte, gut_pair, death_energy; stills fat_high, fat_low, gutrun_day01/08/16 (gut, heart, body); `life_figures.txt`.
+
+Figures from the final `viewer-check` run (passed, 33/33 EditMode tests):
+
+- Division: Skin mother uid 2785, daughter uid 4044, tick 1484. Burst: progenitor uid 2992 (ProgPlatelet1), 8 platelets, tick 1520.
+- Deaths seen: Age (red cell), Removed (S05 skin), Injury (S05 bleed-out), Energy (E02 fat cell, tick 24802); the S05 platelet plug at tick 125.
+- Visual update 4.55 ms at 3378 creatures (x0.25, particles alive 105); max speed 6.81 ms (v6), 4.27 ms at 3083 with the lineage overlay.
+- Particles at max speed (test): emitted 74718, overwritten 37776, most drawn 2046.
+- E02 free-rider run without the overlay: day 1 gut reference 9 / free 21, export bursts in 6 s 22, mean StoredFat 770457, PumpWorkPrev 15; day 8 0 / 31, exports 0, StoredFat 434863, pump 22; day 16 0 / 33, exports 0, StoredFat 130213 (13 fat cells left), pump 15, fat_low StoredFat 0; body dies at tick 25920.
+
+**Not done, or uncertain:**
+
+- The gut pair at tick 151 shows only 2 export bursts from the reference in 24 s at x0.25 (free rider 0). The difference is true but faint in the sheet; the day-1 versus day-8 export counts carry the story better.
+- In the burst sheet the platelet daughters are small at the chosen distance; the shedding reads mainly from the sparks and the departing litter.
+- Only 4 of 11 death causes occur in the reachable runs; the other 7 are shown only in the test.
+- Plug and bleed-out are told apart by type and pool, not by cause.
+- "Heart weakening": PumpWorkPrev goes 15, 22, 15 over the run, so the late heart beats weaker than its peak but not weaker than day 1.
+
 ## 5. Telemetry wanted from the simulation session
 
 (Agent: one line per item: what the viewer cannot show truthfully today, and the smallest kernel observation that would allow it.)
@@ -181,7 +224,13 @@ Figures from the final `viewer-check` run (a day-2 world, 3689 live). The max-sp
 - **Multi-hop rides.** The pools a cell passes through within one tick (up to 4 hops in `Engine.Ride`) are not observable; only the start and end pools are. The viewer infers the path from the graph. Smallest addition: a per-cell hop count, or the list of pools visited in the last tick.
 - **Choice of organ.** The arterial-to-organ choice in `NextBloodPool` is random, so the viewer cannot know ahead of time which organ a rider is heading for. That is harmless now. A per-cell "next pool" would only be needed for anticipatory animation.
 - **Ground locomotion.** Tissue cells never change pool through their own action. If walking between tissues is meant to exist (for example migrating immune cells), the kernel would need a locomotion action. The viewer shows none on its own.
-- **Differentiation.** No `Differentiation` observer events occur in M0-reference or E03. The morph transition is implemented, but nothing triggers it in these runs.
+- **Differentiation.** No `Differentiation` observer events occur in M0-reference or E03. The morph transition is implemented, but nothing triggers it in these runs. Platelet activation is not configured (`ActivateOnSignal` 0), so the platelet path that would differentiate never fires.
+- **More than one action per tick.** `Observer` keeps only the last rule per cell per tick, so a cell that absorbs and then exports shows only the export. Smallest addition: a per-cell bitmask of the Fns fired this tick.
+- **Amounts moved.** The amount an action moved is not observed; particle counts come from the rule quantum. Smallest addition: the amount of the last action.
+- **Plug versus bleed-out.** `DefenseClot` (platelet used in the plug) and bleeding through the breach both record `Cause.Injury`. Smallest addition: a separate cause (for example `Clot`) for platelets consumed in a plug.
+- **Death causes.** Oxygen, Nutrition, Hydration, Waste, Integrity and Pathogen deaths did not occur in M0, S05, S06 or E02; their sequences exist but have not been seen in a run.
+- **Glia tending neurons.** Glia rules are metabolic; `GliaExportLactate` is rarely the last rule, so support to neurons cannot be told apart from glia metabolism.
+- **Crowding.** The Crowding signal is read by rules but not observed per cell, so crowding pressure cannot be shown apart from general mood.
 
 ## 6. Acceptance (owner)
 
