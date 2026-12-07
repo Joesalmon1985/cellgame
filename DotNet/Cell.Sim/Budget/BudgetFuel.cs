@@ -55,7 +55,7 @@ namespace Cell.Sim
         /// <summary>Gut lining short of ATP feeds on pool glucose down to this (it eats fatty acid first when there is some).</summary>
         public const int GutGlucoseFloor = 3000;
         /// <summary>Fat cells release fatty acid (when Insulin is low) while their pool's fatty acid is below this.</summary>
-        public const int FuelFattyRelease = 30000;
+        public const int FuelFattyRelease = 120000;   // G13: 30000 -> 120000 (stronger fat release under low insulin)
         /// <summary>Glycogen per cell above which liver and muscle stop storing.</summary>
         public const int LiverGlycogenCap = 100000, MuscleGlycogenCap = 24000;
         /// <summary>Neural drive level in a muscle's pool at or above which it contracts harder (breathing reflex, exertion).</summary>
@@ -68,7 +68,11 @@ namespace Cell.Sim
         /// at 400 it pumped out, every other tick, the lactate it had taken up passively from its pool (about 300-600).</summary>
         public const int FuelKetoExportMin = 1500;
         /// <summary>G11: fasting Cori action size (glucose per action; takes twice as much lactate).</summary>
-        public const int FuelCoriFastQuantum = 375;
+        public const int FuelCoriFastQuantum = 750;   // G15: 375 -> 750
+        /// <summary>G13: muscle glycogen to lactate in a fast (Cori), per action; 10 before G13.</summary>
+        public const int MuscleFastQuantum = 40;
+        /// <summary>G17: fat cell lipolysis and fatty-acid export quantum when unfed; 120 before G17.</summary>
+        public const int FatReleaseQuantum = 240;
         /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone
         /// target, so the ketone stand-in is never turned back into glucose (no fat-to-glucose path, B14).</summary>
         public const int FuelCoriLactate = FuelKetoTarget + 12000;   // G10: 2 x 12,000 before G10 (target 12,000 -> 30,000)
