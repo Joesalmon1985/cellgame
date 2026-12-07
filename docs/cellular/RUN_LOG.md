@@ -17,3 +17,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 09:55 | da2dec6 | cell/gas2 (verified: cell-check 69/69, 12.6 s; bench 4.09 s per 30 days) | B2 (fuel2), D | start F (bench, report); I when fuel2 is in |
 | 09:56 | 312f7a9 | — | B2 (fuel2, 11:30), D (defense, 13:00), F (cell/bench, cellgame-f, 13:30) | start I when fuel2 is in |
 | 10:04 | 77d3271 | cell/defense (verified: cell-check 83/83, 25.5 s; bench 3.95 s per 30 days) | B2 (fuel2), F (bench) | start E (embryo); I when fuel2 is in |
+| 10:04 | f01cc72 | — | B2 (fuel2, 11:30), F (bench, 13:30), E (cell/embryo, cellgame-e, 13:15) | I when fuel2 is in |
