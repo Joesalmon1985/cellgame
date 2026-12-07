@@ -125,6 +125,35 @@ if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
     }
 }
 
+# 6d. V6 final capture: organ gallery and overview with the values driving each organ, heart and lung sequences, fat full and
+# empty, the heart before and at failure, frame-time figures, the tour and free-rider videos (out/viewer/v6/final/); the
+# corrected division, gut-pair and red-cell sequences are copied over from life/
+Step 'Unity V6 final capture (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.V6FinalCapture.RunBatch', '-logFile', "`"$out\v6final.log`"") -Wait -PassThru -NoNewWindow
+$ff = Join-Path $out 'v6/final/final_figures.txt'
+if ($p.ExitCode -ne 0 -or -not (Test-Path $ff) -or -not (Select-String -Path $ff -Pattern 'V6 FINAL CAPTURE PASS' -Quiet)) {
+    $fail += 'v6final'; $lines += "v6 final capture: FAIL (exit $($p.ExitCode); see $out\v6final.log)"
+} else {
+    $lines += 'v6 final capture: ok'
+    Get-Content $ff | ForEach-Object { $lines += "  $_" }
+}
+$fin = Join-Path $out 'v6/final'
+foreach ($n in @('division', 'gut_pair', 'redcell_o2')) {
+    foreach ($e in @("${n}_sheet.png", "$n.txt", "$n.mp4")) {
+        $src = Join-Path $out "v6/life/$e"
+        if (Test-Path $src) { Copy-Item $src (Join-Path $fin $e) -Force }
+    }
+}
+if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+    foreach ($n in @('tour', 'freerider')) {
+        $dir = Join-Path $fin "video_$n"
+        if (Test-Path (Join-Path $dir 'f0000.png')) {
+            cmd /c "ffmpeg -y -loglevel error -framerate 15 -i `"$dir\f%04d.png`" -c:v libx264 -pix_fmt yuv420p `"$fin\$n.mp4`" 2>&1" | Out-Null
+            if (Test-Path (Join-Path $fin "$n.mp4")) { $lines += "  video: out/viewer/v6/final/$n.mp4" }
+        }
+    }
+}
+
 # 7. Optional: Windows build and a windowless player smoke run
 if ($Build) {
     Step 'Unity Windows build'
