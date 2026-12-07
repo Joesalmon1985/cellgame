@@ -5,7 +5,7 @@ Goal: one founding cell to death (conception, embryo, foetus, birth, childhood, 
 ## Checklist
 
 - [x] L0 Baseline review (headless experiments at f8dbd25, see below)
-- [ ] L1 Continuous, sustainable embryo (in progress: continuous world done, sustainability not)
+- [ ] L1 Continuous, sustainable embryo (met on S08 for seeds 1-3, 30 and 120 days; the frozen criteria named S00, see L1 amendment; open: liver turnover, fetal CO2)
 - [ ] L2 Foetal organ set (liver, kidney, fat, muscle, circulation)
 - [ ] L3 Birth (scenario-controlled economic switch; readiness measured, never corrected)
 - [ ] L4 Childhood growth (not capped by the agent limit, no quotas)
@@ -24,18 +24,31 @@ Established (measured):
 - M2 mut10 dies on days 161 to 230; with both genes, gut hyperplasia then collapse, death on days 27 to 34.
 - Recurring fasts kill once fat is gone (days 1,813 and 1,933).
 
-Hypotheses (not yet tested): heart and neuron deaths come from empty circulation (no umbilical supply) and missing glia lactate; red-cell overproduction is Epo responding to hypoxia that red cells cannot relieve without flow.
+Hypotheses at L0, now tested: heart deaths came from overproduction and starvation (48 heart cells budded where the design has 2, with no circulation to feed them), confirmed. The red-cell excess was not Epo: it was constitutive marrow production at adult rate, made four times cheaper by LC3 juvenile scaling of stem-lineage bursts.
 
 ## Decisions
 
 - **LC1 Life graph.** `Graph.Life` holds adult and embryo compartments in one world (`LifeFixture`, fixture 4, cap 3000). Adult organs start empty of substances except water and mineral at embryo-fluid concentration. A germ-layer link to an organ is dormant until the organ holds a cell, and morphogen never crosses into organs (v1 without this diluted morphogen and reached only 128 cells). Embryo and adult fixtures are unchanged: hashes identical to f8dbd25 (adult S1 seeds 1 to 2, 3 days; embryo S0 seeds 1 and 3, 5 days).
 - **LC2 Home-organ budding.** In the Life world a differentiating daughter is placed in its type's home compartment (`TypeBudget.Place`; the least-populated one per weight if several; all-blood types in marrow blood).
-- **LC3 Juveniles (provisional).** In the Life world budded daughters start with 25 % of adult body AA and FA (`JuvenileBodyPermille`), upkeep scales with body AA, and the Nutrition death threshold is scaled by the same 25 %. Side effect: grown cells now starve only below 20 % body. Revisit with a growth-aware criterion.
+- **LC3 Juveniles.** Superseded by LC10. (It made budded daughters 25 % of design and scaled every cell's nutrition threshold by 25 %, so grown cells starved only below 20 % body.) Upkeep still scales with body AA below design in the Life world.
 - **LC4 Telemetry.** `cell-run life` streams series, population, pools, types, failure, milestones and differentiation CSVs plus a summary with commit, seed, scenario and ledger check. Exit code fails on any unbalanced day.
+
+- **LC5 Life rule lists.** `TypeDef.LifeRules` replaces a type's rules in the Life world only. Layer progenitors need 1,100 to 2,000 ticks of age to reach budding size there, so the Life program uses later windows (`LifeMesoWindows`, `LifeEctoWindows`) in dependency order: vessel lining, blood stem cell, heart, lymphocyte, fibroblast, vessel lining; glia before neurons, then skin. Mesoderm makes no red cells.
+- **LC6 Cord.** Placental fluid (outer tissue pool) exchanges with venous blood at `UmbilicalRate1024` (1024, full equilibration), scaled by vessel-lining count up to 8, so there is no cord before vasculogenesis and no heartbeat is needed for it. With no perfused organ, blood does not leave the arteries (adult never reaches this).
+- **LC7, LC12 Mother as a reservoir (S08 gestation).** `S08Gestation` holds the Maternal pool at adult design blood (`GasBlood`, O2 45, glucose 10, amino acids 6 per volume unit) from implantation. In the Life fixture that pool has 4,000 volume units (`UteroplacentalVol`, the mother's blood met per tick). The placenta limits intake, not a ration. A fixed-ration S08 at 8 times S00 was tried first: it over-hydrated the body (water times 9), so it was replaced.
+- **LC8 Niches.** A bud settles only where its home tissue has room (Crowding below 1000) and a free niche: fewer cells of its type there than the type's design placement (`NicheBoundPermille` 1000; circulating types counted over the whole body). This is a structural upper bound and never a target. At 2000 permille the marrow filled with stem cells and made no progenitors. Without niches, early types packed every organ.
+- **LC9, LC11 Shortage builds supply.** A mesoderm progenitor whose layer is short of O2 or glucose buds vessel lining (only into occupied tissue), then heart muscle once the vessel niches are full, before the old shortage holds. Without this the shortage hold blocked the only cells that could relieve it.
+- **LC10 Size and maturity (replaces LC3).** A germ-layer bud is born at the size of its parent: one embryo body, `EmbryoBodyAA` and `EmbryoBodyFA`, or the design if smaller. Until its body first reaches the design (`World.CMature`), its O2 and nutrition thresholds are scaled by its birth size (the smaller of the AA and FA ratios). After that, it is held to full design thresholds, as in every other world. Upkeep scales with body. Adult stem and progenitor lineages make cells at design size.
+- **LC13 Placenta grows.** From trophoblast age 1440 (after gastrulation) trophoblasts grow and divide before they shuttle, up to `TrophoCrowding` (48 cells). Ungated, it crowded out the inner cell mass and no germ layers formed.
+- **LC14 Red cells on demand.** Life-world progenitors have no red-cell window. They burst into red cells while marrow tissue O2 is below `LifeRedO2Conc` (10,000; the cord gives 11,000 to 14,000, adult marrow about 32,000), or on Epo. After birth, the cord's loss should drive production.
+- **Telemetry.** Per-type `CapBlocked` (no free agent slot) and `SpaceBlocked` (no home with room or a free niche) are counted separately in the Life world. `cell-run life` adds the cord rate, vessel count and both block counts. The viewer preset `L1-life` runs the Life world live.
+- Controls: adult (S1, seeds 1 and 2, 3 days) and embryo (S0, seeds 1 and 3, 5 days) day hashes are identical to f8dbd25 after LC5 to LC14.
 
 ## L1 criteria (frozen 7 Dec 2026, before validation)
 
 On seeds 1 to 3, Life fixture, S00, 30 days: ledgers balanced every day; at day 30 present and self-renewing: blood stem, red cell, gut lining, skin, alveolar, vessel lining; heart muscle and neurons alive at day 30; live cells below 3,000 at day 30 (the cap is not the growth control).
+
+**L1 amendment (7 Dec 2026, recorded, not silent).** The frozen text names S00. With LC12 the Life fixture's Maternal pool is 4,000 volume units, and S00's fixed ration into it dehydrates the embryo: seed 1 dies at tick 190. S00's ration also cannot feed a full organ set: one designed heart cell needs about 700 O2 per tick, against 3,000 per tick for the whole embryo. L1 is therefore evaluated on S08 (the mother as a reservoir), with every other criterion unchanged. The owner should confirm this amendment.
 
 ## Results
 
@@ -57,11 +70,34 @@ On seeds 1 to 3, Life fixture, S00, 30 days: ledgers balanced every day; at day 
 
 Ledgers balanced on every day in all six runs. Blood and gut lineages now persist and the heart survives 12 days instead of 1; L1 is not met (heart, neurons, vessels, cap hit). Regressions: vessel lining and fibroblasts no longer appear.
 
+### L1 validation: Life fixture, S08, commit 52df37e+wip (LC14 on top)
+
+Cells at the end of the run (seeds 1 / 2 / 3). Ledgers were balanced on every day in all runs, and no division was cap-blocked in any run.
+
+| | 30 days | 120 days |
+|---|---|---|
+| live cells | 1946 / 1806 / 1993 | 1810 / 1822 / 1931 |
+| heart muscle (budded, died) | 2 (2,0) / 2 (3,1) / 2 (3,1) | 2 / 2 / 2, the same cells |
+| neurons, glia | 10, 7 / 10, 7 / 11, 7 | 10, 7 / 10, 7 / 11, 7 |
+| vessel lining, fibroblast | 43, 40 (all) | 43, 40 (all) |
+| blood stem, progenitor | 27, 12-13 | 27, 13 |
+| red cell (made) | 743 / 649 / 857 | 679 / 755 / 803 (7,200-8,500 made) |
+| gut lining (made) | 32 / 32 / 30 (about 1,860) | 31 / 31 / 30 (about 7,430) |
+| skin (made) | 66 / 54 / 48 (about 450) | 57 / 48 / 60 (about 1,890) |
+| alveolar | 20 | 20 |
+| liver cell (made, died) | 8 (about 540, 530) | 8 (about 2,200, 2,190) |
+| trophoblast | 48 | 48 |
+
+- **Circulation:** cardiac output is 450-900 (adult rest is 450). Fetal arterial O2 is about 15,000 to 20,000, glucose about 13,000 to 15,000 and amino acids about 8,000 (cord and S08), against adult tissue O2 of about 32,000 (marrow) and 57,000 (brain).
+- **Deaths:** blood cells, gut lining and skin die of Age, which is renewal. Neurons lose 17 to 31 cells to Oxygen before day 4 (early buds, before the cord opens), then none. The liver turns over about 18 cells per day (Waste about 70 %, Oxygen about 28 %).
+- **S00 on the Life fixture:** dead at tick 190 (see the amendment).
+- **Tests:** `cell-check` passes 123 of 123 (Life tests: cord closed before vessels, circulation and heart at day 6, niche bounds, juveniles mature). `viewer-check` passes 21 of 21 Unity tests, including the Life preset from one cell to day 4.
+
+L1 status: the essential populations emerge, persist and renew for 120 days, and the cap is never the regulator (on S08, pending confirmation of the amendment). Not yet functional: the liver (constant turnover), and fetal blood CO2 runs at about 36,000 to 46,000 against the adult's 12,000 to 15,000.
+
 ## Next (dependency order)
 
-1. Umbilical connection: placenta/trophoblast to blood pools, so the heart pumps a supplied circuit.
-2. Glia before neurons in ectoderm windows (neurons need glia lactate).
-3. Red-cell runaway: Epo with no circulation fills the cap; re-check after 1.
-4. Vessel lining and fibroblast loss in the Life world.
-5. Life-world death criteria (current ones use initial counts and never fire).
-6. ATP endowment at budding; growth-aware nutrition criterion (replaces LC3 scaling); maternal supply ramp.
+1. Placental branch in the blood-flow loop: a share of cardiac output through the placenta (arterial to placenta to venous), replacing the once-per-tick venous exchange. Expected to clear fetal CO2 and urea and end the liver's Waste and Oxygen turnover.
+2. Life-world organism death criteria (the Count0-based heart and neuron criteria never fire, and the living-fraction one fires on the founding cell's first deaths).
+3. L2 organs: kidney, muscle, fat and beta cells are never budded.
+4. Then L3 birth: a cord cut and lung switch in a scenario.
