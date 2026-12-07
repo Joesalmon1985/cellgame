@@ -38,3 +38,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 - 7 Dec: E06 spontaneous mutation (specialist) run, 4 arms x 20 seeds; results in EVOLUTION.md.
 - 7 Dec: E06 long (120 days, high mutation): 16/20 organisms die (heart), 0/20 controls; EVOLUTION.md.
 - 7 Dec: evo series now records arterial fatty acid, stored fat, heart cells/FA/ATP and heart deaths by cause; E06 death traced to fat reserve exhaustion -> heart Energy death.
+- 7 Dec: PAUSED by owner at 14d6b2d (cell-check 112/112). Resume from docs/cellular/EVOLUTION.md 'Next three tasks' (owner to choose E04 scarcity or E05 enforcement). G/H WIP branches cell/fix-fuel, cell/fix-blood still unmerged.
