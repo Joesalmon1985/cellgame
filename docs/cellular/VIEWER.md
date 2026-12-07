@@ -4,6 +4,15 @@ Owner brief, 7 Dec 2026: watch the cellular simulation in Unity as an entirely o
 
 This is the only viewer document. Agents add results to the checklist and the Results section; they do not create other documents.
 
+## How to watch
+
+1. Either open `Viewer/` in Unity 6000.3.28f1, open `Assets/CellView/Scenes/Viewer.unity` and press Play, or build the player (`AgentScripts/viewer-check.ps1 -Build`, or the editor menu CellView > Build Windows player) and run `Viewer/Builds/Windows/CellViewer.exe`. Run `AgentScripts/viewer-sync.ps1` first if `Viewer/Assets/Plugins/CellSim/Cell.Sim.dll` is missing.
+2. The experiment menu opens first. The default is **"One free rider in the gut", preset E03-spec0-single, seed 6**: one purple, striped gut lining cell that never exports nutrients among 29 green ones. Press Start.
+3. The camera starts on the gut. Press 4 or 5 for speed (60 or 240 ticks per second), 6 for the maximum, or J (next day) and K (next event) to jump ahead. A 30-day run takes about 20 seconds at the maximum.
+4. What to look for: purple creatures multiply along the gut's capillary ring until no green one is left (day 8 to 9 in seed 6). Nothing visible happens to the gut itself, because the free riders thrive. Then watch the left panel: stored fat falls (chart line), the organism's mood turns uneasy and distressed, and around day 22 the fat tissue and the brain collapse, their ground goes pale and barren, their faces despair, and the organism dies (all neurons dead).
+5. Keys: Space pause, N step, 1-6 speed, J next day, K next event, V / B overlay (type, lineage, specialist gene, crowd_sense gene, age, children, reserves, worst need, damage), H organ faces, G left panel (organism, charts, legend, timeline), M experiment menu, L biological or alien-world names, click a creature (C follows it) or the ground or face of an organ for its tissue panel, Escape clears, WASD / drag pan, wheel zoom, Q/E and right-drag rotate, O overview. Timeline entries are clickable and move the camera there.
+6. Other good runs: E02-spec0 seed 1 (half the gut are free riders: takeover by day 3, death about day 18), E06-high seed 1 with the specialist-gene overlay (spontaneous mutation: the gut slides from green to amber and red over 30 days; the heart dies on day 88 when the fat runs out), E01-neutral (pure drift).
+
 ## 1. Decisions (coordinator, 7 Dec)
 
 | # | Decision | Reason |
@@ -97,7 +106,7 @@ V2 resource particles and fluid flow in the channels; V4 full observer interface
 - [x] A1 observer  - [x] A2 EvoSetup  - [x] A3 Unity DLL project and sync  - [x] A4 tests  - [x] A5 guard, ignore, CLAUDE.md
 - [x] B1 project  - [x] B2 SimHost  - [x] B3 layout  - [x] B4 landscape  - [x] B5 population  - [x] B6 camera  - [x] B7 check script and tests
 - [x] C1 kit and anatomy table  - [x] C2 renderer  - [x] C3 state-driven anatomy  - [x] C4 action animation  - [x] C5 selection and panel  - [x] C6 terminology
-- [ ] D1 experiment selection  - [ ] D2 overlays  - [ ] D3 tissue panel  - [ ] D4 organism panel and timeline  - [ ] D5 landscape vitality  - [ ] D6 build and figures
+- [x] D1 experiment selection  - [x] D2 overlays  - [x] D3 tissue panel  - [x] D4 organism panel and timeline  - [x] D5 landscape vitality  - [x] D6 build and figures
 
 ## 5. Results
 
@@ -134,3 +143,93 @@ V2 resource particles and fluid flow in the channels; V4 full observer interface
 - Verified: `AgentScripts/viewer-check.ps1` VIEWER CHECK PASSED (14 EditMode tests: the 7 earlier plus 7 in `CreatureTests.cs`: anatomy row and mesh budget for every registry type, terminology both names, living instances = `World.Live` with corpses separate, panel content = kernel for M0-reference and E06-high (inventory, age, lifespan, lineage, clone, genes, parent uid, last rule, children, damage, mood), sac inflation monotonic in O2, wellbeing monotonic as each need falls past critical with the right worst need and Distressed, worst need consistent with the kernel's own critical checks on live cells over 480 ticks; the no-writes scan covers the new files). Capture adds `organ_gut/marrow/lung/brain/liver/skin.png`, `channel_arterial/venous.png`, `live_marrow.png`, `live_gut.png`, `lineup_adult.png` (+ `_1`, `_2` close halves, order in `lineup_adult.txt`), `faces_Skin.png` (9 states, `faces.txt`), `faces_closeup.png`, `panel.txt` (panel text, both namings). Screenshots were looked at and iterated.
 - Figures (editor, this machine, day 1, 3,169 creatures): visual update (Animate + Fill) mean 3.7 ms, max 4.0 ms (B's blobs: 1.5 ms); 21 batches; live play-through 60 frames at 15 ticks/s: per frame on average 430 metabolise, 116 absorb, 29 synthesise, 11 transport, 6 move, 5 connect, 4.5 store, 1 signal animations running, up to 10 corpses. Moods at day 1: content 3,166, uneasy 3 (skeletal muscle, waste: CO2/lactate nearing critical), distressed 0. Red cells: arterial trunk mean `Inv[O2]` 397.8 (273 cells), venous 340.2 (104 cells), design fill 360; mean sac inflation 0.87 vs 0.66.
 - Not done or uncertain: facing is set per instance on the CPU (matrix), not in the vertex shader; the IMGUI panel is not captured as an image (text in `panel.txt`); the scripted pick in the capture lands on a creature near the aimed one in a crowded channel (panel shows the creature actually picked); red cells sometimes queue in single file along trunk branches (B's motion paths); swimmers sit at the fluid surface since the fluid is opaque; no frame rate measured in a real Play-mode window or a player; action animations were checked by counts and stills, not watched in motion.
+
+### Agent D: V3 Darwinian slice (7 Dec)
+
+- New files in `Viewer/Assets/CellView/`:
+  - `Experiments.cs`: default E03-spec0-single seed 6, plain titles and descriptions for every preset.
+  - `Chronicle.cs`: hourly samples; per-compartment births and deaths by cause; timeline with these events:
+    - start
+    - first variant birth
+    - mutations
+    - fixation and loss
+    - population below half of design, and recovery
+    - first distress
+    - death waves
+    - organism death and cause
+  - `RegionCondition.cs` (`RegionCondition.Judge`, `OrganismCondition.Judge`): plain functions giving Thriving / Crowded / Strained / Declining / Failing / Barren, vitality, crowding, damage and a face mood. Inputs: residents against design, the weakest type's share of its design, wellbeing, `PoolSig` crowding and damage, and activity.
+  - `Overlays.cs`: `CreatureOverlay : ICreatureOverlay`, with legend and lineage pattern (green plain, purple stripes, others spots).
+  - `TissuePanel.cs`: tissue and organism panels, built as plain functions.
+  - `Charts.cs`: lineage stacked area, populations against start, and blood levels with stored fat.
+  - `LivingLandscape.cs`: per-region shader globals and organ faces. The heart beats with `PumpWorkPrev`, the lung breathes with `BreathWorkPrev`, and the organism face sits by the outline.
+  - `Editor/DarwinCapture.cs`, `Editor/ViewerBuild.cs`, `Tests/DarwinTests.cs` (6 tests).
+- Changed files:
+  - `SimHost`: Chronicle, plus fast-forward to the next day or next event, which then pauses.
+  - `ViewerApp`: Restart keeps the layout; region picking from the ray.
+  - `CreatureRenderer`: `Rebind`; screen-space `Pick` (smallest angle to the ray).
+  - `CreaturePopulation`: red cells spread across the channel width.
+  - `Landscape`: terrain uv0/uv1 carry the two strongest regions.
+  - Flesh and creature shaders.
+  - `ViewerBehaviour`: menu, two-row bar, left and right panels, player smoke `-cellview-shot`.
+  - Scene default E03-spec0-single seed 6.
+  - `viewer-check.ps1`: Darwinian capture step and `-Build` step.
+  - `GraphicsSettings.asset` `m_InstancingStripping: 2`. Without it the player drew no creatures or faces, because instancing variants were stripped.
+- Keys and menus: listed under How to watch above (M menu, J/K forward, V/B overlay, H faces, G left panel, region click).
+- Default run, kernel counts of gut lining (green / purple):
+
+  | Day | Green | Purple |
+  |---|---|---|
+  | 0 | 29 | 1 |
+  | 2 | 22 | 8 |
+  | 4 | 8 | 22 |
+  | 6 | 6 | 25 |
+  | 8 | 4 | 29 |
+  | 10 | 0 | 32 |
+
+  - Fixation is logged at tick 12180 (8d 11h), equal to `cell-run evo` seed 6.
+  - Stored fat: 68% at day 10, 44% at day 14, 21% at day 18, 5% at day 21.
+  - Death at tick 32143, cause all neurons dead.
+- Seeds tried with `cell-run evo`:
+  - E03 specialist 0, seeds 1 to 8:
+    - fixed in 6 seeds, between ticks 12180 and 23760; organism death between ticks 32143 and 38798
+    - lost at tick 60 in seeds 4 and 7
+  - Seed 6 was chosen as the fastest fixation.
+- Other captured runs:
+  - E02-spec0 seed 1:
+    - gut lining green / purple 15/15, then 10/21 at day 1, then 0/33 at day 3
+    - death at tick 25920 (neurons)
+  - E06-high seed 1:
+    - mean specialist gene 790 at day 5, 265 at day 15, 236 at day 30, 125 at day 85
+    - death at tick 126600 (heart muscle)
+  - E05-crowd500-single seed 1, 3 days:
+    - gut 82 / 40, Crowded (crowding 1.00); marrow briefly Crowded at day 1
+    - gut ground visibly swollen and lumpy
+- Verified:
+  - `AgentScripts/viewer-check.ps1 -Build`: VIEWER CHECK PASSED in 154 s.
+    - 20 of 20 EditMode tests, including the 6 new ones:
+      - overlay colour is a pure function of kernel values
+      - tissue panel numbers equal the kernel
+      - fixation, loss and death in the timeline agree with the kernel
+      - region condition falls with population and wellbeing
+      - restart with the same preset and seed reproduces the day hash
+      - fast-forward stops at the next day and the next event
+    - Capture and play-mode smoke pass.
+    - Darwinian capture of the 4 runs above writes `out/viewer/darwin/`: per-day gut and overview images, frame text, faces, charts, panels and timelines.
+    - The build succeeds.
+    - Player smoke: the player is run in batchmode with no window. It renders a shot and checks that a creatures-only render is not empty (1.36% of pixels lit), then reports PLAYER SHOT PASS.
+  - `cell-check.ps1`: CELL CHECK PASSED, 117 of 117 tests, guard ok.
+  - The images were looked at and iterated.
+- Figures (this machine):
+  - Editor, 3,083 creatures with the lineage overlay:
+    - visual update (animation, fill, landscape and faces) mean 3.90 ms, max 5.13 ms
+    - maximum speed with creatures drawn: 2,175 ticks/s at 74.8 frames/s, render 1.2 ms per frame (a 30-day run takes about 20 s)
+  - Player (D3D12, batchmode): 2,664 ticks/s at 81.2 frames/s, visual update mean 3.62 ms.
+  - Build: 89.8 MB.
+- Not done or uncertain:
+  - The IMGUI panels are not captured as images (text in `*_panels.txt`).
+  - The player was never run in a window and no human has watched it.
+  - Faces are cartoonish.
+  - In the default run the gut stays "Thriving", because free riders thrive; this matches the kernel.
+  - Crowding has only been shown in E05.
+  - In the capture, organ faces can overlap creatures at some camera angles.
+  - Timeline thresholds (distress, death wave) are viewer heuristics, not kernel facts.
