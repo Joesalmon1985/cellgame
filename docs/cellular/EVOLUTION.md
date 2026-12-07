@@ -99,8 +99,12 @@ Because 1000 is the upper bound, mutation alone pushes the mean down. The contro
 8. **The organism dies in 16 of 20 mutating bodies, and in none of the 20 controls.** Deaths fall between day 72 and day 120 (median about day 91). In 15 of them all the heart muscle dies; in the other, too few cells are left alive.
    - The gene plateaus at about 200-250 from day 30. It does not run down to 0 before death: one to two days before death the mean is 57-252, the same range as the 4 survivors.
    - Exports per cell-hour in the last 5 days before death (5.8-11.0) overlap the survivors' (11.4-13.7) but are lower on average.
-   - So a long, moderate shortfall of gut export kills the body, not a final collapse. Arterial glucose and amino acids stay high throughout, so the shortage that reaches the heart is probably something else the gut exports, most likely fatty acids, the heart's main fuel. The series does not record fatty acids, so this path is not shown.
-   - In both arms arterial amino acid rises several hundredfold over the run. That is a property of the reference body, not of evolution, and should be looked at separately.
+   - **Traced cause (rerun with fatty acids, fat stores and heart state recorded; same 16 deaths):** every heart muscle death is from Energy (31 cells, all seeds). The path is fat:
+     - Body stored fat falls from 20.0 M to 15.5 M at day 30, 7.5 M at day 60 and 1.8 M at day 90 in the mutating arm. In the control it falls only to 17.5 M by day 90.
+     - Arterial fatty acid in the mutating arm peaks near day 10, then falls (37 k at day 30, 13 k at day 90). In the control it keeps rising (241 k at day 90).
+     - In the traced seeds (1, 2, 10, 13) stored fat reaches 0, then within a day or two arterial fatty acid drops to about 1 k and the heart's own fatty acid to near 0. Heart ATP falls and the heart dies, although glucose is still present.
+     - So the gut's reduced fatty-acid export is covered for weeks by the fat reserve, and the body dies when the reserve runs out. The heart dies first because it runs on fatty acids.
+   - In both arms arterial amino acid rises several hundredfold over the run, and in the control arterial fatty acid rises about 170-fold while stored fat still slowly falls. That is a property of the reference body, not of evolution, and should be looked at separately.
 
 ### Evidence for and against selection favouring cooperation
 **Against, in this tissue:**
@@ -119,10 +123,10 @@ Survival of cooperation will need either a local mechanism that ties a cell's re
 - The gut lining ages as a cohort and its mothers keep their age at division (J1). That shapes drift and may favour whichever lineage holds more material when a cohort dies.
 - The cost of exporting arises from rule order and the one-action-per-tick rule. A different rule order could change its size.
 - No immune surveillance or apoptosis acts on gut cells. E05 so far tests only the crowding gene.
-- E06 mutates only `specialist`, and used two mutation settings (only the high one ran 120 days). The path from gut to heart death is not traced. The high setting (30 % of divisions, steps up to 300) is far above any biological rate; it compresses time, it is not realistic.
+- E06 mutates only `specialist`, and used two mutation settings (only the high one ran 120 days). The gut-to-heart path was traced in four seeds in detail and by arm means otherwise. The high setting (30 % of divisions, steps up to 300) is far above any biological rate; it compresses time, it is not realistic.
 - The run summaries' "B lost in 20" line is an artefact for E06, where no B cells exist at the start; use the gene table above.
 
 ## Next three tasks
-1. **Trace the E06 death:** record fatty acids (and heart deaths by cause) in the evo series, to confirm which gut export the heart is missing.
-2. **E04:** repeat E02-E03 under scarcity (S02 fasting) and with a second dividing tissue (skin or marrow progenitors), to see whether conditions change which strategy wins.
-3. **E05:** add one physically grounded local enforcement mechanism, and test whether it stops the specialist-0 invasion and the E06 decline without arbitrary penalties. Candidates are apoptosis on a cell's own hoarded stock, or phagocyte surveillance of cells over a body threshold.
+1. **E04:** repeat E02-E03 under scarcity (S02 fasting) and with a second dividing tissue (skin or marrow progenitors), to see whether conditions change which strategy wins.
+2. **E05:** add one physically grounded local enforcement mechanism, and test whether it stops the specialist-0 invasion and the E06 decline without arbitrary penalties. Candidates are apoptosis on a cell's own hoarded stock, or phagocyte surveillance of cells over a body threshold.
+3. **Reference body check:** find out why arterial amino and fatty acids accumulate in the healthy adult while fat cells do not refill (fat cells are not storing the surplus). This affects how long any body can survive an export shortfall.

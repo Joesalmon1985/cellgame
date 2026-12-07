@@ -15,12 +15,12 @@ namespace Cell.Run
     /// Nothing selects winners: lineage counts change only by the cells' own divisions and deaths.</summary>
     static class Evo
     {
-        sealed class Row { public int Tick; public int[] N = new int[2]; public long[] Births = new long[2], Deaths = new long[2], SpecDone = new long[2], SpecSkip = new long[2]; public int[] MeanGene = new int[Gene.Count * 2]; public long ArtGlucose, ArtAmino, BodyWater; public int Live; public bool Dead; }
+        sealed class Row { public int Tick; public int[] N = new int[2]; public long[] Births = new long[2], Deaths = new long[2], SpecDone = new long[2], SpecSkip = new long[2]; public int[] MeanGene = new int[Gene.Count * 2]; public long ArtGlucose, ArtAmino, ArtFatty, BodyWater, StoredFat, HeartFA, HeartATP; public int HeartN; public int Live; public bool Dead; }
 
         sealed class Result
         {
             public ulong Seed; public List<Row> Rows = new List<Row>(); public bool Dead; public int DeathTick = -1; public string DeathCause;
-            public int B0, N0, FixTick = -1, LossTick = -1; public long CapBlocked; public int Clones; public long[] DeathsByCause = new long[2 * CauseInfo.Count];
+            public int B0, N0, FixTick = -1, LossTick = -1; public long CapBlocked; public int Clones; public long[] DeathsByCause = new long[2 * CauseInfo.Count]; public int[] HeartDeaths = new int[CauseInfo.Count];
             public List<Clone> CloneTable;
         }
 
@@ -62,6 +62,7 @@ namespace Cell.Run
                 for (int c = 0; c < cells.Count; c++) w.SetCellStrategy(cells[c], c < nb ? 2 : 1, c < nb ? gB : refG);   // lineage 0 = untracked cells
                 r.B0 = nb; r.N0 = cells.Count;
                 int art = 3 * w.ArterialLocal;
+                int heart = Array.FindIndex(reg.TypeById, t => t != null && t.Name == "HeartMuscle");
                 void Sample()
                 {
                     var row = new Row { Tick = w.Tick, Live = w.Live, Dead = w.OrganismDead };
@@ -78,7 +79,13 @@ namespace Cell.Run
                         long d = 0; for (int c = 0; c < CauseInfo.Count; c++) d += w.LinDeaths[(l + 1) * CauseInfo.Count + c]; row.Deaths[l] = d;
                         for (int g = 0; g < Gene.Count; g++) row.MeanGene[l * Gene.Count + g] = row.N[l] > 0 ? (int)(sum[l * Gene.Count + g] / row.N[l]) : 0;
                     }
-                    row.ArtGlucose = w.Amount(art, S.Glucose); row.ArtAmino = w.Amount(art, S.AminoAcid);
+                    row.ArtGlucose = w.Amount(art, S.Glucose); row.ArtAmino = w.Amount(art, S.AminoAcid); row.ArtFatty = w.Amount(art, S.FattyAcid);
+                    for (int i = 0; i < w.High; i++)
+                    {
+                        if (!w.IsAlive(i)) continue;
+                        row.StoredFat += w.CellSlot(i, S.StoredFat);
+                        if (w.CType[i] == heart) { row.HeartN++; row.HeartFA += w.CellSlot(i, S.FattyAcid); row.HeartATP += w.CellSlot(i, S.ATP); }
+                    }
                     long water = 0; for (int p = 0; p < w.NP; p++) if (p % 3 != 2) water += w.Amount(p, S.Water); row.BodyWater = water;
                     r.Rows.Add(row);
                     if (r.FixTick < 0 && row.N[0] == 0 && row.N[1] > 0) r.FixTick = w.Tick;
@@ -88,7 +95,8 @@ namespace Cell.Run
                 for (int d = 0; d < days && !w.OrganismDead; d++)
                     for (int h = 0; h < 24; h++) { for (int m = 0; m < 60; m++) sim.StepTick(); Sample(); }
                 r.Dead = w.OrganismDead; r.DeathTick = w.DeathTick; r.DeathCause = w.DeathCause;
-                r.CapBlocked = w.CapBlocked.Sum(); r.Clones = w.Clones.Count; r.CloneTable = new List<Clone>(w.Clones);
+                r.CapBlocked = w.CapBlocked.Sum();
+                if (heart >= 0) for (int c = 0; c < CauseInfo.Count; c++) r.HeartDeaths[c] = w.Ledger.Deaths[heart * CauseInfo.Count + c]; r.Clones = w.Clones.Count; r.CloneTable = new List<Clone>(w.Clones);
                 for (int l = 0; l < 2; l++) for (int c = 0; c < CauseInfo.Count; c++) r.DeathsByCause[l * CauseInfo.Count + c] = w.LinDeaths[(l + 1) * CauseInfo.Count + c];
                 results[k] = r;
             });
@@ -101,12 +109,12 @@ namespace Cell.Run
         {
             var ts = new StringBuilder("seed,tick,n_A,n_B,births_A,births_B,deaths_A,deaths_B,spec_done_A,spec_done_B,spec_skip_A,spec_skip_B");
             for (int l = 0; l < 2; l++) foreach (var gn in Gene.Names) ts.Append(",mean_").Append(gn).Append(l == 0 ? "_A" : "_B");
-            ts.Append(",art_glucose,art_amino,body_water,live,organism_dead\n");
+            ts.Append(",art_glucose,art_amino,art_fatty,body_water,stored_fat,heart_n,heart_fa,heart_atp,live,organism_dead\n");
             foreach (var r in rs) foreach (var x in r.Rows)
             {
                 ts.Append($"{r.Seed},{x.Tick},{x.N[0]},{x.N[1]},{x.Births[0]},{x.Births[1]},{x.Deaths[0]},{x.Deaths[1]},{x.SpecDone[0]},{x.SpecDone[1]},{x.SpecSkip[0]},{x.SpecSkip[1]}");
                 foreach (var v in x.MeanGene) ts.Append(',').Append(v);
-                ts.Append($",{x.ArtGlucose},{x.ArtAmino},{x.BodyWater},{x.Live},{(x.Dead ? 1 : 0)}\n");
+                ts.Append($",{x.ArtGlucose},{x.ArtAmino},{x.ArtFatty},{x.BodyWater},{x.StoredFat},{x.HeartN},{x.HeartFA},{x.HeartATP},{x.Live},{(x.Dead ? 1 : 0)}\n");
             }
             File.WriteAllText(Path.Combine(dir, "series.csv"), ts.ToString());
             var cl = new StringBuilder("seed,clone,parent,lineage,born_tick," + string.Join(",", Gene.Names) + "\n");
@@ -142,6 +150,8 @@ namespace Cell.Run
                 md.Append(l == 0 ? "A: " : "; B: ");
                 for (int c = 1; c < CauseInfo.Count; c++) { long n = rs.Sum(r => r.DeathsByCause[l * CauseInfo.Count + c]); if (n > 0) md.Append(CauseInfo.Names[c]).Append('=').Append(n).Append(' '); }
             }
+            md.Append("\n\nHeart muscle deaths by cause, all seeds: ");
+            for (int c = 1; c < CauseInfo.Count; c++) { long n = rs.Sum(r => (long)r.HeartDeaths[c]); if (n > 0) md.Append(CauseInfo.Names[c]).Append('=').Append(n).Append(' '); }
             md.Append("\n\nFiles: series.csv (hourly per seed: lineage counts, cumulative births, deaths, specialist actions done and skipped, mean genes, arterial glucose and amino acid, body water), clones.csv (clone table: the family tree at mutation resolution).\n");
             File.WriteAllText(Path.Combine(dir, "summary.md"), md.ToString());
             Console.Write(md.ToString());

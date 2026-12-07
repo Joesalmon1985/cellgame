@@ -37,3 +37,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 13:22 | — | Darwinian phase (owner direction): V1 kernel, E01-E03 + E05 probe; results in EVOLUTION.md; G, H WIP saved unmerged | — (no sub-agents) | E06 mutation |
 - 7 Dec: E06 spontaneous mutation (specialist) run, 4 arms x 20 seeds; results in EVOLUTION.md.
 - 7 Dec: E06 long (120 days, high mutation): 16/20 organisms die (heart), 0/20 controls; EVOLUTION.md.
+- 7 Dec: evo series now records arterial fatty acid, stored fat, heart cells/FA/ATP and heart deaths by cause; E06 death traced to fat reserve exhaustion -> heart Energy death.
