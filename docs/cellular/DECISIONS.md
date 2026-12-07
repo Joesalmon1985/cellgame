@@ -40,3 +40,4 @@ Owner decisions D1 to D16 are in `MVP_PLAN.md` section 3. This file records the 
 | K25 | P1 | K | Placeholder generic cell upkeep 10 ATP/tick, metabolising glucose only; placeholder light cells do not age | The bench keeps 3,000 cells working for 30 days; labelled throughput only |
 | K26 | P1 | K | Rule order lesson: an always-true work rule (Contract) must come after rare upkeep rules (absorb when low, rebuild body) or the cell dies of nutrition | Observed in the placeholder pump; recorded for loop agents |
 | K27 | P1 | K | S04 0 % control: neurons dead within 30 ticks (plan: 10 minutes) | One circuit takes about 10 ticks (K7), so arterial O2 takes several ticks to clear; intent (death in minutes) kept |
+| R10 | P2 | M | P2 started at 09:15, about 1h50 ahead of the plan schedule; A, B, C given until 12:45 (P2 length 3.5 h as planned); later phases keep their lengths and shift earlier | K finished early |
