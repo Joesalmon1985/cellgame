@@ -180,7 +180,10 @@ namespace Cell.Tests.Water
         [Test]
         public void LowKidneyOxygenRaisesEpoAndRedCellProduction()
         {
-            var low = Run("lowKidneyO2", () => new WaterRun(1, setup: w => w.TestBoundaries.Add(new PoolClamp(w.BloodPool(Budget.CKidney), S.O2, 2 * w.PoolVol[w.BloodPool(Budget.CKidney)])), days: 1));
+            var low = Run("lowKidneyO2", () => new WaterRun(1, setup: w =>
+                // A11 (R14): red cells unload O2 to tissue directly, so a blood-pool clamp no longer sets kidney O2; the clamp holds
+                // the kidney tissue pool (what the tubules sense) at 2.5/vol, below the Epo threshold Budget.KidneyEpoO2Conc (3/vol)
+                w.TestBoundaries.Add(new PoolClamp(w.TissuePool(Budget.CKidney), S.O2, 5 * w.PoolVol[w.TissuePool(Budget.CKidney)] / 2)), days: 1));
             var r = Control;
             long epoLow = Max(low.MarrowEpo, 120), epoCtl = Max(r.MarrowEpo, 120);
             int redLow = WaterMeasure.Births(low.W, Budget.TRedCell);
