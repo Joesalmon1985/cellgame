@@ -29,6 +29,12 @@ namespace Cell.Run
             Directory.CreateDirectory(outDir);
             var reg = Registry.Default;
             var sim = EvoSetup.Make(reg, fixture, scen, seed, out var sc, out _);
+            // LC18: --load continues a saved world under the given scenario (events fire at absolute ticks, so a scenario that
+            // shares the saving run's events continues it exactly); --save-at D1,D2,... writes checkpoints at those day ends.
+            string loadPath = Program.Opt(o, "load", "");
+            if (loadPath.Length > 0) sim = new Simulation(Checkpoint.Load(reg, File.ReadAllBytes(loadPath)), sc);
+            var saveDays = new SortedSet<int>(Program.Opt(o, "save-at", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).Select(int.Parse));
+            string until = Program.Opt(o, "until", "");   // "event": stop at the end of the day of the first significant event
             var w = sim.W;
             var obs = Observer.Attach(w);
             EvoApplied applied = default; EvoPreset preset = null;
@@ -160,6 +166,12 @@ namespace Cell.Run
             var sw = Stopwatch.StartNew();
             int endTick = days * Budget.TicksPerDay; bool stoppedWall = false;
             series.WriteLine(Row()); Sample();
+            // LC18 significant events (streamed to events.csv): birth, an organ type gone or back, the first cap or space block,
+            // scenario challenges (injury, infection, removal), organism death.
+            var evW = new StreamWriter(Path.Combine(outDir, "events.csv")); evW.WriteLine("tick,day,event,detail");
+            var present = new bool[nT]; for (int t = 0; t < nT; t++) present[t] = w.CountByType[t] > 0;
+            bool wasCord = w.CordOpen; long capB = w.CapBlocked?.Sum() ?? 0; bool sigSeen = false, wasDead = w.OrganismDead;
+            void Ev(string kind, string detail) { evW.WriteLine($"{w.Tick},{Day(w.Tick)},{kind},\"{detail}\""); if (kind != "organ_formed") sigSeen = true; }
             while (w.Tick < endTick)
             {
                 sim.StepTick();
@@ -175,6 +187,20 @@ namespace Cell.Run
                     if (e.Kind != ObsKind.Death && e.Type >= 0 && e.Type < nT && firstSeen[e.Type] < 0) firstSeen[e.Type] = w.Tick;
                 }
                 obs.ClearEvents();
+                foreach (var e in sc.Events)
+                    if ((e.Kind == EvKind.Injury || e.Kind == EvKind.Pathogen || e.Kind == EvKind.Removal) && e.FiresAt(w.Tick - 1, 0)) Ev("challenge_" + e.Kind, "comp " + e.Comp);
+                if (wasCord && !w.CordOpen) { Ev("birth", "live " + w.Live); wasCord = false; }
+                for (int t = 0; t < nT; t++)
+                {
+                    bool now = w.CountByType[t] > 0;
+                    if (now != present[t] && (w.Tick % 60 == 0)) { Ev(now ? (w.Ledger.DeathsOf(t) > 0 ? "organ_back" : "organ_formed") : "organ_lost", names[t]); present[t] = now; }
+                }
+                long cb2 = w.CapBlocked?.Sum() ?? 0;
+                if (capB == 0 && cb2 > 0) Ev("cap_blocked", "first"); capB = cb2;
+                if (!wasDead && w.OrganismDead) { Ev("organism_death", w.DeathCause); wasDead = true; }
+                if (w.Tick % Budget.TicksPerDay == 0 && saveDays.Contains(w.Tick / Budget.TicksPerDay))
+                { File.WriteAllBytes(Path.Combine(outDir, $"ckpt-d{w.Tick / Budget.TicksPerDay}.bin"), Checkpoint.Save(w)); Ev("checkpoint", $"ckpt-d{w.Tick / Budget.TicksPerDay}.bin"); }
+                if (until == "event" && sigSeen && w.Tick % Budget.TicksPerDay == 0) break;
                 if (w.Tick % 60 == 0) { ring.Enqueue(Row()); while (ring.Count > ringHours) ring.Dequeue(); }
                 if (w.Tick % sample == 0) { series.WriteLine(Row()); Sample(); }
                 if (w.Tick % (Budget.TicksPerDay * 365) == 0) { series.Flush(); pop.Flush(); evoW?.Flush(); Console.WriteLine($"[{outDir}] day {w.Tick / 1440} live {w.Live} wall {sw.Elapsed.TotalMinutes:F1} min"); }
@@ -182,7 +208,7 @@ namespace Cell.Run
                 if (maxWallMin > 0 && sw.Elapsed.TotalMinutes > maxWallMin && w.Tick % Budget.TicksPerDay == 0) { stoppedWall = true; break; }
             }
             if (w.Tick % sample != 0) { series.WriteLine(Row()); Sample(); }
-            series.Close(); pop.Close(); evoW?.Close(); poolW?.Close(); typeW?.Close();
+            evW.Close(); series.Close(); pop.Close(); evoW?.Close(); poolW?.Close(); typeW?.Close();
             if (w.OrganismDead) File.WriteAllText(Path.Combine(outDir, "failure.csv"), head + "\n" + string.Join("\n", ring) + "\n");
             if (diff.Count > 0) File.WriteAllText(Path.Combine(outDir, "differentiation.csv"), "from,to,count,first_tick,first_day\n" + string.Concat(diff.Select(kv => $"{names[kv.Key.Item1]},{names[kv.Key.Item2]},{kv.Value.n},{kv.Value.first},{Day(kv.Value.first)}\n")));
             File.WriteAllText(Path.Combine(outDir, "milestones.csv"), "type,first_present_tick,first_present_day,count_start,count_end,births,deaths\n" +

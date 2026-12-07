@@ -142,6 +142,7 @@ namespace Cell.Sim
             long a = (long)Inv[i * CS + S.BodyAA] * 1000 / tBodyAA[t], f = (long)Inv[i * CS + S.BodyFA] * 1000 / tBodyFA[t];
             return (int)Math.Min(a, f);
         }
+        public bool HasRole(int t, Role r) => (tRole[t] & (int)r) != 0;
         public int CountRole(Role r)
         {
             int n = 0;

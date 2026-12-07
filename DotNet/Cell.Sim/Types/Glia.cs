@@ -14,6 +14,8 @@ namespace Cell.Sim.Types
             t.Name = "Glia"; t.Roles = Role.None;
             t.Rule(R.GliaMetabGlucose).Rule(Cell.Sim.Rules.IntegrationRules.GliaMetabLactate).Rule(R.GliaAbsorbGlucose).Rule(Cell.Sim.Rules.IntegrationRules.GliaAbsorbLactate).Rule(R.GliaExportLactate).Rule(R.GliaGlycolysis).Rule(R.GliaAbsorbAmino)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA);
+            // LC18 (Life world): fatty acid for the body before building it
+            foreach (var r in t.Rules) { if (r.RuleId == C.MaintainBodyFA) t.LifeRule(Cell.Sim.Rules.EmbryoRules.LifeBodyFatty); t.LifeRules.Add(r); }
         }
     }
 }

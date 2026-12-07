@@ -15,6 +15,8 @@ namespace Cell.Sim.Types
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.BetaSecreteInsulin).Rule(R.BetaSecreteMid).Rule(R.BetaSecreteBasal).Rule(R.BetaSecreteTrickle)
              .Rule(R.BetaTopUp);
+            // LC18 (Life world): fatty acid for the body before building it
+            foreach (var r in t.Rules) { if (r.RuleId == C.MaintainBodyFA) t.LifeRule(Cell.Sim.Rules.EmbryoRules.LifeBodyFatty); t.LifeRules.Add(r); }
         }
     }
 }

@@ -50,7 +50,7 @@ namespace Cell.Sim.Rules
         /// <summary>LC17 (Life world only): fat cells read Fed/Unfed against Budget.LifeFatInsulinFed (the adult threshold, 500, is never
         /// reached in fat tissue, so the adult fixture never stores fat); the liver deaminates surplus amino acids (to glucose and urea)
         /// whenever its tissue holds more than Budget.LifeAminoExcessConc, not only in fasting.</summary>
-        public const int LifeFatLipolysis = 277, LifeFatExportFatty = 278, LifeFatStore = 279, LifeFatTakeFatty = 280, LifeLiverDeaminate = 281;
+        public const int LifeFatLipolysis = 277, LifeFatExportFatty = 278, LifeFatStore = 279, LifeFatTakeFatty = 280, LifeLiverDeaminate = 281, LifeFatKeepReserve = 282;
         public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
         public const int LiverReleaseGlycogenFast = 289, LiverReleaseGlycogenCounter = 290, BetaSecreteMid = 275, BetaSecreteTrickle = 276;
 
@@ -172,7 +172,11 @@ namespace Cell.Sim.Rules
               t.Add(Recipe(LifeFatStore, "LifeFatStore", Budget.RFatStore, 20, fed, Cond.Lt(Op.CellSlot, S.StoredFat, Budget.LifeFatCellCap)));
               // the uptake is limited by the cell's own free fatty acid (the adult rule has no limit: the first cells in the pass took
               // the whole pool every tick and a few cells held all the fat, the rest none)
-              t.Add(Take(LifeFatTakeFatty, "LifeFatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, fed, Cond.Lt(Op.CellSlot, S.FattyAcid, 300))); }
+              t.Add(Take(LifeFatTakeFatty, "LifeFatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, fed, Cond.Lt(Op.CellSlot, S.FattyAcid, 300)));
+              // LC19: unfed, a fat cell below its own reserve holds (no lipolysis, no export) and lives on that reserve (its own
+              // lipolysis and burning come first); the next cells in the pass release instead. Without it the first cells in every
+              // pass released until empty and starved (18-20 of 25 fat cells dead by day 500).
+              t.Add(new Rule { Id = LifeFatKeepReserve, Name = "LifeFatKeepReserve", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.OwnPool, Quantum = 0, Conds = new[] { unfed, Cond.Lt(Op.CellSlot, S.StoredFat, Budget.LifeFatCellReserve) } }); }
             t.Add(Recipe(LifeLiverDeaminate, "LifeLiverDeaminate", Budget.RGluconeoAmino, 100, Cond.Ge(Op.PoolConc, S.AminoAcid, Budget.LifeAminoExcessConc), Cond.Ge(Op.CellSlot, S.AminoAcid, 200)));
             t.Add(Take(FatTakeGlucose, "FatTakeGlucose", S.Glucose, Target.OwnPool, 10, 1, Cond.Lt(Op.CellSlot, S.Glucose, 5), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
 

@@ -19,6 +19,7 @@ namespace Cell.Sim.Types
             foreach (var r in t.Rules)
             {
                 int id = r.RuleId;
+                if (id == R.FatLipolysis) t.LifeRule(R.LifeFatKeepReserve);   // LC19
                 t.LifeRule(id == R.FatLipolysis ? R.LifeFatLipolysis : id == R.FatExportFatty ? R.LifeFatExportFatty : id == R.FatStore ? R.LifeFatStore : id == R.FatTakeFatty ? R.LifeFatTakeFatty : id, r.Quantum);
             }
         }

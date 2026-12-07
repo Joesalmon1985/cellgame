@@ -29,7 +29,7 @@ namespace Cell.Sim.Rules
             LifeTrophoDivide = 576, LifeTrophoGrowAA = 577, LifeTrophoGrowFA = 578,
             LifeAngioLowO2 = 572, LifeAngioLowGlucose = 573, LifeCardioLowO2 = 574, LifeCardioLowGlucose = 575,
             LifeEctoGlia = 543, LifeEctoNeuron = 544, LifeEctoSkin = 545,
-            LifeMesoKidney = 546, LifeMesoMuscle = 547, LifeMesoFat = 548, LifeEndoBeta = 564, LifeGermDivide = 549;
+            LifeMesoKidney = 546, LifeMesoMuscle = 547, LifeMesoFat = 548, LifeEndoBeta = 564, LifeGermDivide = 549, LifeBodyFatty = 565;
         public const int EndoAlveolar = 560, EndoGut = 561, EndoLiver = 562, EndoAlveolarLate = 563;
 
         static Cond[] Window(int lo, int hi) => hi > 0 ? new[] { Cond.Ge(Op.Age, 0, lo), Cond.Lt(Op.Age, 0, hi) } : new[] { Cond.Ge(Op.Age, 0, lo) };
@@ -48,6 +48,9 @@ namespace Cell.Sim.Rules
             // LC17 (Life world): germ-layer progenitors divide only while young (Divide itself requires two bodies), so a layer cannot
             // re-expand once its founders age; with their finite lifespan (Budget.LifeGermLifespan) the layers end after organogenesis.
             t.Add(new Rule { Id = LifeGermDivide, Name = "LifeGermDivide", Fn = Fn.Divide, AtpCost = Budget.EmbryoDivideCost, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, roomy), Cond.Lt(Op.Age, 0, Budget.LifeGermDivideAge) } });
+            // LC18 maturation (Life world): a cell born small takes fatty acid for its membranes until its body reaches design. Neurons,
+            // glia and beta cells have no fatty-acid uptake of their own (adult fixture cells start at design and never need one).
+            t.Add(new Rule { Id = LifeBodyFatty, Name = "LifeBodyFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 20, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 10), Cond.Lt(Op.BodyPermille, 2, 1000) } });
             t.Add(new Rule { Id = TrophoDivide, Name = "TrophoDivide", Fn = Fn.Divide, AtpCost = Budget.EmbryoDivideCost, Conds = new[] { Cond.Ge(Op.BodyPermille, 0, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.TrophoCrowding) } });
             // An explicit "do nothing this tick" (a zero Signal): a cell with two bodies waits for the ATP to divide instead of acting on later rules.
             t.Add(new Rule { Id = HoldToDivide, Name = "HoldToDivide", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.OwnPool, Quantum = 0, Conds = new[] { Cond.Ge(Op.BodyPermille, 0, 2000), Cond.Lt(Op.PoolSignal, Sig.Crowding, roomy) } });

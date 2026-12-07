@@ -102,6 +102,18 @@ namespace Cell.Sim
         public const int LifeRedO2Conc = 14000;
         /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
         /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
+        /// <summary>LC19: stored fat a Life fat cell keeps for itself when unfed (its upkeep is 35 ATP a tick).</summary>
+        public const int LifeFatCellReserve = 40000;
+        /// <summary>LC19 appetite: an ad-libitum meal is eaten at this permille of its fuels with no stored fat, falling linearly to
+        /// LifeAppetiteFullPermille when every fat cell holds LifeFatCellCap. Measured (diet sweep, seeds 1-6, from birth): at a
+        /// fixed 1000 fat fills and fatty acid then accumulates in the blood (and 2 of 6 seeds lose their kidneys at glucose about
+        /// 42,000); at 800 fat drains in every seed; at 500 to 700 every seed dies of heart loss when fat runs out.</summary>
+        public const int LifeAppetiteEmptyPermille = 1500, LifeAppetiteFullPermille = 700;
+        /// <summary>LC19: the Life-world postnatal diet, permille of the adult S01 diet (glucose, amino acid, fatty acid; minerals and
+        /// water unchanged). Placeholder 1000 until measured.</summary>
+        public const int LifeDietPermille = 1000;
+        /// <summary>LC19: the adult challenge day of S10-S15 (the body reached its design cells and bodies by about day 45).</summary>
+        public const int LifeChallengeDay = 200;
         public const int LifeBirthDay = 40;
         /// <summary>LC17 (Life world): fat-cell Fed level of the Insulin signal in fat tissue. Measured (adult fixture, S01): fat tissue
         /// insulin peaks at 330-430 after meals and falls to 10-40 between them, so the adult Fed level (FuelInsulinFed, 500) is never

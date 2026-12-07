@@ -357,7 +357,7 @@ namespace Cell.Sim
                 int cb = t * 8;
                 if (energyCrit || (tCrit[cb] > 0 && Inv[b + S.ATP] < tCrit[cb])) { first = Cause.Energy; dmg += Budget.DamagePerTick[(int)Cause.Energy]; }
                 int o2Crit = tCrit[cb + 1];
-                if (Graph == Graph.Life && CMature[i] == 0) o2Crit = (int)((long)o2Crit * JuvenileBirthPermille(t) / 1000);   // LC10: a small cell needs less O2
+                if (Graph == Graph.Life && (CMature[i] == 0 || CordOpen)) o2Crit = (int)((long)o2Crit * JuvenileBirthPermille(t) / 1000);   // LC10: a small cell needs less O2; LC18: so does every foetal cell (foetal O2 tension is low)
                 if (o2Crit > 0 && Inv[b + S.O2] < o2Crit) { if (first == 0) first = Cause.Oxygen; dmg += Budget.DamagePerTick[(int)Cause.Oxygen]; }
                 // LC10 (replaces LC3's blanket scaling): a juvenile is small, not wasting: until it first reaches its design body it
                 // starves only below NutCrit of its birth size; from then on, below NutCrit of the design, as in every other world.

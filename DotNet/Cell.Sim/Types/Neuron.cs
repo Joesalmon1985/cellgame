@@ -15,6 +15,8 @@ namespace Cell.Sim.Types
             t.Rule(R.NeuronMetabLactate).Rule(R.NeuronAbsorbLactate).Rule(R.NeuronAbsorbAmino).Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.NeuronRelayToHeart).Rule(R.NeuronRelayToLung).Rule(R.NeuronSenseLowO2).Rule(R.NeuronSenseHighCO2)
              .Rule(Cell.Sim.Rules.IntegrationRules.NeuronBreathTone);
+            // LC18 (Life world): fatty acid for the body before building it
+            foreach (var r in t.Rules) { if (r.RuleId == C.MaintainBodyFA) t.LifeRule(Cell.Sim.Rules.EmbryoRules.LifeBodyFatty); t.LifeRules.Add(r); }
         }
     }
 }

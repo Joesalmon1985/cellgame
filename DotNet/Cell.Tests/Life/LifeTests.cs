@@ -151,6 +151,24 @@ namespace Cell.Tests.Life
             Assert.That(w.CountByType[Budget.THeartMuscle], Is.GreaterThan(0), "heart alive");
             Assert.That(w.OrganismDead, Is.False, w.DeathCause);
             Assert.That(w.CheckLedgers().Balanced);
+            // LC18 maturation: neurons, glia and beta cells (born small, no fatty-acid uptake of their own) have grown their bodies;
+            // the fat organ formed and stores fat.
+            int small = 0, n = 0;
+            for (int i = 0; i < w.High; i++)
+                if (w.IsAlive(i) && (w.CType[i] == Budget.TNeuron || w.CType[i] == Budget.TGlia || w.CType[i] == Budget.TBetaCell)) { n++; if (w.CMature[i] == 0) small++; }
+            Assert.That(n, Is.GreaterThan(0));
+            Assert.That(small, Is.EqualTo(0), "every neuron, glia and beta cell at its designed body");
+            Assert.That(w.CountByType[Budget.TFatCell], Is.GreaterThan(0), "fat organ formed");
+            // LC19: the newborn eats to appetite, set by how full its fat cells are
+            int app = w.AppetitePermille();
+            Assert.That(app, Is.InRange(Budget.LifeAppetiteFullPermille, Budget.LifeAppetiteEmptyPermille));
+            Assert.That(app, Is.LessThan(Budget.LifeAppetiteEmptyPermille), "the newborn has stored fat");
+            // LC18 death criterion: with the germ layers ended, losing every neuron is irreversible: the organism dies
+            Assert.That(w.CountByType[Budget.TEctoderm] + w.CountByType[Budget.TMesoderm] + w.CountByType[Budget.TEndoderm], Is.EqualTo(0));
+            w.RemoveCells(Budget.TNeuron, -1, -1, Cause.Removed);
+            s.StepTick();
+            Assert.That(w.OrganismDead, w.DeathCause);
+            Assert.That(w.DeathCause, Is.EqualTo("all neurons dead"));
         }
 
         [Test]

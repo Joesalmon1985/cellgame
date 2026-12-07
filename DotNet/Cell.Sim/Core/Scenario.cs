@@ -91,7 +91,10 @@ namespace Cell.Sim
                 {
                     int lumen = w.FindExteriorPool(Iface.GutLumen);
                     if (lumen < 0) return;
-                    for (int s = 0; s < S.PoolCount; s++) if (e.Amounts[s] > 0) w.ExternalIn(Iface.GutLumen, lumen, s, e.Amounts[s]);
+                    // LC19: a meal eaten to appetite (Value 1, Life world) takes the fuels at the body's appetite (permille)
+                    int app = e.Kind == EvKind.Meal && e.Value == 1 && w.Graph == Graph.Life ? w.AppetitePermille() : 1000;
+                    for (int s = 0; s < S.PoolCount; s++)
+                        if (e.Amounts[s] > 0) w.ExternalIn(Iface.GutLumen, lumen, s, app != 1000 && (s == S.Glucose || s == S.AminoAcid || s == S.FattyAcid) ? e.Amounts[s] * app / 1000 : e.Amounts[s]);
                     return;
                 }
                 case EvKind.Maternal:
@@ -159,8 +162,10 @@ namespace Cell.Sim
                     case "pathogen": e = b.Pathogen(I("at"), I("comp"), I("load")); break;
                     case "exertion": e = b.Exertion(I("at"), I("every"), I("comp"), I("level"), I("duration"), I("until")); break;
                     case "removal": e = b.Removal(I("at"), I("type"), I("comp", -1), I("count", -1)); break;
+                    case "birth": e = b.Birth(I("at")); break;
                     default: throw new FormatException("unknown event " + kind);
                 }
+                if (kind == "meal" && kv.TryGetValue("adlib", out var adlib)) e.Value = (int)adlib;   // LC19: eaten to appetite
                 if (kind == "meal" || kind == "water" || kind == "maternal")
                     for (int s = 0; s < S.PoolCount; s++) if (kv.TryGetValue(S.Names[s], out var amt)) e.Amounts[s] = amt;
             }
@@ -170,6 +175,18 @@ namespace Cell.Sim
 
     public sealed partial class World
     {
+        /// <summary>LC19 appetite (Life world): the fat organ's fullness (stored fat over fat cells x Budget.LifeFatCellCap) sets how
+        /// much of an ad-libitum meal the body eats, from Budget.LifeAppetiteEmptyPermille (no fat) down to
+        /// Budget.LifeAppetiteFullPermille (full): the leptin signal of fat tissue, without a separate hormone.</summary>
+        public int AppetitePermille()
+        {
+            long fat = 0; int cells = 0;
+            for (int i = 0; i < High; i++) if (CAlive[i] != 0 && CType[i] == Budget.TFatCell) { cells++; fat += Inv[i * CS + S.StoredFat]; }
+            long cap = (long)cells * Budget.LifeFatCellCap;
+            long full = cap > 0 ? Math.Min(1000, fat * 1000 / cap) : 0;
+            return (int)(Budget.LifeAppetiteEmptyPermille - (Budget.LifeAppetiteEmptyPermille - Budget.LifeAppetiteFullPermille) * full / 1000);
+        }
+
         public int LocalOfCompSafe(int compId) => compId >= 0 && compId < LocalOfComp.Length ? LocalOfComp[compId] : -1;
 
         public int FindExteriorPool(Iface iface)
