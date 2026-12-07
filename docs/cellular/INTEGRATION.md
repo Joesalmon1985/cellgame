@@ -42,6 +42,10 @@ Wall time: 30 days, one body, about 7 s.
 - **C2 on the adult fails.** Liver glycogen (about 540k at fast start) is gone about 6 hours into the fast and arterial
   glucose reaches the critical band at about tick 2090; the organism dies. Red cells and the other obligate glucose
   users are not covered by the ketone stand-in or by Cori fast enough. Loop B's C2 passes only on its fixture.
+  `AdultFuelUseProbe` (S02, ticks 1600-1900): brain 580 glucose/tick, lung muscle 130, muscle 120, kidney 120, marrow 100,
+  gut 90; the liver releases about 1430/tick from glycogen. `LiverReleaseGlycogen` (Insulin low, no glucose gate) takes
+  every liver action while glycogen lasts, so `LiverKeto` (later in the order) starts only when glycogen is gone. Moving
+  `LiverKeto` ahead of the release (one attempt) broke loop B's tests and the adult's S01; reverted.
 - **C4a on the adult:** breathing +38 %, heart +53 %, but 3 of 12 neurons die at 60 % air. **C4b:** all neurons dead
   35 ticks after the change (limit 30).
 - **B2 blood lines:** platelets and phagocytes swing in progenitor cohorts (2-day period); red cells drift to about 90 %.
@@ -57,5 +61,5 @@ Wall time: 30 days, one body, about 7 s.
 ## Probes
 
 Explicit diagnostics in `Cell.Tests/Adult/`: `AdultProbe.Probe` (per-compartment state), `AdultCellProbe.CellTrace`,
-`AdultGlucoseProbe.GlucoseTrace`, `AdultEpoProbe.DefenseBleedEpo`. Environment variables are listed in each file;
+`AdultGlucoseProbe.GlucoseTrace`, `AdultEpoProbe.DefenseBleedEpo`, `AdultFuelUseProbe.FuelUse` (recipe net per compartment). Environment variables are listed in each file;
 output goes to `out/cell/adult/`.
