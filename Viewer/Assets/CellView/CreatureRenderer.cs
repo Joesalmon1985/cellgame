@@ -167,6 +167,7 @@ namespace CellView
         public int FarDrawn { get; private set; }
         public readonly int[] MoodCounts = new int[3];
         public readonly int[] WorstNeedCounts = new int[7];
+        public readonly int[] ActCounts = new int[16];   // running action animations by ActKind at the last fill
 
         public CreatureRenderer(World w)
         {
@@ -197,7 +198,7 @@ namespace CellView
         {
             for (int g = 0; g < groups.Length; g++) { used[g] = 0; var l = groups[g]; for (int i = 0; i < l.Count; i++) l[i].Count = 0; }
             InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0;
-            Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7);
+            Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7); Array.Clear(ActCounts, 0, ActCounts.Length);
         }
 
         /// <summary>Adds one instance (also used by the capture line-up sheets).</summary>
@@ -253,6 +254,7 @@ namespace CellView
                 // action and gait (Observer.LastFn / events via CreaturePopulation)
                 float prog = p.ActProgress(s);
                 ActKind act = prog >= 0f ? p.Act[s] : ActKind.None;
+                ActCounts[(int)act]++;
                 float moving = Mathf.Clamp01(p.Speed[s] / 2.5f);
                 look.P0.w = p.Phase[s];
                 look.P1 = new Vector4((float)act, prog, moving, s == SelectedSlot ? 1f : 0f);

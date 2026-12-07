@@ -128,6 +128,7 @@ namespace CellView.EditorTools
                 Shot(app, cam, rt, tex, Path.Combine(outDir, "channel_arterial.png"), v => v.LookAt(ch, 8f, 70f, 38f), fig, fails);
                 var vch = ChannelFocus(app, false);
                 Shot(app, cam, rt, tex, Path.Combine(outDir, "channel_venous.png"), v => v.LookAt(vch, 8f, 70f, 38f), fig, fails);
+                LiveFrames(app, cam, rt, tex, outDir, fig, fails);
                 Lineup(app, cam, rt, tex, outDir, fig, fails);
                 Faces(app, cam, rt, tex, outDir, fig, fails);
                 Panel(app, outDir, fig, fails);
@@ -153,6 +154,11 @@ namespace CellView.EditorTools
         {
             var inv = CultureInfo.InvariantCulture;
             var w = app.Host.W; var r = app.Renderer;
+ {
+                var sa = new StringBuilder("running action animations at the last fill:");
+                for (int k = 1; k < r.ActCounts.Length; k++) if (r.ActCounts[k] > 0) sa.Append(" " + (ActKind)k + " " + r.ActCounts[k] + ";");
+                fig.AppendLine(sa.ToString());
+            }
             fig.AppendLine("corpses drawn " + r.CorpsesDrawn + ", far-LOD instances " + r.FarDrawn + " (overview camera at last fill)");
             fig.AppendLine("moods (day-1 body): content " + r.MoodCounts[0] + ", uneasy " + r.MoodCounts[1] + ", distressed " + r.MoodCounts[2]);
             var sbn = new StringBuilder("worst need (comfort below 1):");
@@ -205,6 +211,31 @@ namespace CellView.EditorTools
             fig.AppendLine(sb.ToString());
             fig.AppendLine("largest near mesh " + maxNear + " vertices (budget " + CreatureKit.NearVertexBudget + "), largest far mesh " + maxFar + " (budget " + CreatureKit.FarVertexBudget + ")");
             if (maxNear > CreatureKit.NearVertexBudget || maxFar > CreatureKit.FarVertexBudget) fails.AppendLine("creature mesh over vertex budget");
+        }
+
+        /// <summary>Plays 60 frames at 15 ticks/s (kernel stepping through SimHost as in Play mode) so actions, births and deaths animate,
+        /// reports what was running, and shoots the gut and marrow mid-action.</summary>
+        static void LiveFrames(ViewerApp app, Camera cam, RenderTexture rt, Texture2D tex, string outDir, StringBuilder fig, StringBuilder fails)
+        {
+            var h = app.Host; h.Paused = false; h.SpeedIndex = Array.IndexOf(SimHost.Speeds, 15);
+            var r = app.Renderer;
+            var acts = new int[r.ActCounts.Length]; int corpses = 0, frames = 60; double ms = 0;
+            var f = TissueFocus(app, "Marrow");
+            app.View.LookAt(f, 13f, 25f, 40f);
+            for (int i = 0; i < frames; i++)
+            {
+                app.Frame(1f / 30f);        // steps the kernel (SimHost), syncs, animates, fills
+                ms += app.LastVisualMs;
+                for (int k = 0; k < acts.Length; k++) acts[k] += r.ActCounts[k];
+                corpses = Math.Max(corpses, r.CorpsesDrawn);
+            }
+            var sa = new StringBuilder("live 60 frames at 15 ticks/s (2 s, " + "ticks to " + h.Tick + "): mean visual update " + (ms / frames).ToString("0.00", CultureInfo.InvariantCulture) + " ms; mean running action animations per frame:");
+            for (int k = 1; k < acts.Length; k++) if (acts[k] > 0) sa.Append(" " + (ActKind)k + " " + (acts[k] / (float)frames).ToString("0.0", CultureInfo.InvariantCulture) + ";");
+            fig.AppendLine(sa.ToString());
+            fig.AppendLine("most corpses on screen during the live frames: " + corpses);
+            Shot(app, cam, rt, tex, Path.Combine(outDir, "live_marrow.png"), v => v.LookAt(f, 13f, 25f, 40f), fig, fails);
+            var g = TissueFocus(app, "Gut");
+            Shot(app, cam, rt, tex, Path.Combine(outDir, "live_gut.png"), v => v.LookAt(g, 11f, -30f, 38f), fig, fails);
         }
 
         static Vector3 TissueFocus(ViewerApp app, string organ)
@@ -284,7 +315,7 @@ namespace CellView.EditorTools
             }
             r.EndFrame();
             File.WriteAllText(Path.Combine(outDir, "lineup_adult.txt"), txt.ToString());
-            RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "lineup_adult.png"), origin + new Vector3(0, 1.9f, -23f), origin + new Vector3(0, 1.2f, 0), 60f, fig, fails);
+            RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "lineup_adult.png"), origin + new Vector3(0, 1.8f, -19.5f), origin + new Vector3(0, 1.2f, 0), 60f, fig, fails);
             // close half-sheets so faces and anatomy read at full size
             for (int half = 0; half < 2; half++)
             {
@@ -319,6 +350,7 @@ namespace CellView.EditorTools
                 case 7: v.CO2 = lv.CO2Crit * 3 / 2; break;                                  // waste: queasy, green
                 case 8: damage = 400; v.DamageSignal = lv.IntegrityCrit * 3 / 2; break;      // integrity: wincing, limping
             }
+            v.Damage = damage;
             var wb = Wellbeing.Judge(v, lv);
             var row = app.Renderer.Rows[t];
             var L = new CreatureLook { P0 = new Vector4(row.Glow == GlowSource.Sacs || row.Glow == GlowSource.Frills ? 0.85f : 0.45f, 0f, 0f, 0.7f) };
@@ -370,7 +402,7 @@ namespace CellView.EditorTools
             // a ray from above straight down onto the creature selects it
             app.UpdateVisuals(1f / 30f, 0f);
             var at = app.Pop.Pos[pick] + Vector3.up * 0.5f;
-            int got = app.SelectAt(new Ray(at + new Vector3(0, 6f, -6f), (at - (at + new Vector3(0, 6f, -6f))).normalized));
+            int got = app.SelectAt(new Ray(at + Vector3.up * 8f, Vector3.down));   // straight down onto it
             var sb = new StringBuilder();
             sb.AppendLine("Selected by a camera ray aimed at slot " + pick + "; picked slot " + got + " at tick " + w.Tick);
             sb.AppendLine("--- biological names ---");

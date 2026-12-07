@@ -442,10 +442,15 @@ namespace CellView
                     if (onHead) { basePt = hc + new Vector3(Mathf.Cos(ang) * 0.14f * H, 0.17f * H, -0.02f + Mathf.Sin(ang) * 0.1f * H); dir = new Vector3(Mathf.Cos(ang) * 0.4f, 1f, Mathf.Sin(ang) * 0.3f - 0.2f); }
                     else { basePt = new Vector3((u - 0.5f) * 0.4f * BW, ttop - 0.02f - w * 0.22f, -0.13f - w * 0.06f); dir = new Vector3((u - 0.5f) * 0.8f, 0.8f, -0.7f); }
                     dir.Normalize();
-                    float len = 0.13f + 0.08f * w;
-                    VA fa = VA.Of(row.Accent, 0.6f), fb = fa; fa.Head = onHead ? 1f : 0f; fb.Head = fa.Head; fb.Tendril = 0.7f; fb.Glow = 0.8f;
-                    b.Tube(basePt, basePt + dir * len, 0.026f, 0.02f, 5, fa, fb, 1f, default, false, false);
-                    b.Ellipsoid(basePt + dir * (len + 0.012f), Vector3.one * 0.03f, 5, 3, fb, null, 0f);
+                    // soft finger-like villi: thick at the root, bent, with a swollen absorbing tip
+                    float len = 0.09f + 0.06f * w;
+                    VA fa = VA.Of(Color.Lerp(row.Skin, row.Accent, 0.4f), 0.8f), fm = fa, fb = VA.Of(row.Accent, 0.6f);
+                    fa.Head = onHead ? 1f : 0f; fm.Head = fa.Head; fb.Head = fa.Head; fm.Tendril = 0.35f; fb.Tendril = 0.7f; fb.Glow = 0.55f;
+                    var mid = basePt + dir * len + new Vector3(0, 0, -0.02f);
+                    var tip = mid + (dir + new Vector3(Mathf.Cos(ang) * 0.5f, -0.2f, Mathf.Sin(ang) * 0.5f)).normalized * len * 0.8f;
+                    b.Tube(basePt - dir * 0.02f, mid, 0.04f, 0.03f, 5, fa, fm, 1f, default, false, false);
+                    b.Tube(mid, tip, 0.03f, 0.028f, 5, fm, fb, 1f, default, false, false);
+                    b.Ellipsoid(tip, Vector3.one * 0.042f, 6, 4, fb, null, 0.05f);
                 }
             }
             if ((P & Parts.Tendrils) != 0)
