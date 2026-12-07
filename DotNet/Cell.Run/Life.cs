@@ -20,7 +20,7 @@ namespace Cell.Run
     {
         public static int Cmd(Dictionary<string, string> o)
         {
-            string fixture = Program.Opt(o, "fixture", "embryo"), scen = Program.Opt(o, "scenario", fixture == "embryo" ? "0" : "1"), evo = Program.Opt(o, "evo", "none");
+            string fixture = Program.Opt(o, "fixture", "embryo"), scen = Program.Opt(o, "scenario", fixture == "adult" ? "1" : fixture == "life" ? "8" : "0"), evo = Program.Opt(o, "evo", "none");
             string outDir = Program.Opt(o, "out", Path.Combine("out", "cell", "life", fixture + "-s" + Program.Opt(o, "seed", "1")));
             ulong seed = (ulong)Program.OptI(o, "seed", 1);
             int days = Program.OptI(o, "days", 30), sample = Program.OptI(o, "sample", 60), ringHours = Program.OptI(o, "ring", 168), maxWallMin = Program.OptI(o, "maxwall", 0);
@@ -56,7 +56,7 @@ namespace Cell.Run
             string head = "tick,day,live,organism_dead,births_cum,deaths_cum," + string.Join(",", CauseInfo.Names.Skip(1).Select(n => "deaths_" + n)) +
                 ",art_glucose_conc,art_fatty_conc,art_amino_conc,art_o2_conc,ven_urea_conc,ven_lactate_conc,body_water,glycogen_total,stored_fat_total,pool_fatty_total,pool_amino_total,pool_urea_total,pathogen_total," +
                 "breath_work,pump_work,cardiac_output,fixture_cells_alive,oldest_born_cell_age_days,max_gen_alive,mean_gen_alive_x100,max_gen_ever,mutations_cum," +
-                "maternal_in_glucose,maternal_in_o2,maternal_in_amino,maternal_in_fatty,maternal_pool_glucose,gut_in_glucose,gut_in_fatty,gut_in_amino,urine_out_urea,ledger_balanced_lastday,ledger_residual_lastday";
+                "maternal_in_glucose,maternal_in_o2,maternal_in_amino,maternal_in_fatty,maternal_pool_glucose,gut_in_glucose,gut_in_fatty,gut_in_amino,urine_out_urea,umbilical_rate,vessel_cells,cap_blocked_cum,space_blocked_cum,ledger_balanced_lastday,ledger_residual_lastday";
             var series = new StreamWriter(Path.Combine(outDir, "series.csv")); series.WriteLine(head);
             var pop = new StreamWriter(Path.Combine(outDir, "population.csv")); pop.WriteLine("tick,day," + string.Join(",", typesUsed.Select(t => names[t])));
             StreamWriter evoW = null, poolW = null, typeW = null;
@@ -98,6 +98,8 @@ namespace Cell.Run
                 sb.Append(',').Append(L.ExtOf(Iface.Maternal, S.Glucose)).Append(',').Append(L.ExtOf(Iface.Maternal, S.O2)).Append(',').Append(L.ExtOf(Iface.Maternal, S.AminoAcid)).Append(',').Append(L.ExtOf(Iface.Maternal, S.FattyAcid))
                   .Append(',').Append(pmat >= 0 ? w.PoolAmt[pmat * World.PS + S.Glucose] : 0)
                   .Append(',').Append(L.ExtOf(Iface.GutLumen, S.Glucose)).Append(',').Append(L.ExtOf(Iface.GutLumen, S.FattyAcid)).Append(',').Append(L.ExtOf(Iface.GutLumen, S.AminoAcid)).Append(',').Append(-L.ExtOf(Iface.Urine, S.Urea));
+                sb.Append(',').Append(w.UmbilicalRateNow).Append(',').Append(w.CountByType[Budget.TVesselLining])
+                  .Append(',').Append(w.CapBlocked?.Sum() ?? 0).Append(',').Append(w.SpaceBlocked?.Sum() ?? 0);
                 if (sim.Days.Count > 0) { var d = sim.Days[sim.Days.Count - 1]; sb.Append(',').Append(d.Check.Balanced ? 1 : 0).Append(",\"").Append(d.Check.ToString()).Append('"'); } else sb.Append(",,");
                 return sb.ToString();
             }
@@ -202,7 +204,8 @@ namespace Cell.Run
                 long b = w.Ledger.Births[t] + w.Ledger.BurstBirths[t]; int dsum = w.Ledger.DeathsOf(t); tb += b; td += dsum;
                 if (w.Ledger.Count0[t] == 0 && w.CountByType[t] == 0 && b == 0) continue;
                 var dc = string.Concat(Enumerable.Range(1, CauseInfo.Count - 1).Where(c => w.Ledger.Deaths[t * CauseInfo.Count + c] > 0).Select(c => $"{CauseInfo.Names[c]}={w.Ledger.Deaths[t * CauseInfo.Count + c]} "));
-                su.AppendLine($"{names[t],-20} {w.Ledger.Count0[t],7} {w.CountByType[t],6} {b,8}   {dc}");
+                string blk = (w.CapBlocked != null && w.CapBlocked[t] > 0 ? $"  [cap-blocked {w.CapBlocked[t]}]" : "") + (w.SpaceBlocked != null && w.SpaceBlocked[t] > 0 ? $"  [space-blocked {w.SpaceBlocked[t]}]" : "");
+                su.AppendLine($"{names[t],-20} {w.Ledger.Count0[t],7} {w.CountByType[t],6} {b,8}   {dc}{blk}");
             }
             su.AppendLine($"total_births: {tb}   total_deaths: {td}");
             File.WriteAllText(Path.Combine(outDir, "summary.txt"), su.ToString());
