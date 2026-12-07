@@ -18,6 +18,10 @@ namespace Cell.Sim.Rules
         public const int GutExportGlucose = 230, GutExportAmino = 231, GutExportFatty = 232, GutExportWater = 233,
             GutLumenWater = 234, GutLumenGlucose = 235, GutLumenAmino = 236, GutLumenFatty = 237,
             GutPoolAmino = 238, GutPoolFatty = 239, GutPoolGlucose = 240, GutFeedLumen = 241, GutFeedPool = 242, GutFeedFat = 243, GutLumenAminoGrow = 244, GutLumenFattyGrow = 225;
+        /// <summary>J1: gut lining in the older part of its life (age >= Budget.GutPrimeAge) builds its body up to twice design
+        /// whatever the crowding, so it is ready to divide the moment a neighbour dies. Division itself stays gated by crowding
+        /// (CoreRules.DivideWhenRoomy).</summary>
+        public const int GutPrimeAA = 226, GutPrimeFA = 227;
 
         // ---- liver ----
         public const int LiverExportGlucose = 245, LiverReleaseGlycogen = 246, LiverGluconeo = 247, LiverStoreGlycogen = 248,
@@ -82,6 +86,8 @@ namespace Cell.Sim.Rules
             t.Add(Take(GutLumenFatty, "GutLumenFatty", S.FattyAcid, Target.Exterior, 200, 3, Cond.Lt(Op.CellSlot, S.FattyAcid, 200)));
             t.Add(Take(GutLumenAminoGrow, "GutLumenAminoGrow", S.AminoAcid, Target.Exterior, 200, 3, Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Lt(Op.CellSlot, S.AminoAcid, 100)));
             t.Add(Take(GutLumenFattyGrow, "GutLumenFattyGrow", S.FattyAcid, Target.Exterior, 100, 3, Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Lt(Op.CellSlot, S.FattyAcid, 20)));
+            t.Add(new Rule { Id = GutPrimeAA, Name = "GutPrimeAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 20, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, 2000), Cond.Ge(Op.Age, 0, Budget.GutPrimeAge) } });
+            t.Add(new Rule { Id = GutPrimeFA, Name = "GutPrimeFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 10, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, 2000), Cond.Ge(Op.Age, 0, Budget.GutPrimeAge) } });
             t.Add(Take(GutPoolAmino, "GutPoolAmino", S.AminoAcid, Target.OwnPool, 100, 2, Cond.Lt(Op.CellSlot, S.AminoAcid, 200), Cond.Ge(Op.PoolConc, S.AminoAcid, 200)));
             t.Add(Take(GutPoolFatty, "GutPoolFatty", S.FattyAcid, Target.OwnPool, 30, 2, Cond.Lt(Op.CellSlot, S.FattyAcid, 10)));
             t.Add(Take(GutPoolGlucose, "GutPoolGlucose", S.Glucose, Target.OwnPool, 20, 2, Cond.Lt(Op.CellSlot, S.Glucose, 20), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
