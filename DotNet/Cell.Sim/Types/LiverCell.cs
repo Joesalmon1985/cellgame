@@ -5,7 +5,7 @@ namespace Cell.Sim.Types
 {
     /// <summary>Liver cell (id 15, Liver tissue pool; owner B). Fed (Insulin): takes glucose above normal and stores glycogen.
     /// Below normal glucose: releases glycogen and exports glucose, then makes glucose from amino acids. Burns amino acids
-    /// (making urea), fatty acids and glucose.</summary>
+    /// (making urea), fatty acids and glucose. Insulin low: turns fatty acid into the ketone stand-in (lactate) for the brain.</summary>
     [CellType(Budget.TLiverCell)]
     public sealed class LiverCell : ICellType
     {
@@ -14,8 +14,9 @@ namespace Cell.Sim.Types
             t.Name = "LiverCell"; t.Roles = Role.None;
             t.Rule(R.LiverBurnGlucoseFed).Rule(R.LiverBurnAmino).Rule(R.LiverBurnFat).Rule(R.LiverBurnGlucose).Rule(R.LiverUseGlycogen)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
-             .Rule(R.LiverTakeFatty).Rule(R.LiverTakeAmino).Rule(R.LiverTakeLactate).Rule(R.LiverCori)
-             .Rule(R.LiverExportGlucose).Rule(R.LiverReleaseGlycogen).Rule(R.LiverGluconeo)
+             .Rule(R.LiverExportKetone).Rule(R.LiverTakeFattyKeto).Rule(R.LiverTakeFatty).Rule(R.LiverTakeAmino).Rule(R.LiverTakeLactate).Rule(R.LiverCori)
+             .Rule(R.LiverExportGlucose).Rule(R.LiverReleaseGlycogen)
+             .Rule(R.LiverKeto).Rule(R.LiverGluconeo)
              .Rule(R.LiverStoreGlycogen).Rule(R.LiverTakeGlucose)
              .Rule(R.LiverTopUpFat).Rule(R.LiverTopUpGlucose);
         }

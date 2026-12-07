@@ -16,9 +16,9 @@ namespace Cell.Tests.Fuel
         public readonly int[] LiverInsulin, MaxInsulin;
         public readonly int Ticks;
 
-        public FuelRun(int scenario, int days, int removeType = -1, int removeComp = -1, ulong seed = 1, Action<World> atTick600 = null)
+        public FuelRun(int scenario, int days, int removeType = -1, int removeComp = -1, ulong seed = 1, Action<World> atTick600 = null, bool brainLike = false)
         {
-            W = FuelFixture.Build(seed, out Clamps);
+            W = FuelFixture.Build(seed, out Clamps, brainLike: brainLike);
             var sb = new ScenarioBuilder(); FuelFixture.Reg.Scenario(scenario).Define(sb);
             if (removeType >= 0) sb.Removal(60, removeType, removeComp);
             Sim = new Simulation(W, sb);
@@ -151,6 +151,39 @@ namespace Cell.Tests.Fuel
             Assert.That(r.Fat[refeed], Is.LessThan(r.Fat[fast]), "stored fat falls over the fast");
             Assert.That(r.FirstCritical(1, end), Is.EqualTo(-1), "Arterial glucose in its critical band (min " + r.Min(r.Glucose, 1, end) + " of day 0 " + r.Glucose[0] + ")");
             Assert.That(r.Max(r.Glycogen, refeed, end) * 10, Is.GreaterThanOrEqualTo(g0 * 8), "glycogen back to 80 % of day 0 within 2 days of refeeding");
+        }
+
+        /// <summary>C2 with the brain-like clamp (B13-B15): the brain's designed glucose use is met by glucose and, when the liver
+        /// makes the ketone stand-in (lactate from fatty acid, KetoStandIn), by Venous lactate; the brain never takes fatty acid.
+        /// The other non-fuel organs still switch to fatty acid below 50 % Venous glucose (stated in the clamp).</summary>
+        [Test]
+        public void S02_C2_HoldsWithBrainLikeDemandFedByLiverKetoneStandIn()
+        {
+            int fast = S02Fasting.FastStartDay * Day, refeed = S02Fasting.RefeedDay * Day, end = refeed + 2 * Day;
+            var r = new FuelRun(2, end / Day, brainLike: true);
+            FuelRun.AssertConservedAndDeterministic(r, new FuelRun(2, end / Day, brainLike: true));
+            var w = r.W; var brain = r.Clamps.Brain;
+            Assert.That(brain, Is.Not.Null);
+
+            long g0 = r.Glycogen[0], f0 = r.Fat[0];
+            int glycHalf = -1, fatTenth = -1;
+            for (int t = 0; t <= refeed; t++)
+            {
+                if (glycHalf < 0 && r.Glycogen[t] * 2 <= g0) glycHalf = t;
+                if (fatTenth < 0 && r.Fat[t] * 10 <= f0 * 9) fatTenth = t;
+            }
+            Assert.That(glycHalf, Is.GreaterThan(0), "glycogen never fell 50 % before refeeding");
+            Assert.That(fatTenth < 0 || glycHalf < fatTenth, Is.True, $"glycogen -50 % at {glycHalf}, fat -10 % at {fatTenth}");
+            Assert.That(r.Fat[refeed], Is.LessThan(r.Fat[fast]), "stored fat falls over the fast");
+            Assert.That(r.FirstCritical(1, end), Is.EqualTo(-1), "Arterial glucose in its critical band (min " + r.Min(r.Glucose, 1, end) + " of day 0 " + r.Glucose[0] + ")");
+            Assert.That(r.Max(r.Glycogen, refeed, end) * 10, Is.GreaterThanOrEqualTo(g0 * 8), "glycogen back to 80 % of day 0 within 2 days of refeeding");
+
+            // the liver made the ketone stand-in and the brain-like demand used it: at least a third of the brain's designed
+            // glucose over the 3 fasting days came as lactate (2 lactate per glucose)
+            long lactateMade = w.Ledger.RecipeNetComp[w.LocalOfComp[Budget.CLiver] * S.Count + S.Lactate];
+            Assert.That(lactateMade, Is.GreaterThan(0), "liver net lactate made");
+            Assert.That(brain.DrawnLactate / 2 * 3, Is.GreaterThanOrEqualTo(brain.BrainGlucosePerDay * 3), $"brain lactate {brain.DrawnLactate}, design glucose/day {brain.BrainGlucosePerDay}");
+            Assert.That(FuelFixture.NeedDeaths(w), Is.EqualTo(0), "deaths from an unmet need");
         }
 
         // ---------------- removals (at tick 60, against the unmodified control of the same seed) ----------------

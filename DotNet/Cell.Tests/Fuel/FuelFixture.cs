@@ -78,6 +78,50 @@ namespace Cell.Tests.Fuel
         }
     }
 
+    /// <summary>TEST-ONLY CLAMP, brain-like variant of OtherOrgansFuelClamp (B15). Draws the same designed daily glucose,
+    /// amino-acid and fatty-acid use of the other organs from Venous blood, split in two:
+    /// - brain (neuron and glia designed glucose): met first from the Venous lactate above its standard 1 per volume
+    ///   (2 lactate per glucose: the ketone stand-in, used in proportion to supply as a fasting brain uses ketones), the rest
+    ///   as glucose. It never switches to fatty acid.
+    /// - every other non-fuel organ: as OtherOrgansFuelClamp, glucose, switching to the ATP-equivalent fatty acid below 50 %
+    ///   Venous glucose (heart, kidney and skeletal-type tissues burn fat in fasting).</summary>
+    public sealed class BrainLikeFuelClamp : ITestBoundary
+    {
+        public readonly long BrainGlucosePerDay, GlucosePerDay, AminoPerDay, FattyPerDay;
+        public long DrawnGlucose, DrawnAmino, DrawnFatty, DrawnLactate, BrainGlucose, LactateTicks, SwitchedTicks;
+
+        public BrainLikeFuelClamp(Registry reg)
+        {
+            foreach (var tb in BudgetModel.AdultTypes(reg))
+            {
+                if (FuelFixture.IsFuelType(tb.Id) || tb.Id == Budget.TVesselLining) continue;
+                long atpDay = (long)(tb.Upkeep + tb.ActionAtp) * tb.Count * Budget.TicksPerDay;
+                long g = atpDay * tb.MixGlucose / 1000 / Budget.AtpPerGlucose;
+                if (tb.Id == Budget.TNeuron || tb.Id == Budget.TGlia) BrainGlucosePerDay += g; else GlucosePerDay += g;
+                FattyPerDay += atpDay * tb.MixFat / 1000 / Budget.AtpPerFattyAcid;
+                AminoPerDay += 2 * (atpDay * tb.MixAmino / 1000 / Budget.AtpPerAminoPair);
+            }
+        }
+
+        static long Share(long perDay, int tick) => (tick % Budget.TicksPerDay + 1) * perDay / Budget.TicksPerDay - (tick % Budget.TicksPerDay) * perDay / Budget.TicksPerDay;
+
+        public void Apply(World w)
+        {
+            int v = w.BloodPool(Budget.CVenous);
+            long brain = Share(BrainGlucosePerDay, w.Tick), glu = Share(GlucosePerDay, w.Tick), fa = Share(FattyPerDay, w.Tick), aa = Share(AminoPerDay, w.Tick);
+            long conc = w.Amount(v, S.Glucose) * 1000 / w.PoolVol[v];
+            if (conc * 1000 < 10000L * OtherOrgansFuelClamp.GlucoseSwitchPermille) { fa += glu * Budget.AtpPerGlucose / Budget.AtpPerFattyAcid; glu = 0; SwitchedTicks++; }
+            long spare = w.Amount(v, S.Lactate) - w.PoolVol[v];   // above the standard 1 per volume
+            long lac = Math.Min(Math.Max(0, spare), 2 * brain);
+            if (lac > 0) { lac = w.ExternalOut(Iface.Clamp, v, S.Lactate, lac); DrawnLactate += lac; LactateTicks++; }
+            long bg = w.ExternalOut(Iface.Clamp, v, S.Glucose, brain - lac / 2);
+            BrainGlucose += bg; DrawnGlucose += bg;
+            DrawnGlucose += w.ExternalOut(Iface.Clamp, v, S.Glucose, glu);
+            DrawnFatty += w.ExternalOut(Iface.Clamp, v, S.FattyAcid, fa);
+            DrawnAmino += w.ExternalOut(Iface.Clamp, v, S.AminoAcid, aa);
+        }
+    }
+
     /// <summary>Partial fixture for the fuel loop (agent B): the adult compartment graph with only the fuel types placed by
     /// their budget (fat cell, gut lining, skeletal muscle in Muscle and Lung, liver cell, beta cell) plus the vessel stand-in
     /// in the six organs they live in. The other loops are replaced by labelled clamps: cardiac output (heart), Arterial O2,
@@ -98,9 +142,10 @@ namespace Cell.Tests.Fuel
         public sealed class Clamps
         {
             public OtherOrgansFuelClamp Other;
+            public BrainLikeFuelClamp Brain;
         }
 
-        public static World Build(ulong seed, out Clamps clamps, bool otherOrgans = true)
+        public static World Build(ulong seed, out Clamps clamps, bool otherOrgans = true, bool brainLike = false)
         {
             var fb = new FixtureBuilder(Reg, Graph.Adult, seed, 1024);
             // initial condition of this fixture: every blood and tissue pool starts at the clamped arterial O2 concentration
@@ -122,7 +167,8 @@ namespace Cell.Tests.Fuel
             w.TestBoundaries.Add(new PoolClamp(a, S.Urea, 1 * vol));
             w.TestBoundaries.Add(new PoolClamp(a, S.Mineral, 5 * vol));
             clamps = new Clamps();
-            if (otherOrgans) { clamps.Other = new OtherOrgansFuelClamp(Reg); w.TestBoundaries.Add(clamps.Other); }
+            if (otherOrgans && brainLike) { clamps.Brain = new BrainLikeFuelClamp(Reg); w.TestBoundaries.Add(clamps.Brain); }
+            else if (otherOrgans) { clamps.Other = new OtherOrgansFuelClamp(Reg); w.TestBoundaries.Add(clamps.Other); }
             return w;
         }
 

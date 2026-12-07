@@ -42,6 +42,9 @@ namespace Cell.Sim
         public const int LiverGlycogenCap = 100000, MuscleGlycogenCap = 24000;
         /// <summary>Neural drive level in a muscle's pool at or above which it contracts harder (breathing reflex, exertion).</summary>
         public const int MuscleDriveLevel = 20;
+        /// <summary>Ketone stand-in (B13-B15): when Insulin is low the liver runs KetoStandIn (fatty acid -> 2 lactate) while its
+        /// tissue pool lactate is below FuelKetoTarget, in actions of FuelKetoQuantum, and exports the lactate to its pool.</summary>
+        public const int FuelKetoTarget = 4000, FuelKetoQuantum = 400;
 
         public static readonly CompBudget Gut = new CompBudget { Id = CGut, Name = "Gut", BloodVol = 135, TissueVol = 400, ExteriorVol = 2000, VesselShare = 90, CapRate = 512, DesignVessels = 5, Capacity = 80, BloodStart = Plasma(135), TissueStart = Interstitial(400),
             ExteriorStart = new long[] { S.Glucose, 300000, S.AminoAcid, 100000, S.FattyAcid, 50000, S.Water, 3000000, S.Mineral, 5000 } }; // lumen holds the last meal at tick 0

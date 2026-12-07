@@ -32,6 +32,7 @@ namespace Cell.Sim.Rules
 
         // ---- beta cell ----
         public const int BetaTakeGlucose = 272, BetaSecreteInsulin = 273, BetaSecreteBasal = 274;
+        public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286;
 
         static Cond AtpLt(int v) => Cond.Lt(Op.CellSlot, S.ATP, v);
         static Cond Fed => Cond.Ge(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinFed);
@@ -81,10 +82,14 @@ namespace Cell.Sim.Rules
             t.Add(Burn(LiverTopUpGlucose, "LiverTopUpGlucose", Budget.RAerobicGlucose, 300, AtpLt(12000), Cond.Ge(Op.CellSlot, S.Glucose, 300)));
             t.Add(Take(LiverTakeAmino, "LiverTakeAmino", S.AminoAcid, Target.OwnPool, 600, 4, Cond.Lt(Op.CellSlot, S.AminoAcid, 400), Cond.Ge(Op.PoolConc, S.AminoAcid, 2000)));
             t.Add(Take(LiverTakeFatty, "LiverTakeFatty", S.FattyAcid, Target.OwnPool, 240, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 80)));
-            t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, 1500)));
-            t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 20)));
-            t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, 600, 4, Low, Cond.Ge(Op.CellSlot, S.Glucose, 200)));
-            t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, 600, Low));
+            // Cori (exertion lactate -> glucose) only while Insulin is not low; in fasting, lactate is the circulating ketone stand-in (B14)
+            t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, 1500), Cond.Ge(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinBasal)));
+            t.Add(Give(LiverExportKetone, "LiverExportKetone", S.Lactate, Target.OwnPool, 5 * Budget.FuelKetoQuantum, 2, Low, Cond.Ge(Op.CellSlot, S.Lactate, 400)));
+            t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 2 * Budget.FuelKetoQuantum, 4, Low, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));
+            t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
+            t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200)));
+            t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, 1500, 4, Low, Cond.Ge(Op.CellSlot, S.Glucose, 200)));
+            t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, 1500, Low));
             t.Add(Recipe(LiverGluconeo, "LiverGluconeo", Budget.RGluconeoAmino, 100, Low, Cond.Ge(Op.CellSlot, S.AminoAcid, 100)));
             t.Add(Recipe(LiverStoreGlycogen, "LiverStoreGlycogen", Budget.RGlycogenStore, 600, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.LiverGlycogenCap)));
             t.Add(Take(LiverTakeGlucose, "LiverTakeGlucose", S.Glucose, Target.OwnPool, 600, 4, GluAtLeast(Budget.FuelGlucoseTake), Cond.Lt(Op.CellSlot, S.Glucose, 1200)));
