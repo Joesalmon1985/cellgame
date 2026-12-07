@@ -73,3 +73,11 @@ Measured after H9:
 - Adult C5 seeds 1-3: breach closed 39 / 37 / 51 ticks after the injury; red cells 1001 / 1002 / 1022 permille at injury + 10 days; alive; balanced.
 - Adult C6 seeds 1-3: load cleared for good by tick 208 / 214 / 215, alive; without phagocytes dead (1,096-1,167 cells lost), load still rising at day 3.
 - `GasAdultTests` (C4) 6/6 pass.
+
+## Round 3 (H10-H12, cellular-life 8b1301b merged)
+
+- **H10 (removal row Skin):** Skin CapRate 256 -> 512. Water loss with no skin: +45 % -> +160 %; pathogen entry rises.
+- **H11 (removal row Lymphocyte):** acutely activated lymphocytes (Lymph Damage >= 1000) send a help signal to the Skin tissue; phagocytes there kill twice as fast. Adult S06 seed 1: cleared at tick 178 with lymphocytes vs 192 without (before: 194 vs 190).
+- **H12 (blocker): the phagocyte ripple.** Three attempts, none kept (see DECISIONS H12). Day-30 phagocytes on the head: 192 / 169 / 129 / 183 / 190 (seeds 1-5), so G2 seed 1 fails on Phagocyte (1280 permille).
+
+Ablation (adult, seed 1, 3 days): 11 met -> 14 met (Skin and Lymphocyte now met). `cell-check` 107/107.
