@@ -163,6 +163,7 @@ namespace CellView
             {
                 if (Active[s] == 0) continue;
                 int pool = SlotPool[s];
+                bool wrapped = false;
                 if (pool >= 0 && pool < L.PoolCount)
                 {
                     var r = L.Regions[pool / 3];
@@ -171,7 +172,15 @@ namespace CellView
                     {
                         float len = ch.Branches[Branch[s]].Length;
                         float t = PathT[s] + (ch.Arterial ? 1f : -1f) * flow * dt / len;
-                        PathT[s] = Mathf.Clamp(t, 0f, 1f);
+                        if (t > 1f || t < 0f)
+                        {
+                            // end of a branch while the kernel still has the cell in the trunk: carry on along another
+                            // branch so the trunk keeps flowing instead of piling up at the ends (cosmetic)
+                            Branch[s] = (int)(Noise.Hash((uint)SlotUid[s], (uint)(++entries[s] + 1000)) % (uint)ch.Branches.Count);
+                            t = t > 1f ? t - 1f : t + 1f;
+                            wrapped = true;
+                        }
+                        PathT[s] = t;
                     }
                     else if (pool % 3 == (int)AreaKind.Blood)
                         PathT[s] += 0.5f * flow * dt / r.CapLoop.Length;
@@ -182,7 +191,7 @@ namespace CellView
                 var d = g - p;
                 float dist = d.magnitude;
                 Travel[s] += dt;
-                if (dist > SnapDistance || (Travel[s] > SnapSeconds && dist > 1f)) p = g;
+                if (wrapped || dist > SnapDistance || (Travel[s] > SnapSeconds && dist > 1f)) p = g;
                 else if (dist > 1e-4f)
                 {
                     float step = maxSpeed * dt;

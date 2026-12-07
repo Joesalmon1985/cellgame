@@ -46,8 +46,9 @@ Shader "CellView/Flesh"
                 float3 n = normalize(i.nrm);
                 // fine wet bumps on the normal
                 float3 p = i.wpos;
-                float b1 = cv_noise(p * 1.7) - 0.5, b2 = cv_noise(p * 1.7 + 19.3) - 0.5;
-                n = normalize(n + float3(b1, 0, b2) * 0.35);
+                float3 q = float3(p.x * 0.8 + p.z * 0.6, p.y, p.z * 0.8 - p.x * 0.6);   // rotated: hides the lattice
+                float b1 = cv_noise(q * 1.3) + 0.5 * cv_noise(q * 2.9 + 7.1) - 0.75, b2 = cv_noise(q * 1.3 + 19.3) + 0.5 * cv_noise(q * 2.9 + 3.3) - 0.75;
+                n = normalize(n + float3(b1, 0, b2) * 0.22);
                 float3 albedo = i.col.rgb;
                 // vein network: thin dark-purple lines where a noise field crosses its middle
                 float vn = cv_noise(p * 0.45) * 0.65 + cv_noise(p * 1.1) * 0.35;
