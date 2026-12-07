@@ -83,6 +83,27 @@ if ($p.ExitCode -ne 0 -or -not (Test-Path $df) -or -not (Select-String -Path $df
     Get-Content $df | Where-Object { $_ -notmatch 'luminance' } | ForEach-Object { $lines += "  $_" }
 }
 
+# 6b. V6 capture: a walker and a red cell followed at x0.25 (contact sheets, frame dumps), side-on views, relocation and queue
+# figures in out/viewer/v6/; then short mp4s from the frame dumps when ffmpeg is on PATH
+Step 'Unity V6 capture (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.V6Capture.RunBatch', '-logFile', "`"$out\v6.log`"") -Wait -PassThru -NoNewWindow
+$vf = Join-Path $out 'v6/v6_figures.txt'
+if ($p.ExitCode -ne 0 -or -not (Test-Path $vf) -or -not (Select-String -Path $vf -Pattern 'V6 CAPTURE PASS' -Quiet)) {
+    $fail += 'v6'; $lines += "v6 capture: FAIL (exit $($p.ExitCode); see $out\v6.log)"
+} else {
+    $lines += 'v6 capture: ok'
+    Get-Content $vf | ForEach-Object { $lines += "  $_" }
+}
+if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
+    foreach ($n in @('walker', 'red')) {
+        $dir = Join-Path $out "v6/video_$n"
+        if (Test-Path (Join-Path $dir 'f0000.png')) {
+            cmd /c "ffmpeg -y -loglevel error -framerate 30 -i `"$dir\f%04d.png`" -c:v libx264 -pix_fmt yuv420p `"$out\v6\follow_$n.mp4`" 2>&1" | Out-Null
+            if (Test-Path (Join-Path $out "v6/follow_$n.mp4")) { $lines += "  video: out/viewer/v6/follow_$n.mp4" }
+        }
+    }
+}
+
 # 7. Optional: Windows build and a windowless player smoke run
 if ($Build) {
     Step 'Unity Windows build'

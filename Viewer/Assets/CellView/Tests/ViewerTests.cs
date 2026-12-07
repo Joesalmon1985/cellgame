@@ -101,7 +101,7 @@ namespace CellView.Tests
         public void SimHost_SpeedsPauseAndStep()
         {
             var h = new SimHost("M0-reference", 1);
-            h.SpeedIndex = Array.IndexOf(SimHost.Speeds, 15);
+            h.SpeedIndex = Array.IndexOf(SimHost.Speeds, 15f);
             Assert.AreEqual(15, h.Update(1f));
             h.Paused = true;
             Assert.AreEqual(0, h.Update(1f));
