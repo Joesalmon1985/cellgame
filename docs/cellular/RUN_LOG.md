@@ -13,3 +13,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 09:40 | (after merge) | cell/water (C verified: cell-check 51/51; R11 decay fix) | A, B | start D early |
 | 09:41 | c68c7d2 | — | A, B, D (cell/defense, cellgame-d, deadline 13:00) | merge A, B as they finish; then P3 integration |
 | 09:46 | 925591a | — (A done; cell/gas not merged: breaks C tests) | A2 (cell/gas2, core O2 fix, until 11:30), B, D | merge gas2 when green, then B |
+| 09:47 | bb9c6bb | — (B done; cell/fuel not merged: C platelet test) | A2 (gas2), B2 (fuel2), D; all until 11:30 / 13:00 | start I on gas2+fuel2; F when a slot frees |
