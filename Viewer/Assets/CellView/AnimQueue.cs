@@ -13,10 +13,11 @@ namespace CellView
 
     /// <summary>Data of one pending event. AtTick = kernel tick it happened; A, B by kind: Birth A = mother slot, B = birth pool;
     /// Division A = daughter slot; Differentiation A = from type, B = to type; Movement A = target pool (kernel), B = flags
-    /// (1 = developmental); gesture kinds A = ActKind.</summary>
+    /// (1 = developmental); gesture kinds A = ActKind, B = kernel rule id (Observer.LastRule) or an <see cref="ActivityTable"/>
+    /// pseudo-rule (passive exchange), C = amount for passive exchange (World.Inv difference).</summary>
     public struct PendingAnim
     {
-        public int AtTick, A, B;
+        public int AtTick, A, B, C;
         public float Queued;
     }
 

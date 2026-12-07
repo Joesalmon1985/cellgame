@@ -349,6 +349,14 @@ namespace CellView
             if (home.Kind == PlaceKind.Point)
             {
                 var p0 = PosOf(at, out _, out _);
+                // a daughter settles at her own hashed place in the region by a short walk: of a few hashed candidates the one
+                // nearest the bud (large regions such as the skin rim run round the whole body)
+                if (at.Kind == PlaceKind.Point && (home.Point - p0).sqrMagnitude > SettleReach * SettleReach)
+                    for (int k = 1; k < 12; k++)
+                    {
+                        var h2 = Home(uid * 7919 + k, pool, type);
+                        if ((h2.Point - p0).sqrMagnitude < (home.Point - p0).sqrMagnitude) home = h2;
+                    }
                 if ((home.Point - p0).sqrMagnitude < 0.01f) return 0;
                 // a daughter far from her hashed anchor (the skin rim runs round the whole body) keeps the place where she was
                 // budded off: it becomes her anchor until the next reconciliation

@@ -28,6 +28,11 @@ namespace CellView
     public struct Corpse
     {
         public short Type; public Vector3 Pos; public float Yaw, Start, Scale; public byte Cause; public long Uid; public bool Used;
+        /// <summary>How long the remains stay (real seconds), by cause and speed tier.</summary>
+        public float Seconds;
+        /// <summary>A platelet used up in the plug at a breached Skin capillary (Physiology/DefenseClot: cause Injury in the
+        /// Skin blood pool): it flattens onto the vessel wall and stays longer.</summary>
+        public bool Plug;
     }
 
     /// <summary>Per-creature visual state in plain arrays indexed by kernel cell slot (one owner: this class). Identity is the
@@ -88,9 +93,26 @@ namespace CellView
         /// <summary>Body height and foot offset per type (set by ViewerApp from the creature meshes); defaults 1 and 0.</summary>
         public float[] BodyHeight, FootOffset;
 
-        public readonly Corpse[] Corpses = new Corpse[384];
+        public readonly Corpse[] Corpses = new Corpse[1024];
         int corpseHead;
         public float CorpseSeconds = 3.5f;
+
+        // ---- V6 phase 2: lifecycle and activity ----
+        /// <summary>Particles of real resource movement and signalling (bounded ring).</summary>
+        public readonly Effects Fx = new Effects();
+        /// <summary>Camera position of the last renderer fill (effects thin out with distance).</summary>
+        public Vector3 Eye;
+        /// <summary>No particles beyond this camera distance; half as many beyond 60% of it.</summary>
+        public float FxRange = 70f;
+        int[] prevO2;                          // World.Inv[O2] at the last sync (light cells: passive exchange)
+        readonly int[] litterTick, litterCount; readonly byte[] litterIdx;
+        public readonly float[] BodyScale;        // ScaleOf at the last sync (kernel body material)
+        public readonly float[] BudStart, BudDur;   // birth bud: animation time it starts (after the litter stagger), -1 none
+        public readonly Vector3[] BudFrom;          // where the bud forms on the mother's flank
+        public readonly byte[] BurstBorn;           // 1 = born in a burst (BurstBirth event: shed by a progenitor), 0 = division
+        public long[] DeathsByCause = new long[CauseInfo.Count];
+        public long Plugs;
+        int[] compLocal;
 
         public int ActiveCount { get; private set; }
         public int PoolChangesLastSync { get; private set; }
@@ -127,7 +149,13 @@ namespace CellView
             SeenTick = new int[Cap]; SeenSkip = new int[Cap]; MorphFrom = new short[Cap]; MorphStart = new float[Cap];
             spawnFromParent = new byte[Cap]; spawnPos = new Vector3[Cap]; prevPos = new Vector3[Cap]; snapped = new byte[Cap];
             bornUid = new long[Cap]; bornPool = new int[Cap];
-            for (int i = 0; i < Cap; i++) { SlotUid[i] = -1; MorphFrom[i] = -1; DisStart[i] = -1f; bornUid[i] = -1; }
+            prevO2 = new int[Cap]; litterTick = new int[Cap]; litterCount = new int[Cap]; litterIdx = new byte[Cap];
+            BodyScale = new float[Cap]; BudStart = new float[Cap]; BudDur = new float[Cap]; BudFrom = new Vector3[Cap]; BurstBorn = new byte[Cap];
+            for (int i = 0; i < Cap; i++) { SlotUid[i] = -1; MorphFrom[i] = -1; DisStart[i] = -1f; bornUid[i] = -1; BudStart[i] = -1f; litterTick[i] = -1; }
+            int maxComp = 0; foreach (var r in layout.Regions) maxComp = Mathf.Max(maxComp, r.CompId);
+            compLocal = new int[maxComp + 1];
+            for (int i = 0; i < compLocal.Length; i++) compLocal[i] = -1;
+            foreach (var r in layout.Regions) compLocal[r.CompId] = r.Local;
         }
 
         float HeightOf(int t) => BodyHeight != null && t >= 0 && t < BodyHeight.Length ? BodyHeight[t] : 1f;
@@ -208,13 +236,21 @@ namespace CellView
                 {
                     case ObsKind.Birth:
                     case ObsKind.BurstBirth:
-                        spawnFromParent[ev.Slot] = 0;
+                        spawnFromParent[ev.Slot] = 0; litterIdx[ev.Slot] = 0; BurstBorn[ev.Slot] = (byte)(ev.Kind == ObsKind.BurstBirth ? 1 : 0);
                         if (ev.OtherSlot >= 0 && ev.OtherSlot < Cap && Active[ev.OtherSlot] != 0 && SlotUid[ev.OtherSlot] == ev.OtherUid)
                         {
                             int m = ev.OtherSlot;
                             spawnFromParent[ev.Slot] = 1;
-                            float a = Phase[m] + Noise.U01(ev.Uid, 31U) * 6.28f;   // the daughter buds off at her mother's side (cosmetic side)
-                            spawnPos[ev.Slot] = Pos[m] + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (0.35f * HeightOf(SlotType[m]));
+                            // litter: several daughters of one mother in one tick (burst births) leave one after another, spread round her
+                            if (litterTick[m] == ev.Tick) litterCount[m]++; else { litterTick[m] = ev.Tick; litterCount[m] = 0; }
+                            int idx = litterCount[m];
+                            litterIdx[ev.Slot] = (byte)Mathf.Min(idx, 255);
+                            // the bud forms on the mother's flank (her local x axis, where the shader draws the waist), siblings spread
+                            float a = -Yaw[m] * Mathf.Deg2Rad + (ev.Kind == ObsKind.BurstBirth ? idx * 2.39996f : ((idx & 1) * Mathf.PI + (idx >> 1) * 0.5f));
+                            var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                            float hm = HeightOf(SlotType[m]);
+                            BudFrom[ev.Slot] = Pos[m] + dir * (0.22f * hm);
+                            spawnPos[ev.Slot] = Pos[m] + dir * (0.62f * hm + 0.25f);
                         }
                         Queue.Push(ev.Slot, AnimKind.Birth, new PendingAnim { AtTick = ev.Tick, A = ev.OtherSlot, B = ev.Pool, Queued = Time });
                         bornUid[ev.Slot] = ev.Uid; bornPool[ev.Slot] = ev.Pool;
@@ -223,7 +259,13 @@ namespace CellView
                         if (SlotUid[ev.Slot] == ev.Uid && Active[ev.Slot] != 0)
                         {
                             int s = ev.Slot;
-                            Corpses[corpseHead] = new Corpse { Type = SlotType[s], Pos = Pos[s], Yaw = Yaw[s], Start = Time, Scale = Grow[s], Cause = (byte)ev.A, Uid = ev.Uid, Used = true };
+                            // platelets killed with cause Injury in the Skin capillary are the plug at a breach (DefenseClot)
+                            bool plug = ev.A == (int)Cause.Injury && SlotType[s] == Budget.TPlatelet && ev.Pool % 3 == 0
+                                && ev.Pool / 3 < W.Comps.Length && W.Comps[ev.Pool / 3].Id == Budget.CSkin;
+                            if (plug) Plugs++;
+                            if (ev.A >= 0 && ev.A < DeathsByCause.Length) DeathsByCause[ev.A]++;
+                            float secs = (plug ? 9f : CorpseBase(ev.A)) * (Tier == PlayTier.Slow ? 1f : Tier == PlayTier.Medium ? 0.5f : 0.3f);
+                            Corpses[corpseHead] = new Corpse { Type = SlotType[s], Pos = Pos[s], Yaw = Yaw[s], Start = Time, Scale = Grow[s] * BodyScale[s], Cause = (byte)ev.A, Uid = ev.Uid, Used = true, Seconds = secs, Plug = plug };
                             corpseHead = (corpseHead + 1) % Corpses.Length;
                             Retire(s);
                             Queue.Started[(int)AnimKind.Death]++;
@@ -239,6 +281,65 @@ namespace CellView
 
         readonly long[] bornUid; readonly int[] bornPool;
 
+        /// <summary>Seconds the remains of a death by this kernel cause stay at slow speed (the sequence runs over them).</summary>
+        public static float CorpseBase(int cause)
+        {
+            switch ((Cause)cause)
+            {
+                case Cause.Age: return 5.5f;
+                case Cause.Nutrition: case Cause.Hydration: return 4.5f;
+                case Cause.Energy: case Cause.Oxygen: case Cause.Waste: case Cause.Pathogen: return 4f;
+                case Cause.Integrity: case Cause.Injury: return 3.5f;
+                case Cause.Removed: return 2.5f;
+                default: return 3.5f;
+            }
+        }
+
+        int[] actRule;
+        /// <summary>What the creature is shown doing (A3): "simulated: ..." when the animation presents a kernel event or rule,
+        /// "idle (cosmetic)" otherwise (breathing, idle sway, home drift of riders).</summary>
+        public string AnimLabel(int s)
+        {
+            if (s < 0 || s >= Cap || Active[s] == 0) return "-";
+            if (BudStart[s] >= 0f) return "simulated: birth (budding from her mother, Birth event)";
+            if (DisStart[s] >= 0f) return "simulated: relocation to pool " + SlotPool[s] + " (dissolve and reform: no route)";
+            if (LegCount[s] > 0) return "simulated: relocation (" + MoveKind[s] + ") to pool " + SlotPool[s];
+            if (ActProgress(s) >= 0f)
+            {
+                var k = Act[s];
+                if (k == ActKind.Divide) return "simulated: division (Birth event)";
+                if (k == ActKind.Differentiate) return "simulated: differentiation (Differentiation event)";
+                if (k == ActKind.Shrug) return "simulated: skipped specialist export (Observer.SkippedSpec)";
+                int r = actRule != null ? actRule[s] : -1;
+                if (r == ActivityTable.ExchangeO2) return "simulated: passive O2 exchange (World.Inv[O2] change)";
+                if (r >= 0 && W.Reg.Rules.Has(r)) return "simulated: " + W.Reg.Rules.Get(r).Name + " (" + k + ")";
+                return "simulated: " + k;
+            }
+            return "idle (cosmetic)";
+        }
+
+        /// <summary>Daughters this creature produced since observation began (Observer.Children).</summary>
+        public int ChildrenOf(int s) => O.Children[s];
+
+        int pumpMax;
+        /// <summary>Strength of a creature's contraction work 0..1. Heart muscle: the body's pump work (World.PumpWorkPrev, mean
+        /// over the work window) against the highest seen in this run, so the heart's beats weaken with its real work. Others 1.</summary>
+        public float WorkStrength(int s)
+        {
+            if (SlotType[s] != Budget.THeartMuscle) return 1f;
+            return pumpMax > 0 ? Mathf.Clamp01(W.PumpWorkPrev / (float)pumpMax) : 1f;
+        }
+
+        /// <summary>Juvenile size from real body material (L3): World.BodyPermille (min of BodyAA and BodyFA against the type's
+        /// design body), 0.55 at nothing, 1 at the design body, up to 1.15 for a cell grown past it before dividing.</summary>
+        public float ScaleOf(int s)
+        {
+            if (s < 0 || s >= W.High || W.CAlive[s] == 0) return 1f;
+            var td = W.Reg.TypeById[W.CType[s]];
+            if (td == null || td.Light) return 1f;
+            return Mathf.Clamp(0.55f + 0.45f * W.BodyPermille(s) / 1000f, 0.55f, 1.15f);
+        }
+
         void Retire(int s)
         {
             Active[s] = 0; SlotUid[s] = -1; LegCount[s] = 0; DisStart[s] = -1f;
@@ -251,6 +352,7 @@ namespace CellView
         {
             int high = W.High, n = 0, changes = 0;
             int now = W.Tick;
+            if (W.PumpWorkPrev > pumpMax) pumpMax = W.PumpWorkPrev;
             for (int s = 0; s < Cap; s++)
             {
                 if (s >= high || W.CAlive[s] == 0)
@@ -280,16 +382,42 @@ namespace CellView
                         SeenTick[s] = lt;
                         var k = (ActKind)(byte)O.LastFn[s];
                         if (lt >= 0 && k != ActKind.None && k != ActKind.Divide && k != ActKind.Differentiate)
-                            Queue.Push(s, GestureOf(k), new PendingAnim { AtTick = lt, A = (int)k, Queued = Time });
+                            Queue.Push(s, GestureOf(k), new PendingAnim { AtTick = lt, A = (int)k, B = O.LastRule[s], Queued = Time });
                     }
-                    if (sk != SeenSkip[s]) { SeenSkip[s] = sk; if (sk >= 0 && sk >= lt) Queue.Push(s, AnimKind.Specialist, new PendingAnim { AtTick = sk, A = (int)ActKind.Shrug, Queued = Time }); }
+                    // light cells evaluate no rules: their passive O2 exchange shows as the change of World.Inv[O2] since the last sync
+                    int o2 = W.Inv[s * World.CS + S.O2];
+                    int d2 = o2 - prevO2[s];
+                    prevO2[s] = o2;
+                    if (d2 != 0 && IsExchanger(SlotType[s]) && Mathf.Abs(d2) * 12 >= O2Design(SlotType[s]))
+                        Queue.Push(s, d2 > 0 ? AnimKind.Acquire : AnimKind.Release, new PendingAnim { AtTick = now, A = d2 > 0 ? (int)ActKind.Absorb : (int)ActKind.Transport, B = ActivityTable.ExchangeO2, C = d2, Queued = Time });
+                    if (sk != SeenSkip[s]) { SeenSkip[s] = sk; if (sk >= 0 && sk >= lt) Queue.Push(s, AnimKind.Specialist, new PendingAnim { AtTick = sk, A = (int)ActKind.Shrug, B = -1, Queued = Time }); }
                 }
+                BodyScale[s] = ScaleOf(s);
                 n++;
             }
             ActiveCount = n;
             PoolChangesLastSync = changes;
             PoolChanges += changes;
         }
+
+        int[] o2Design; byte[] exchanger;
+        /// <summary>Light cells with an O2 volume (red cells) exchange O2 passively with their pool.</summary>
+        bool IsExchanger(int t)
+        {
+            if (exchanger == null)
+            {
+                var types = W.Reg.TypeById; exchanger = new byte[types.Length]; o2Design = new int[types.Length];
+                for (int i = 0; i < types.Length; i++)
+                {
+                    var td = types[i]; if (td == null || td.B == null) continue;
+                    exchanger[i] = (byte)(td.Light && td.B.VolO2 > 0 ? 1 : 0);
+                    int st = NeedLevels.Start(td.B, S.O2);
+                    o2Design[i] = st > 0 ? st : Mathf.Max(1, td.B.VolO2 * 60);
+                }
+            }
+            return t >= 0 && t < exchanger.Length && exchanger[t] != 0;
+        }
+        int O2Design(int t) { IsExchanger(t); return o2Design[t]; }
 
         void Spawn(int s, long uid)
         {
@@ -298,7 +426,8 @@ namespace CellView
             Yaw[s] = Noise.U01(uid, 15U) * 360f; Speed[s] = 0f; Pitch[s] = 0f; GaitPhase[s] = 0f;
             Act[s] = ActKind.None; MorphFrom[s] = -1;
             SeenTick[s] = O.LastTick[s]; SeenSkip[s] = O.SkippedSpec[s];
-            LegCount[s] = 0; DisStart[s] = -1f; latOff[s] = Vector2.zero;
+            LegCount[s] = 0; DisStart[s] = -1f; latOff[s] = Vector2.zero; BudStart[s] = -1f;
+            prevO2[s] = W.Inv[s * World.CS + S.O2]; BodyScale[s] = ScaleOf(s);
             int pool = W.CPool[s];
             SlotPool[s] = pool;
             bool born = bornUid[s] == uid;
@@ -308,8 +437,11 @@ namespace CellView
                 // queued transitions after the birth (P5)
                 DispPool[s] = bornPool[s];
                 At[s] = new Place { Kind = PlaceKind.Point, Point = new Vector2(spawnPos[s].x, spawnPos[s].z), Fluid = false };
-                Pos[s] = spawnPos[s];
-                Grow[s] = 0.2f; growRate[s] = 0f;
+                Pos[s] = BudFrom[s];                 // hidden (size 0) on the mother's flank until her bud starts
+                Grow[s] = 0f; growRate[s] = 0f;
+                BudStart[s] = float.MaxValue; BudDur[s] = 1f;
+                var away = spawnPos[s] - BudFrom[s];
+                if (away.sqrMagnitude > 1e-6f) Yaw[s] = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
                 if (pool != bornPool[s]) Queue.Push(s, AnimKind.Movement, new PendingAnim { AtTick = W.Tick, A = pool, B = 1, Queued = Time });
             }
             else
@@ -333,7 +465,7 @@ namespace CellView
             for (int s = 0; s < Cap; s++)
             {
                 if (Active[s] == 0) continue;
-                LegCount[s] = 0; DisStart[s] = -1f;
+                LegCount[s] = 0; DisStart[s] = -1f; BudStart[s] = -1f;
                 DispPool[s] = SlotPool[s];
                 var before = Pos[s];
                 Grow[s] = 1f; growRate[s] = 0f;
@@ -353,13 +485,23 @@ namespace CellView
             {
                 case AnimKind.Birth:
                 {
-                    float dur = tier == PlayTier.Slow ? 1.6f : tier == PlayTier.Medium ? 0.8f : 0.3f;
-                    growRate[s] = 0.8f / dur;
+                    // L1: the mother swells and forms a waist (Divide), the bud grows on her flank, pinches off and moves out;
+                    // siblings of one litter follow one another (stagger); then the daughter settles at her own place
+                    float dur = tier == PlayTier.Slow ? 2.0f : tier == PlayTier.Medium ? 0.8f : 0.3f;
+                    float stagger = tier == PlayTier.Slow ? 0.55f : tier == PlayTier.Medium ? 0.15f : 0f;
+                    float delay = litterIdx[s] * stagger;
                     int m = d.A;
-                    if (m >= 0 && m < Cap && Active[m] != 0 && O.ParentUid[s] == SlotUid[m]) StartAction(m, ActKind.Divide, dur * 1.2f);
+                    if (m >= 0 && m < Cap && Active[m] != 0 && O.ParentUid[s] == SlotUid[m])
+                    {
+                        float need = delay + dur * 0.9f;
+                        if (Act[m] == ActKind.Divide && ActProgress(m) >= 0f) ActDur[m] = Mathf.Max(ActDur[m], Time + need - ActStart[m]);
+                        else { Act[m] = ActKind.None; StartAction(m, ActKind.Divide, need); }
+                    }
+                    if (BudStart[s] == float.MaxValue) { BudStart[s] = Time + delay; BudDur[s] = dur; }
+                    else { BudStart[s] = -1f; Grow[s] = Mathf.Max(Grow[s], 0.2f); growRate[s] = 0.8f / dur; }
                     // then settle into her own place in the birth pool (or follow the queued relocation)
                     if (!Queue.Has(s, AnimKind.Movement)) Queue.Push(s, AnimKind.Movement, new PendingAnim { AtTick = d.AtTick, A = SlotPool[s], B = 1, Queued = Time });
-                    return dur;
+                    return delay + dur;
                 }
                 case AnimKind.Differentiation:
                 {
@@ -379,8 +521,111 @@ namespace CellView
                 case AnimKind.Division:
                     return StartAction(s, ActKind.Divide);
                 default:
-                    return StartAction(s, (ActKind)(byte)d.A);
+                {
+                    float dur = StartAction(s, (ActKind)(byte)d.A);
+                    if (actRule == null) actRule = new int[Cap];
+                    actRule[s] = d.B;
+                    if (d.B != -1) EmitFor(s, d.B, d.C);
+                    return dur;
+                }
             }
+        }
+
+        // ---------------------------------------------------------------- activity particles (V6 A2)
+
+        /// <summary>Particles for what the fired rule really moves (ActivityTable: substance across the membrane, or a signal),
+        /// from its real source to its real destination. Nothing for rules that only convert inside the cell.</summary>
+        /// <summary>Effects code for pathogen motes (Defend removes pathogen load from the own pool, World.Pathogen).</summary>
+        public const int PathogenWhat = 11;
+
+        void EmitFor(int s, int rule, int amount)
+        {
+            if (!ActivityTable.TryGet(W.Reg, rule, out var row)) return;
+            int what; Vector4 col; byte kind;
+            if (row.Substance >= 0 && (row.P == Prim.Absorb || row.P == Prim.Release || row.P == Prim.Exchange)) { what = row.Substance; col = ActivityTable.SubstanceColor(what); kind = 0; }
+            else if (row.Signal >= 0) { what = 12 + row.Signal; col = ActivityTable.SignalColor(row.Signal); kind = 1; }
+            else if (row.P == Prim.Attack && W.Pathogen[DispPool[s]] > 0) { what = PathogenWhat; col = new Vector4(0.25f, 0.2f, 0.22f, 0.35f); kind = 2; }
+            else return;
+            int t = SlotType[s];
+            float h = HeightOf(t) * Mathf.Max(Grow[s], 0.3f);
+            var c = Pos[s] + Vector3.up * (0.5f * h);
+            float dist = Vector3.Distance(c, Eye);
+            if (dist > FxRange) return;
+            int n;
+            if (row.P == Prim.Exchange) n = Mathf.Clamp(Mathf.RoundToInt(8f * Mathf.Abs(amount) / O2Design(t)), 1, 6);
+            else if (kind == 1) n = 4;
+            else n = Mathf.Clamp(2 + Mathf.RoundToInt(Mathf.Log(Mathf.Max(1, W.Reg.Rules.Get(rule).Quantum), 4f)), 2, 7);
+            if (Tier == PlayTier.Medium) n = (n + 1) / 2; else if (Tier == PlayTier.Fast) n = 1;
+            if (dist > FxRange * 0.6f) n = Mathf.Max(1, n / 2);
+            var other = OtherEnd(s, row, c);
+            bool outward = row.Outward || (row.P == Prim.Exchange && amount < 0);
+            var a = outward ? c : other; var b = outward ? other : c;
+            float span = Vector3.Distance(a, b);
+            float dur = kind == 1 ? Mathf.Clamp(span / 16f, 0.6f, 2.4f) : Mathf.Clamp(0.5f + span * 0.25f, 0.8f, 1.8f);
+            if (Tier == PlayTier.Slow) dur *= 1.3f;
+            float arc = kind == 1 ? Mathf.Min(7f, 0.6f + span * 0.18f) : Mathf.Min(1.2f, 0.2f + span * 0.15f);
+            // size grows a little with camera distance so a pulse or droplet stays readable from afar
+            float far = Mathf.Clamp(dist / 12f, 1f, 3f);
+            float size = far * (kind == 1 ? 0.13f : what == S.O2 ? 0.12f : what == S.AminoAcid ? 0.09f : 0.11f);
+            float gap = kind == 1 ? 0.12f : 0.16f;
+            for (int k = 0; k < n; k++)
+            {
+                var j = new Vector3(Noise.U01(SlotUid[s] + k, 61U) - 0.5f, 0f, Noise.U01(SlotUid[s] + k, 62U) - 0.5f) * 0.5f;
+                Fx.Emit(Time + k * gap, a + (outward ? Vector3.zero : j), b + (outward ? j : Vector3.zero), col, dur, size, arc, kind);
+            }
+            Fx.ByWhat[what] += n;
+            Fx.Log?.Invoke(s, rule, what);
+        }
+
+        /// <summary>The other end of a rule's movement, from its Target: own pool = the fluid round the creature; paired pool =
+        /// the organ's capillary loop for a tissue cell, the tissue beside the loop for a blood cell; exterior = the exterior
+        /// pocket (gut lumen, urine); another compartment = that region (nerves, hormones).</summary>
+        Vector3 OtherEnd(int s, in ActRow row, Vector3 c)
+        {
+            int pool = DispPool[s];
+            var r = L.Regions[Mathf.Clamp(pool / 3, 0, L.Regions.Length - 1)];
+            var me = new Vector2(c.x, c.z);
+            float ang = Noise.U01(SlotUid[s] * 31 + (long)(Time * 7f), 51U) * 6.2831853f;
+            var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+            Vector2 q;
+            switch (row.Target)
+            {
+                case Target.Compartment:
+                case Target.CompartmentBlood:
+                {
+                    int tl = row.TargetComp >= 0 && row.TargetComp < compLocal.Length ? compLocal[row.TargetComp] : -1;
+                    if (tl < 0) { q = me + dir * 2f; break; }
+                    var tr = L.Regions[tl];
+                    q = row.Target == Target.CompartmentBlood && tr.CapLoop != null ? Nearest(tr.CapLoop, me) : tr.Center + dir * tr.Radius * 0.3f;
+                    break;
+                }
+                case Target.Exterior:
+                    q = r.ExtRadius > 0f ? r.ExtCenter + dir * r.ExtRadius * 0.35f : me + dir * 2f;
+                    break;
+                case Target.PairedPool:
+                    if (pool % 3 == 1 && r.CapLoop != null) q = Nearest(r.CapLoop, me);
+                    else if (pool % 3 == 0 && !r.IsTrunk) { var to = r.Center - me; q = me + (to.sqrMagnitude > 1e-4f ? to.normalized : dir) * 2.4f; }
+                    else q = me + dir * 2f;
+                    break;
+                default:
+                    q = me + dir * 1.6f;
+                    break;
+            }
+            float y = (L.FluidKindAt(q.x, q.y) != 0 ? L.FluidAt(q.x, q.y) : L.HeightAt(q.x, q.y)) + 0.35f;
+            return new Vector3(q.x, y, q.y);
+        }
+
+        static Vector2 Nearest(Path2 path, Vector2 p)
+        {
+            var P = path.P; Vector2 best = P[0]; float bd = float.MaxValue;
+            for (int i = 1; i < P.Length; i++)
+            {
+                var a = P[i - 1]; var ab = P[i] - a;
+                float f = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
+                var x = a + ab * f; float d = (x - p).sqrMagnitude;
+                if (d < bd) { bd = d; best = x; }
+            }
+            return best;
         }
 
         Leg[] LegsOf(int s) => legs[s] ?? (legs[s] = new Leg[RouteGraph.MaxLegs]);
@@ -523,6 +768,8 @@ namespace CellView
                         c = buf[li].At(d, out tan);
                         lat = buf[li].Lat(d); fluid = buf[li].Fluid;
                         half = buf[li].Path != null && buf[li].Path.Closed ? 0.75f : 1.6f;
+                        // walkers keep a little sideways spacing of their own, so a litter leaving together is not one file
+                        if (!fluid && lat < 0.5f) { lat = 0.5f; half = 0.9f; }
                     }
                 }
                 else
@@ -534,8 +781,24 @@ namespace CellView
                 var target = new Vector2(-tan.y, tan.x) * (Lateral[s] * half * lat);
                 latOff[s] = Vector2.MoveTowards(latOff[s], target, 3f * dt);
                 var q = c + latOff[s];
+                bool budding = false;
+                if (BudStart[s] >= 0f)
+                {
+                    // birth bud: hidden until her turn in the litter, then grows on the mother's flank and pinches off outwards
+                    float f = BudStart[s] == float.MaxValue ? -1f : (Time - BudStart[s]) / Mathf.Max(BudDur[s], 1e-3f);
+                    if (f >= 1f) { BudStart[s] = -1f; growRate[s] = 0.5f; }
+                    else
+                    {
+                        budding = true;
+                        float sep = f < 0f ? 0f : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((f - 0.45f) / 0.55f));
+                        Grow[s] = f < 0f ? 0f : Mathf.Lerp(0.08f, 0.45f, Mathf.Clamp01(f / 0.6f));
+                        var from = new Vector2(BudFrom[s].x, BudFrom[s].z);
+                        q = Vector2.Lerp(from, q, sep);
+                    }
+                }
                 p = new Vector3(q.x, YAt(s, q, fluid), q.y);
                 Pos[s] = p;
+                if (budding) { Speed[s] = 0f; Finish(s, old, limit); continue; }
                 // facing, pitch and gait from the shown motion
                 float dx = p.x - old.x, dz = p.z - old.z, dist = Mathf.Sqrt(dx * dx + dz * dz);
                 float sp = dt > 1e-5f ? dist / dt : 0f;
@@ -552,7 +815,7 @@ namespace CellView
                     pitch = Mathf.Clamp(-Mathf.Atan(slope) * Mathf.Rad2Deg, -25f, 25f);
                 }
                 Pitch[s] = Mathf.MoveTowards(Pitch[s], pitch, 90f * dt);
-                Grow[s] = Mathf.Min(1f, Grow[s] + growRate[s] * dt);
+                if (BudStart[s] < 0f) Grow[s] = Mathf.Min(1f, Grow[s] + growRate[s] * dt);
                 Finish(s, old, limit);
             }
         }

@@ -32,7 +32,7 @@ namespace CellView
         static readonly int[] PropIds =
         {
             Shader.PropertyToID("_Overlay"), Shader.PropertyToID("_P0"), Shader.PropertyToID("_P1"), Shader.PropertyToID("_P2"),
-            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"), Shader.PropertyToID("_P3"),
+            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"), Shader.PropertyToID("_P3"), Shader.PropertyToID("_P4"),
         };
 
         public LivingLandscape(WorldLayout layout)

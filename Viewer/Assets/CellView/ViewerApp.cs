@@ -187,7 +187,7 @@ namespace CellView
         /// <summary>Rebuilds the selection, tissue and organism panel lines from the kernel (the creature panel keeps a corpse's last values).</summary>
         public void RefreshPanel()
         {
-            Selection.Refresh(Host.W, Host.Obs, Terms);
+            Selection.Refresh(Host.W, Host.Obs, Terms, Pop);
             if (SelectedRegion >= 0) TissuePanel.Build(Host.W, Chron, Terms, SelectedRegion, RegionLines, RegionFacts);
             TissuePanel.Organism(Host.W, Chron, Terms, OrganismLines);
             Charts.Update(Chron);

@@ -50,7 +50,7 @@ namespace CellView
     /// <summary>Per-instance shader parameters of one creature (see CellViewCreature.shader).</summary>
     public partial struct CreatureLook
     {
-        public Vector4 Overlay, P0, P1, P2, Face, NeedP, Glow, P3;
+        public Vector4 Overlay, P0, P1, P2, Face, NeedP, Glow, P3, P4;
         public float Scale;        // juvenile size x grow-in x morph (multiplies the type's size)
         public WellbeingResult Wb;
 
@@ -113,12 +113,17 @@ namespace CellView
                 float f0 = Mathf.Max(1, NeedLevels.Start(B, S.StoredFat));
                 swell = Mathf.Clamp(w.Inv[b + S.StoredFat] / f0 - 1f, -0.7f, 0.8f);
             }
+            if (row.Type == "GutLining")
+            {
+                // D: a gut cell that keeps what it absorbs grows plump: World.Inv[Glucose + AminoAcid + FattyAcid] against the design
+                // amounts (TypeBudget.Start); a generous exporter stays lean
+                float k0 = NeedLevels.Start(B, S.Glucose) + NeedLevels.Start(B, S.AminoAcid) + NeedLevels.Start(B, S.FattyAcid);
+                if (k0 > 0f) swell = Mathf.Clamp((w.Inv[b + S.Glucose] + w.Inv[b + S.AminoAcid] + w.Inv[b + S.FattyAcid]) / k0 - 1f, -0.5f, 0.9f);
+            }
             L.P0 = new Vector4(inflate, swell, 0f, 0f);
             SetMood(ref L, wb, w.CDamage[s], energy, glowI, row.GlowCol);   // World.CDamage; wb from Wellbeing.Read
+            // size (L3) is set by the renderer from World.BodyPermille (CreaturePopulation.BodyScale), not from age
             L.Scale = 1f;
-            // juveniles (World.Tick - World.CBornTick, cells born during the run) are smaller and grow to full size over 6 hours
-            int born = w.CBornTick[s];
-            if (born >= 0) L.Scale = 0.62f + 0.38f * Mathf.SmoothStep(0f, 1f, (w.Tick - born) / 360f);
             return L;
         }
     }
@@ -129,11 +134,11 @@ namespace CellView
     public sealed class CreatureRenderer : IDisposable
     {
         public const int BatchSize = 1023;
-        public const int PropCount = 8;
+        public const int PropCount = 9;
         static readonly int[] PropIds =
         {
             Shader.PropertyToID("_Overlay"), Shader.PropertyToID("_P0"), Shader.PropertyToID("_P1"), Shader.PropertyToID("_P2"),
-            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"), Shader.PropertyToID("_P3"),
+            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"), Shader.PropertyToID("_P3"), Shader.PropertyToID("_P4"),
         };
         static readonly int MoteColorId = Shader.PropertyToID("_MoteColor");
 
@@ -166,6 +171,8 @@ namespace CellView
         public int CorpsesDrawn { get; private set; }
         public int BatchesUsed { get; private set; }
         public int FarDrawn { get; private set; }
+        public int MorphDrawn { get; private set; }     // differentiation cross-blends drawn at the last fill
+        public int EffectsDrawn { get; private set; }   // activity particles drawn at the last fill
         public readonly int[] MoodCounts = new int[3];
         public readonly int[] WorstNeedCounts = new int[7];
         public readonly int[] ActCounts = new int[16];   // running action animations by ActKind at the last fill
@@ -201,7 +208,7 @@ namespace CellView
         public void BeginFrame()
         {
             for (int g = 0; g < groups.Length; g++) { used[g] = 0; var l = groups[g]; for (int i = 0; i < l.Count; i++) l[i].Count = 0; }
-            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0; MotesDrawn = 0;
+            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0; MotesDrawn = 0; MorphDrawn = 0; EffectsDrawn = 0;
             Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7); Array.Clear(ActCounts, 0, ActCounts.Length);
         }
 
@@ -221,7 +228,7 @@ namespace CellView
             int k = bt.Count++;
             bt.M[k] = m;
             bt.V[0][k] = look.Overlay; bt.V[1][k] = look.P0; bt.V[2][k] = look.P1; bt.V[3][k] = look.P2;
-            bt.V[4][k] = look.Face; bt.V[5][k] = look.NeedP; bt.V[6][k] = look.Glow; bt.V[7][k] = look.P3;
+            bt.V[4][k] = look.Face; bt.V[5][k] = look.NeedP; bt.V[6][k] = look.Glow; bt.V[7][k] = look.P3; bt.V[8][k] = look.P4;
             if (lod == 1) FarDrawn++;
         }
 
@@ -243,6 +250,7 @@ namespace CellView
         public void Fill(CreaturePopulation p, Vector3 eye)
         {
             BeginFrame();
+            p.Eye = eye;
             var w = W; var types = w.Reg.TypeById;
             float lod2 = LodDistance * LodDistance;
             bool overlay = Overlay != null && Overlay.Enabled;
@@ -272,30 +280,45 @@ namespace CellView
                     float sat = Mathf.Sin((prog - 0.5f) * 2f * Mathf.PI * 0.5f);
                     look.NeedP.w = sat; look.Face.w = Mathf.Max(look.Face.w, sat); look.Face.z = Mathf.Lerp(look.Face.z, 0.55f, sat);
                 }
-                float scale = look.Scale * p.Grow[s];
+                // L3: size from real body material (World.BodyPermille via CreaturePopulation.BodyScale) x the birth bud / grow-in
+                float scale = p.BodyScale[s] * p.Grow[s];
+                if (scale <= 0.001f) { living++; continue; }      // a daughter waiting for her turn in the litter (not yet budded)
                 int drawType = t;
+                float newDissolve = 0f; int oldType = -1; float oldDissolve = 0f;
                 if (act == ActKind.Differentiate && p.MorphFrom[s] >= 0 && p.MorphFrom[s] < Rows.Length && types[p.MorphFrom[s]] != null)
                 {
-                    // morph: the old form shrinks away in a flash, the new one grows out of it (Differentiation event)
-                    if (prog < 0.5f) { drawType = p.MorphFrom[s]; scale *= 1f - prog * 0.9f; }
-                    else scale *= 0.55f + 0.45f * (prog - 0.5f) * 2f;
+                    // L2 morph keeping identity: the old body dissolves away while the new one forms through it (cross-blend of the
+                    // two meshes, same position, facing, face and colour inputs), with a flash at the middle (Differentiation event)
+                    float u = Mathf.SmoothStep(0f, 1f, prog);
+                    oldType = p.MorphFrom[s]; oldDissolve = u; newDissolve = 1f - u;
                     flash = Mathf.Max(flash, 1f - Mathf.Abs(prog - 0.5f) * 2f);
+                    MorphDrawn++;
                 }
                 // gait by medium: in fluid every creature paddles or drifts; a swimmer out of the fluid crawls; fixed ones stay fixed
                 var gait = row.Gait;
                 if (p.Swimming[s] != 0) { if (gait != Gait.Anchored && gait != Gait.Cling) gait = Gait.Swim; }
                 else if (gait == Gait.Swim) gait = Gait.Crawl;
-                look.P2 = new Vector4((float)gait, 0f, flash, 0f);
-                look.P3 = new Vector4(p.GaitPhase[s], p.DissolveAmount(s), 0f, 0f);
+                look.P2 = new Vector4((float)gait, newDissolve, flash, 0f);
+                // brood (D): daughters produced since observation began (Observer.Children), shown as a warm belly glow
+                float brood = Mathf.Clamp01(p.ChildrenOf(s) / 6f);
+                look.P3 = new Vector4(p.GaitPhase[s], p.DissolveAmount(s), 0f, brood);
+                look.P4 = new Vector4(p.WorkStrength(s), 0f, 0f, 0f);
                 if (overlay) look.Overlay = Overlay.ColorFor(w, s);
                 if (pattern != null) look.P2.w = pattern.PatternFor(w, s);   // lineage skin pattern (World.CLineage)
                 float sz = Rows[drawType].Size * scale * CreatureScale;
                 var pos = p.Pos[s];
-                var m = Matrix4x4.TRS(pos, Quaternion.Euler(p.Pitch[s], p.Yaw[s], 0f), new Vector3(sz, sz, sz));
+                var rot = Quaternion.Euler(p.Pitch[s], p.Yaw[s], 0f);
+                var m = Matrix4x4.TRS(pos, rot, new Vector3(sz, sz, sz));
                 if (p.DisStart[s] >= 0f) AddMotes(p, s, row);
                 float dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
                 int lod = dx * dx + dy * dy + dz * dz > lod2 ? 1 : 0;
                 Add(drawType, lod, m, look);
+                if (oldType >= 0)
+                {
+                    var ol = look; ol.P2.y = oldDissolve;
+                    float so = Rows[oldType].Size * scale * CreatureScale;
+                    Add(oldType, lod, Matrix4x4.TRS(pos, rot, new Vector3(so, so, so)), ol);
+                }
                 living++;
             }
             InstancesDrawn = living;
@@ -305,23 +328,80 @@ namespace CellView
             {
                 ref var c = ref p.Corpses[i];
                 if (!c.Used) continue;
-                float age = (p.Time - c.Start) / p.CorpseSeconds;
+                float secs = c.Seconds > 0f ? c.Seconds : p.CorpseSeconds;
+                float age = (p.Time - c.Start) / secs;
                 if (age >= 1f || age < 0f) { c.Used = false; continue; }
                 if (c.Type < 0 || c.Type >= Rows.Length || types[c.Type] == null) continue;
                 var row = Rows[c.Type];
-                float collapse = Mathf.Clamp01(age * 2.5f);
-                dead.P0 = new Vector4(0f, 0f, Mathf.Clamp01(0.4f + age), 0f);
-                dead.P1 = new Vector4((float)ActKind.Death, collapse, 0f, 0f);
-                dead.P2 = new Vector4((float)row.Gait, Mathf.Clamp01((age - 0.3f) / 0.7f), 0f, 0f);
-                dead.Face = new Vector4(-0.3f, 0f, 1f, -0.6f);
-                dead.NeedP = new Vector4(0f, 0f, 1f, 0f);
-                dead.Glow = Vector4.zero;
+                DeathLook(c.Cause, c.Plug, age, (float)row.Gait, ref dead, out float sink, out float roll);
                 float sz = row.Size * Mathf.Max(0.3f, c.Scale) * CreatureScale;
-                var pos = c.Pos; pos.y -= age * 0.35f * sz;
-                Add(c.Type, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0f, c.Yaw, 0f), new Vector3(sz, sz, sz)), dead);
+                var pos = c.Pos; pos.y -= sink * sz;
+                var sc = c.Plug ? new Vector3(sz * 1.25f, sz * 0.4f, sz * 1.25f) : new Vector3(sz, sz, sz);
+                Add(c.Type, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0f, c.Yaw, roll), sc), dead);
                 CorpsesDrawn++;
             }
+            int nfx = 0;
+            AddEffects(p, fxM, fxC, ref nfx, FxCap, eye, p.FxRange);
+            EffectsDrawn = nfx;
             EndFrame();
+        }
+
+        /// <summary>Death sequence by the kernel's cause (Death event A = Cause; L4). Remains are lifeless: no face animation (the
+        /// shader freezes idle motion for kind Death), desaturated, then they sink and dissolve into the tissue. age 0..1 over
+        /// the remains' time. Returns the shader parameters, how far the body sinks (body heights) and a roll (degrees).</summary>
+        public static void DeathLook(int cause, bool plug, float age, float gait, ref CreatureLook dead, out float sink, out float roll)
+        {
+            // collapse speed by cause: ageing sits down slowly, injury and removal are abrupt
+            float speed;
+            switch ((Cause)cause)
+            {
+                case Cause.Age: speed = 1.4f; break;
+                case Cause.Nutrition: case Cause.Hydration: speed = 1.8f; break;
+                case Cause.Integrity: case Cause.Injury: case Cause.Removed: speed = 4f; break;
+                default: speed = 2.5f; break;
+            }
+            float collapse = Mathf.Clamp01(age * speed);
+            float pallor = (Cause)cause == Cause.Age ? Mathf.Clamp01(0.55f + age) : Mathf.Clamp01(0.35f + age * 0.9f);
+            dead.P0 = new Vector4(0f, 0f, pallor, 0f);
+            dead.P1 = new Vector4((float)ActKind.Death, collapse, 0f, 0f);
+            float dissolveFrom = plug ? 0.8f : 0.45f;
+            dead.P2 = new Vector4(gait, Mathf.Clamp01((age - dissolveFrom) / (1f - dissolveFrom)), 0f, 0f);
+            dead.P3 = new Vector4(0f, 0f, cause, plug ? 1f : 0f);
+            dead.Face = new Vector4(-0.3f, 0f, 1f, -0.6f);
+            dead.NeedP = new Vector4(0f, 0f, 1f, 0f);
+            dead.Glow = Vector4.zero;
+            dead.P4 = Vector4.zero;
+            sink = plug ? 0f : Mathf.Clamp01((age - 0.35f) / 0.65f) * 0.35f;
+            roll = (Cause)cause == Cause.Oxygen ? -80f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age * 3f)) : 0f;   // falls over
+        }
+
+        // ---- activity particles (V6 A2) ----
+        static void AddEffects(CreaturePopulation p, List<Matrix4x4[]> mats, List<Vector4[]> cols, ref int count, int cap, Vector3 eye, float range)
+        {
+            var fx = p.Fx; float now = p.Time; float r2 = range * range;
+            for (int i = 0; i < Effects.Cap && count < cap; i++)
+            {
+                float d = fx.Dur[i];
+                if (d <= 0f) continue;
+                float u = (now - fx.Start[i]) / d;
+                if (u < 0f) continue;
+                if (u >= 1f) { fx.Dur[i] = 0f; continue; }
+                float e = Mathf.SmoothStep(0f, 1f, u);
+                var a = fx.From[i]; var b = fx.To[i];
+                var pos = Vector3.Lerp(a, b, e) + Vector3.up * (fx.Arc[i] * Mathf.Sin(u * Mathf.PI));
+                if (fx.Kind[i] == 0) pos += new Vector3(Mathf.Sin(now * 5f + i), 0f, Mathf.Cos(now * 4.3f + i)) * 0.06f;   // droplets wobble
+                if ((pos - eye).sqrMagnitude > r2) continue;
+                float fade = Mathf.Min(1f, Mathf.Min(u * 6f, (1f - u) * 5f));
+                float sz = fx.Size[i] * (0.6f + 0.4f * fade);
+                var c = fx.Col[i];
+                int bi = count / BatchSize, k = count % BatchSize;
+                if (bi == mats.Count) { mats.Add(new Matrix4x4[BatchSize]); cols.Add(new Vector4[BatchSize]); }
+                Quaternion rot = fx.Kind[i] == 1 ? Quaternion.LookRotation((b - a).sqrMagnitude > 1e-6f ? (b - a) : Vector3.forward) : Quaternion.identity;
+                var scale = fx.Kind[i] == 1 ? new Vector3(sz, sz, sz * 2.6f) : new Vector3(sz, sz * 0.8f, sz);   // sparks streak, droplets squat
+                mats[bi][k] = Matrix4x4.TRS(pos, rot, scale);
+                cols[bi][k] = new Vector4(c.x, c.y, c.z, c.w * fade);
+                count++;
+            }
         }
 
         // ---- motes (V6 dissolve-and-reform) ----
@@ -330,6 +410,11 @@ namespace CellView
         readonly Matrix4x4[] moteM = new Matrix4x4[BatchSize];
         readonly Vector4[] moteC = new Vector4[BatchSize];
         readonly MaterialPropertyBlock moteMpb = new MaterialPropertyBlock();
+        readonly List<Matrix4x4[]> fxM = new List<Matrix4x4[]>();
+        readonly List<Vector4[]> fxC = new List<Vector4[]>();
+        readonly List<MaterialPropertyBlock> fxMpb = new List<MaterialPropertyBlock>();
+        /// <summary>Most activity particles drawn in one frame (the ring holds Effects.Cap).</summary>
+        public int FxCap = 2 * BatchSize;
         public int MotesDrawn { get; private set; }
 
         /// <summary>Bioluminescent motes streaming from where a creature dissolved to where it reforms (cosmetic; the motion is
@@ -365,9 +450,15 @@ namespace CellView
 
         public void Draw(CommandBuffer cb)
         {
+            if ((MotesDrawn > 0 || EffectsDrawn > 0) && moteMesh == null) { moteMesh = MakeMote(); moteMat = Looks.MakeMaterial("CellView/Mote", "CellView mote"); moteMat.enableInstancing = true; }
+            for (int bi = 0; bi * BatchSize < EffectsDrawn; bi++)
+            {
+                if (bi == fxMpb.Count) fxMpb.Add(new MaterialPropertyBlock());
+                fxMpb[bi].SetVectorArray(MoteColorId, fxC[bi]);
+                cb.DrawMeshInstanced(moteMesh, 0, moteMat, 0, fxM[bi], Mathf.Min(BatchSize, EffectsDrawn - bi * BatchSize), fxMpb[bi]);
+            }
             if (MotesDrawn > 0)
             {
-                if (moteMesh == null) { moteMesh = MakeMote(); moteMat = Looks.MakeMaterial("CellView/Mote", "CellView mote"); moteMat.enableInstancing = true; }
                 moteMpb.SetVectorArray(MoteColorId, moteC);
                 cb.DrawMeshInstanced(moteMesh, 0, moteMat, 0, moteM, MotesDrawn, moteMpb);
             }

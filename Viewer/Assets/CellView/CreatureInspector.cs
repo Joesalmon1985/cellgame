@@ -41,7 +41,7 @@ namespace CellView
         /// <summary>Fills lines with the creature in kernel slot s (must be alive). Reads World.CType, CPool, Inv, CDamage, CAge,
         /// CDeathAge, CBornTick, CLastCause, CLineage, CClone, CGene, EvoOn, BodyPermille, PoolSig; Observer.Uid, ParentUid,
         /// Children, LastRule, LastFn, LastTick, SkippedSpec; Registry type budgets and rule names.</summary>
-        public static void Build(World w, Observer o, Terms terms, int s, List<PanelLine> lines)
+        public static void Build(World w, Observer o, Terms terms, int s, List<PanelLine> lines, string animation = null)
         {
             lines.Clear();
             int t = w.CType[s];
@@ -82,6 +82,7 @@ namespace CellView
             }
             else if (td != null && td.Light) act = "rides the blood (light cell, no rules)";
             lines.Add(PanelLine.Text("current action", act));
+            if (animation != null) lines.Add(PanelLine.Text("animation", animation));
             lines.Add(PanelLine.Text("last rule id", lr.ToString()));
             lines.Add(PanelLine.Text("skipped specialist work", o.SkippedSpec[s] >= 0 ? (w.Tick - o.SkippedSpec[s]) + " ticks ago" : "never"));
 
@@ -156,11 +157,11 @@ namespace CellView
         }
 
         /// <summary>Rebuilds the panel while alive; once dead keeps the last values and adds the death line.</summary>
-        public void Refresh(World w, Observer o, Terms terms)
+        public void Refresh(World w, Observer o, Terms terms, CreaturePopulation pop = null)
         {
             if (Slot < 0) return;
             if (!Dead && (Slot >= w.High || w.CAlive[Slot] == 0 || o.Uid[Slot] != Uid)) { Dead = true; DeathTick = w.Tick; DeathCause = -1; }
-            if (!Dead) { CreatureInspector.Build(w, o, terms, Slot, Lines); return; }
+            if (!Dead) { CreatureInspector.Build(w, o, terms, Slot, Lines, pop != null ? pop.AnimLabel(Slot) : null); return; }
             if (Lines.Count > 0 && Lines[0].Label.StartsWith("DIED")) return;
             var l = PanelLine.Head("DIED at tick " + DeathTick + ": " + (DeathCause >= 0 ? terms.CauseName(DeathCause) : "cause not seen") + " (last values below)");
             l.Alarm = true;

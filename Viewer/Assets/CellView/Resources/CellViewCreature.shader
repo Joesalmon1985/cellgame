@@ -34,7 +34,8 @@ Shader "CellView/Creature"
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Face)      // brow lift, brow inner (+ worry, - furrow), lid droop, mouth corner
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Need)      // worst need id, severity 0..1, slump 0..1, satisfied 0..1
                 UNITY_DEFINE_INSTANCED_PROP(float4, _Glow)      // organ glow rgb, eye brightness
-                UNITY_DEFINE_INSTANCED_PROP(float4, _P3)        // V6: gait phase (radians, advances with ground covered), transit dissolve 0..1, -, -
+                UNITY_DEFINE_INSTANCED_PROP(float4, _P3)        // V6: gait phase (radians, advances with ground covered), transit dissolve 0..1, death cause (Cause), brood 0..1 (alive) / plug (dead)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _P4)        // V6: work strength 0..1 (heart: real pump work), -, -, -
             UNITY_INSTANCING_BUFFER_END(Props)
 
             struct appdata
@@ -63,9 +64,13 @@ Shader "CellView/Creature"
                 float4 N  = UNITY_ACCESS_INSTANCED_PROP(Props, _Need);
                 float4 G  = UNITY_ACCESS_INSTANCED_PROP(Props, _Glow);
                 float4 P3 = UNITY_ACCESS_INSTANCED_PROP(Props, _P3);
+                float4 P4 = UNITY_ACCESS_INSTANCED_PROP(Props, _P4);
 
-                float t = _Time.y, ph = P0.w;
                 float prog = P1.y, kind = prog >= 0 ? P1.x : 0;
+                // remains are lifeless: every idle motion is frozen (time stops for them), only the death sequence moves
+                float dk = isk(kind, 14);
+                float rt = _Time.y, ph = P0.w;
+                float t = lerp(rt, ph * 3.0, dk);
                 float env = prog >= 0 ? sin(saturate(prog) * 3.14159) : 0;
                 float slump = N.z, lively = 1.0 - 0.6 * slump;
                 float tt = t * lively + ph;
@@ -87,7 +92,7 @@ Shader "CellView/Creature"
                 // belly / organ swell (fat store, glycogen), pulses while metabolising or storing, hollow when underfed
                 float bellyAmt = P0.y * 0.8 - nutr * 0.55;
                 bellyAmt += (isk(kind, 3) + isk(kind, 4)) * 0.3 * sin(saturate(prog) * 18.85) * env;
-                bellyAmt += isk(kind, 5) * 0.35 * env;
+                bellyAmt += isk(kind, 5) * 0.35 * env + isk(kind, 13) * 0.25 * env;   // store: hug; skipped export: keeps it (swallows)
                 p += n * belly * bellyAmt;
                 // shrivelled and wrinkled when dry
                 p -= n * hyd * (0.012 + 0.012 * sin(dot(v.vertex.xyz, float3(41.0, 37.0, 53.0))));
@@ -108,7 +113,7 @@ Shader "CellView/Creature"
                 p.y += (1.0 - slump) * 0.008 * sin(tt * 2.2);                                // lively bounce when well (cosmetic)
 
                 // tendrils, feelers and fibres wave; they reach out while signalling or connecting
-                float tw = tend * (1.0 + 2.0 * (isk(kind, 7) + isk(kind, 8)) * env) * lively;
+                float tw = tend * (1.0 + 2.0 * (isk(kind, 7) + isk(kind, 8)) * env + 1.5 * isk(kind, 4) * env) * lively * (1.0 - dk);   // signal/connect reach out; synthesise spins fibres
                 p.x += tw * 0.07 * sin(tt * 1.7 + v.vertex.y * 5.0 + ph);
                 p.z += tw * 0.06 * cos(tt * 1.3 + v.vertex.x * 6.0);
 
@@ -135,8 +140,16 @@ Shader "CellView/Creature"
                 p.y -= headW * 0.035 * isk(kind, 13) * env;                                                             // shrug: head sinks
                 p.y += headW * 0.03 * isk(kind, 7) * env;                                                               // signal: head up
                 p.z += 0.2 * isk(kind, 9) * env;                                                                        // defend: lunge
-                p *= 1.0 + 0.16 * isk(kind, 11) * env;                                                                  // divide: mother swells
-                p.x += isk(kind, 11) * 0.07 * env * sin(t * 9.0);
+                // divide (L1): the mother swells, stretches along her flank axis (x) and forms a waist in the middle
+                float dv = isk(kind, 11) * env;
+                p *= 1.0 + 0.12 * dv;
+                p.x *= 1.0 + 0.45 * dv;
+                float waist = dv * exp(-p.x * p.x * 40.0);
+                p.yz *= 1.0 - 0.38 * waist;
+                p.x += isk(kind, 11) * 0.03 * env * sin(t * 9.0);
+                // contraction work (Move on the own pool: heart beat, breathing, muscle): the whole body squeezes, by real work strength
+                float sq = isk(kind, 6) * env * (0.35 + 0.65 * saturate(P4.x));
+                p.xz *= 1.0 - 0.16 * sq; p.y *= 1.0 + 0.08 * sq;
                 // droplet in front of the mouth: expelled while transporting out, oozed while repairing
                 float dsize = saturate(env * 1.6) * (isk(kind, 2) + isk(kind, 10));
                 float trav = isk(kind, 2) * prog * 0.4 + isk(kind, 10) * prog * 0.12;
@@ -152,8 +165,20 @@ Shader "CellView/Creature"
                 // V6 dissolve-and-reform: the body contracts into a glowing knot while it dissolves into motes
                 float transit = saturate(P3.y);
                 p *= 1.0 - 0.45 * transit;
-                float dead = isk(kind, 14) * saturate(prog);
-                p.y *= 1.0 - 0.72 * dead; p.xz *= 1.0 + 0.4 * dead;
+                // death by cause (L4; P3.z = kernel Cause, prog = collapse 0..1)
+                float dead = dk * saturate(prog);
+                float cz = P3.z;
+                float cAge = isk(cz, 7), cNut = isk(cz, 3), cEn = isk(cz, 1), cOx = isk(cz, 2), cHy = isk(cz, 4), cWa = isk(cz, 5);
+                float cInj = isk(cz, 6) + isk(cz, 8), cRem = isk(cz, 9), cPa = isk(cz, 10);
+                float nz = cv_noise(v.vertex.xyz * 9.0);
+                p -= n * dead * (0.06 * cNut * (belly + 0.4) + 0.05 * cHy * (0.6 + nz));        // thin / shrivelled
+                p *= 1.0 - dead * (0.22 * cHy + 0.12 * cNut + 0.3 * cRem + 0.2 * cPa);
+                p += n * dead * cInj * 0.12 * nz;                                                    // ruptures
+                p.x += dk * cWa * 0.05 * sin(rt * 31.0 + v.vertex.y * 7.0) * (1.0 - dead * 0.7);   // convulses
+                p.z += v.vertex.y * dead * (0.3 * cEn + 0.12 * cAge);                                  // slumps forward
+                p.y -= jaw * dead * cOx * 0.09;                                                        // last gasp
+                float drop2 = dead * (0.72 - 0.35 * cAge);                                              // ageing sits down, the rest collapse
+                p.y *= 1.0 - drop2; p.xz *= 1.0 + 0.4 * dead * (1.0 - cAge * 0.6);
 
                 float4 wp = mul(unity_ObjectToWorld, float4(p, 1));
                 o.wpos = wp.xyz;
@@ -162,11 +187,20 @@ Shader "CellView/Creature"
                 o.col = v.color;
                 o.lpos = v.vertex.xyz;
                 float flash = P2.z;
+                float brood = P3.w * (1.0 - dk);
                 o.em = glowM * G.rgb + eyeM * v.color.rgb * G.a * 1.3 + flash * (glowM * 1.6 + 0.2 + eyeM) * float3(0.75, 0.9, 1.0)
-                     + transit * float3(0.55, 0.95, 0.8) * 1.4;
+                     + transit * float3(0.55, 0.95, 0.8) * 1.4
+                     + (belly + 0.15) * brood * float3(0.55, 0.22, 0.3) * (0.6 + 0.4 * sin(rt * 1.3 + ph));   // brood: warm belly glow
+                o.em *= 1.0 - dk;
                 // tints from need: bluish when short of oxygen, sickly green with waste
                 float3 tc = oxy > waste ? float3(0.45, 0.55, 1.0) : float3(0.55, 0.85, 0.35);
                 o.tint = float4(tc, saturate(oxy + waste) * 0.45);
+                if (dk > 0.5)
+                {
+                    // remains: blue after oxygen lack, sickly green after waste, dark after pathogen destruction
+                    float3 dc = cOx > 0.5 ? float3(0.4, 0.5, 1.1) : cWa > 0.5 ? float3(0.55, 0.85, 0.3) : cPa > 0.5 ? float3(0.35, 0.3, 0.3) : float3(1, 1, 1);
+                    o.tint = float4(dc, (cOx + cWa + cPa) * 0.7 * saturate(prog * 2.0));
+                }
                 o.misc = float4(max(P2.y, transit), P1.w, P0.z, P2.w);
                 o.ovl = UNITY_ACCESS_INSTANCED_PROP(Props, _Overlay);
                 return o;
