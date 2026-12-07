@@ -292,12 +292,15 @@ namespace Cell.Sim
             for (int i = 0; i < High; i++)
             {
                 if (CAlive[i] == 0) continue;
-                Mix((ulong)i); Mix((ulong)CType[i]); Mix((ulong)CPool[i]); Mix((ulong)CDamage[i]); Mix((ulong)CAge[i]); Mix((ulong)CDeathAge[i]); Mix((ulong)CProgress[i]);
+                Mix((ulong)i); Mix((ulong)CType[i]); Mix((ulong)CPool[i]); Mix((ulong)CDamage[i]); Mix((ulong)CAge[i]); Mix((ulong)CDeathAge[i]); Mix((ulong)CProgress[i]); Mix(CLastCause[i]); Mix((ulong)CBornTick[i]);
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
             Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent);
             for (int k = 0; k < Ledger.Ext.Length; k++) Mix((ulong)Ledger.Ext[k]);
-            Mix((ulong)Ledger.AtpMade);
+            Mix((ulong)Ledger.AtpMade); Mix((ulong)Ledger.AtpUpkeep); Mix((ulong)Ledger.AtpAction); Mix((ulong)Ledger.AtpDeathHeat);
+            for (int k = 0; k < Ledger.RecipeNet.Length; k++) Mix((ulong)Ledger.RecipeNet[k]);
+            for (int k = 0; k < Ledger.Births.Length; k++) { Mix((ulong)Ledger.Births[k]); Mix((ulong)Ledger.BurstBirths[k]); Mix((ulong)Ledger.DiffIn[k]); Mix((ulong)Ledger.DiffOut[k]); }
+            for (int k = 0; k < Ledger.Deaths.Length; k++) Mix((ulong)Ledger.Deaths[k]);
             return h;
         }
     }
