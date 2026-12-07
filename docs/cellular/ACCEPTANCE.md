@@ -34,7 +34,7 @@
 
 | # | Line | Status at G1 |
 |---|---|---|
-| K-a | Suite green in under 2 minutes | met: 36 tests, about 3 s |
+| K-a | Suite green in under 2 minutes | met: 37 tests, about 3 s |
 | K-b | Conservation, determinism, checkpoint continuation tests pass | met |
 | K-c | Recipe balance, source/sink, spawn and no-clamp static tests pass | met |
 | K-d | Budget three-ledger test passes (diet = use within 0.5 %, ATP made = spent per type within 0.1 %, organ shares in band, marrow and self-renewal capacity cover births, 3,000 cells with the plan's family totals) | met |

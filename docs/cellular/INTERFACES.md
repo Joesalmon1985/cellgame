@@ -34,7 +34,7 @@ Everything is discovered by **attribute + numeric id**, sorted by id, by `Regist
 | E embryo | 30-49 | 20-39 (Graph.Embryo) | 500-599 | 5 | 0 (S00) | 50-59 | 500-599 | 2 (embryo) | 5 (Embryo, new file) |
 | F bench/report/challenges | - | - | 600-699 | 6 | 3, 7 | 60-69 | 600-699 | - | 6 if needed |
 | I integration | - | - | 700-799 | 7 | 8-19 | 70-79 | 700-799 | 1 (adult) | - |
-| Tests | 200-299 | 40-49 (Graph.Dish) | 900-999 | 9 | 900+ | 900+ | 900+ | - | 100+ |
+| Tests | 200-299 | 40-49 (Graph.Dish) | 900-999 | 8-9 | 900+ | 900+ | 900+ | - | 100+ |
 
 The adult type ids 1-19 and compartment ids 0-13 are constants in `Budget` (`Budget.TRedCell`, `Budget.CLung`, ...; defined in `BudgetGas.cs`). Use the constants.
 
