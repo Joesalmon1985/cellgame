@@ -47,6 +47,10 @@ namespace Cell.Sim.Rules
         /// <summary>G17: fat cells export fatty acid up to a higher tissue level once Insulin is low (a fast), so fat release is
         /// stronger in a fast than overnight.</summary>
         public const int FatExportFattyFast = 298;
+        /// <summary>LC17 (Life world only): fat cells read Fed/Unfed against Budget.LifeFatInsulinFed (the adult threshold, 500, is never
+        /// reached in fat tissue, so the adult fixture never stores fat); the liver deaminates surplus amino acids (to glucose and urea)
+        /// whenever its tissue holds more than Budget.LifeAminoExcessConc, not only in fasting.</summary>
+        public const int LifeFatLipolysis = 277, LifeFatExportFatty = 278, LifeFatStore = 279, LifeFatTakeFatty = 280, LifeLiverDeaminate = 281;
         public const int LiverKeto = 284, LiverTakeFattyKeto = 285, LiverExportKetone = 286, LiverExportGlucoseLow = 287, LiverReleaseGlycogenLow = 288;
         public const int LiverReleaseGlycogenFast = 289, LiverReleaseGlycogenCounter = 290, BetaSecreteMid = 275, BetaSecreteTrickle = 276;
 
@@ -161,6 +165,15 @@ namespace Cell.Sim.Rules
             t.Add(Give(FatExportFatty, "FatExportFatty", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, Unfed, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyRelease)));
             t.Add(Recipe(FatStore, "FatStore", Budget.RFatStore, 100, Fed, Cond.Ge(Op.CellSlot, S.ATP, 250)));
             t.Add(Take(FatTakeFatty, "FatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, Fed, Cond.Ge(Op.PoolConc, S.FattyAcid, 1000)));
+            { var fed = Cond.Ge(Op.PoolSignal, Sig.Insulin, Budget.LifeFatInsulinFed); var unfed = Cond.Lt(Op.PoolSignal, Sig.Insulin, Budget.LifeFatInsulinFed);
+              t.Add(Recipe(LifeFatLipolysis, "LifeFatLipolysis", Budget.RFatRelease, Budget.FatReleaseQuantum, unfed, Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FatReleaseQuantum)));
+              t.Add(Give(LifeFatExportFatty, "LifeFatExportFatty", S.FattyAcid, Target.OwnPool, Budget.FatReleaseQuantum, 1, unfed, Cond.Lt(Op.PoolConc, S.FattyAcid, Budget.FuelFattyRelease)));
+              // a fat cell stores up to its capacity (Budget.LifeFatCellCap), in steps small enough (1 ATP each) never to drain its ATP
+              t.Add(Recipe(LifeFatStore, "LifeFatStore", Budget.RFatStore, 20, fed, Cond.Lt(Op.CellSlot, S.StoredFat, Budget.LifeFatCellCap)));
+              // the uptake is limited by the cell's own free fatty acid (the adult rule has no limit: the first cells in the pass took
+              // the whole pool every tick and a few cells held all the fat, the rest none)
+              t.Add(Take(LifeFatTakeFatty, "LifeFatTakeFatty", S.FattyAcid, Target.OwnPool, 300, 2, fed, Cond.Lt(Op.CellSlot, S.FattyAcid, 300))); }
+            t.Add(Recipe(LifeLiverDeaminate, "LifeLiverDeaminate", Budget.RGluconeoAmino, 100, Cond.Ge(Op.PoolConc, S.AminoAcid, Budget.LifeAminoExcessConc), Cond.Ge(Op.CellSlot, S.AminoAcid, 200)));
             t.Add(Take(FatTakeGlucose, "FatTakeGlucose", S.Glucose, Target.OwnPool, 10, 1, Cond.Lt(Op.CellSlot, S.Glucose, 5), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
 
             // ===== Beta cell (upkeep 180; glucose only): senses its own pool's glucose and secretes Insulin into the capillary. =====

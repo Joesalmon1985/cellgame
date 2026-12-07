@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace Cell.Sim
 {
-    public enum EvKind : byte { Meal = 1, Water = 2, AirO2 = 3, Injury = 4, Pathogen = 5, Exertion = 6, Maternal = 7, Removal = 8, MaternalLevel = 9 }
+    public enum EvKind : byte { Meal = 1, Water = 2, AirO2 = 3, Injury = 4, Pathogen = 5, Exertion = 6, Maternal = 7, Removal = 8, MaternalLevel = 9, Birth = 10 }
 
     /// <summary>A timed event. Fires at Start, then every Period ticks (0 = once) while tick &lt; End (0 = no end).</summary>
     public sealed class ScenarioEvent
@@ -60,6 +60,8 @@ namespace Cell.Sim
         public ScenarioEvent MaternalLevel(int start, int period, int comp, long[] per1000BySubstance, int end = 0)
         { var e = Add(EvKind.MaternalLevel, start, period, end); e.Comp = comp; Array.Copy(per1000BySubstance, e.Amounts, Math.Min(per1000BySubstance.Length, S.PoolCount)); return e; }
         /// <summary>Remove cells of a type (comp -1 = anywhere; count -1 = all), lowest slots first. Matter returns to the pool.</summary>
+        /// <summary>LC17 (Life world): birth. The cord is cut and the placenta delivered (see World.Birth).</summary>
+        public ScenarioEvent Birth(int start) => Add(EvKind.Birth, start, 0, 0);
         public ScenarioEvent Removal(int start, int type, int comp = -1, int count = -1) { var e = Add(EvKind.Removal, start, 0, 0); e.Type = type; e.Comp = comp; e.Count = count; return e; }
 
         /// <summary>Apply every event that fires at the world's current tick (before World.Step). offset shifts the scenario start.</summary>
@@ -115,6 +117,7 @@ namespace Cell.Sim
                 case EvKind.Pathogen: if (w.LocalOfCompSafe(e.Comp) >= 0) w.Pathogen[w.TissuePool(e.Comp)] += e.Amounts[0]; return;
                 case EvKind.Exertion: if (w.LocalOfCompSafe(e.Comp) >= 0) w.SetSignal(w.TissuePool(e.Comp), Sig.Demand, e.Value); return;
                 case EvKind.Removal: w.RemoveCells(e.Type, e.Comp, e.Count, Cause.Removed); return;
+                case EvKind.Birth: w.Birth(); return;
                 case EvKind.Injury: w.Injure(e.Comp, e.Count, e.Value, e.Duration); return;
             }
         }
@@ -187,6 +190,24 @@ namespace Cell.Sim
                 Kill(i, cause); n++;
             }
             return n;
+        }
+
+        /// <summary>LC17 (Life world): birth. The cord is cut (CordOpen false: no placental branch, no umbilical exchange, the lung
+        /// starts exchanging with air, blood-cell niches take their adult bound) and the placenta is delivered: every cell in the
+        /// outer (placental) compartment and everything in its blood and tissue pools leave through the Maternal interface. Nothing
+        /// else changes: identities, lineages, inventories, mutations and history carry on. Other worlds: no effect.</summary>
+        public void Birth()
+        {
+            if (Graph != Graph.Life || !CordOpen) return;
+            CordOpen = false;
+            int o = LocalOfCompSafe(Budget.CEmbryoOuter);
+            if (o < 0) return;
+            for (int i = 0; i < High; i++) if (CAlive[i] != 0 && CPool[i] / 3 == o && CPool[i] % 3 != 2) KillOutside(i, Cause.Removed, Iface.Maternal);
+            for (int r = 0; r < 2; r++)
+            {
+                int p = 3 * o + r;
+                for (int s = 0; s < PS; s++) { long m = PoolAmt[p * PS + s]; if (m > 0) ExternalOut(Iface.Maternal, p, s, m); }
+            }
         }
 
         /// <summary>Injury: kills tissue cells in the compartment, loses a share of all blood through BodySurface, raises Damage.</summary>

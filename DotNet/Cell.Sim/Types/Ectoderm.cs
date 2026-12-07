@@ -18,7 +18,7 @@ namespace Cell.Sim.Types
              .Rule(R.EctoNeuron).Rule(R.EctoGlia).Rule(R.EctoSkin)
              .Rule(R.GrowBigAA).Rule(R.GrowBigFA);
             // LC5: the Life world runs the same program with its own budding order
-            foreach (var r in t.Rules) { int id = r.RuleId; if (System.Array.IndexOf(Buds, id) < 0) t.LifeRules.Add(r); else if (id == Buds[0]) foreach (var l in Life) t.LifeRule(l); }
+            foreach (var r in t.Rules) { int id = r.RuleId; if (id == R.Divide) t.LifeRule(R.LifeGermDivide); else if (System.Array.IndexOf(Buds, id) < 0) t.LifeRules.Add(r); else if (id == Buds[0]) foreach (var l in Life) t.LifeRule(l); }
         }
         static readonly int[] Buds = { R.EctoNeuron, R.EctoGlia, R.EctoSkin };
         static readonly int[] Life = { R.LifeEctoGlia, R.LifeEctoNeuron, R.LifeEctoSkin };

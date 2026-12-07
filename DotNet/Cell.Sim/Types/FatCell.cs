@@ -15,6 +15,12 @@ namespace Cell.Sim.Types
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.FatExportFattyFast).Rule(R.FatExportFatty)   // G17
              .Rule(R.FatStore).Rule(R.FatTakeFatty).Rule(R.FatTakeGlucose);
+            // LC17 (Life world): the same program with fat-tissue Fed/Unfed at Budget.LifeFatInsulinFed
+            foreach (var r in t.Rules)
+            {
+                int id = r.RuleId;
+                t.LifeRule(id == R.FatLipolysis ? R.LifeFatLipolysis : id == R.FatExportFatty ? R.LifeFatExportFatty : id == R.FatStore ? R.LifeFatStore : id == R.FatTakeFatty ? R.LifeFatTakeFatty : id, r.Quantum);
+            }
         }
     }
 }

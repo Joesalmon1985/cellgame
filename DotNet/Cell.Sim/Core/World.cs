@@ -106,6 +106,7 @@ namespace Cell.Sim
                 if (d == null) { tRules[t] = Array.Empty<CRule>(); continue; }
                 var b = d.B;
                 tUpkeep[t] = b.Upkeep; tBodyAA[t] = Math.Max(1, b.BodyAA); tBodyFA[t] = Math.Max(1, b.BodyFA); tLife[t] = b.LifespanTicks;
+                if (graph == Graph.Life && (t == Budget.TEctoderm || t == Budget.TMesoderm || t == Budget.TEndoderm)) tLife[t] = Budget.LifeGermLifespan;   // LC17
                 tTurnPeriod[t] = b.TurnoverAAPerDay > 0 ? Math.Max(1, Budget.TicksPerDay / b.TurnoverAAPerDay) : 0;
                 tRole[t] = (int)d.Roles; tExRate[t] = b.ExRate;
                 tActivate[t * 3] = b.ActivateOnSignal; tActivate[t * 3 + 1] = b.ActivateLevel; tActivate[t * 3 + 2] = b.ActivateType;

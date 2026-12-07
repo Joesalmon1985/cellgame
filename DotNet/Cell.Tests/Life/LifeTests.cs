@@ -119,6 +119,41 @@ namespace Cell.Tests.Life
         }
 
         [Test]
+        public void LifeCheckpointContinuationEqualsUninterruptedRun()
+        {
+            // LC17: the Life world's own state (maturity, cord, block counters) is saved, so a continued run matches the uninterrupted one
+            var full = Make(2); full.RunDays(3);
+            var first = Make(2); first.RunDays(2);
+            var loaded = Checkpoint.Load(Registry.Default, Checkpoint.Save(first.W));
+            Assert.That(loaded.Hash(), Is.EqualTo(first.W.Hash()));
+            var sc = new ScenarioBuilder(); Registry.Default.Scenario(8).Define(sc);
+            var cont = new Simulation(loaded, sc);
+            cont.RunDays(1);
+            Assert.That(cont.Days[0].Hash, Is.EqualTo(full.Days[2].Hash));
+            Assert.That(cont.Days[0].Check.Balanced, cont.Days[0].Check.ToString());
+        }
+
+        [Test]
+        public void BirthCutsTheCordAndTheNewbornBreathes()
+        {
+            // L3/LC17 (S09): at birth the cord is cut and the placenta delivered; one day later the newborn breathes air, its heart
+            // pumps, it is alive and its ledgers balance. Nothing is added at birth.
+            var s = EvoSetup.Make(Registry.Default, "life", "9", 1, out _, out _);
+            int birth = Budget.LifeBirthDay * Budget.TicksPerDay;
+            Run(s, birth);
+            var w = s.W;
+            Assert.That(w.CordOpen, "cord open before birth");
+            Assert.That(w.Ledger.Ext[(int)Iface.Air * S.Count + S.O2], Is.EqualTo(0), "no air before birth");
+            Run(s, Budget.TicksPerDay);
+            Assert.That(w.CordOpen, Is.False, "cord cut");
+            Assert.That(w.CountByType[Budget.TTrophoblast], Is.EqualTo(0), "placenta delivered");
+            Assert.That(w.Ledger.Ext[(int)Iface.Air * S.Count + S.O2], Is.GreaterThan(0), "the newborn takes O2 from air");
+            Assert.That(w.CountByType[Budget.THeartMuscle], Is.GreaterThan(0), "heart alive");
+            Assert.That(w.OrganismDead, Is.False, w.DeathCause);
+            Assert.That(w.CheckLedgers().Balanced);
+        }
+
+        [Test]
         public void JuvenilesMature()
         {
             var s = Make(1);

@@ -23,6 +23,8 @@ namespace Cell.Sim.Types
              .Rule(R.LiverGluconeo)
              .Rule(R.LiverStoreGlycogen).Rule(R.LiverTakeGlucose)
              .Rule(R.LiverTopUpFat).Rule(R.LiverTopUpGlucose);
+            // LC17 (Life world): surplus amino acids are deaminated before more are taken up
+            foreach (var r in t.Rules) { if (r.RuleId == R.LiverTakeAmino) t.LifeRule(R.LifeLiverDeaminate); t.LifeRules.Add(r); }
         }
     }
 }

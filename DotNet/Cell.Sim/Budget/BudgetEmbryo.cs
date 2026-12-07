@@ -100,6 +100,23 @@ namespace Cell.Sim
         /// this. The cord delivers about 11,000 to 14,000 there (adult marrow: about 32,000), so in the womb red cells are made when
         /// delivery falls short; once the cord is cut, the lungs and red cells must take over and the shortfall drives production.</summary>
         public const int LifeRedO2Conc = 14000;
+        /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
+        /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
+        public const int LifeBirthDay = 40;
+        /// <summary>LC17 (Life world): fat-cell Fed level of the Insulin signal in fat tissue. Measured (adult fixture, S01): fat tissue
+        /// insulin peaks at 330-430 after meals and falls to 10-40 between them, so the adult Fed level (FuelInsulinFed, 500) is never
+        /// met and fat is never stored; 200 is crossed after every meal and in the fetus (about 260, constant).</summary>
+        public const int LifeFatInsulinFed = 200;
+        /// <summary>LC17 (Life world): liver tissue amino acid concentration above which the liver deaminates the surplus (design plasma
+        /// holds about 6,000; the adult fixture accumulates without limit, 14.7 M after one year).</summary>
+        public const int LifeAminoExcessConc = 20000;
+        /// <summary>LC17 (Life world): a fat cell's storage capacity (the adult fixture's per-cell store); a full cell stops storing,
+        /// so its free fatty acid rises and it stops taking up more.</summary>
+        public const int LifeFatCellCap = 800000;
+        /// <summary>LC17 (Life world): germ-layer progenitors are used up during organogenesis. They divide only below this age and
+        /// live LifeGermLifespan (with the usual jitter), then die of Age; after that an organ is renewed only by its own stem lines or
+        /// division, and a tissue with neither is not replaced.</summary>
+        public const int LifeGermDivideAge = 10 * TicksPerDay, LifeGermLifespan = 30 * TicksPerDay;
         /// <summary>LC16 (Life world): before birth the marrow is still forming (much fetal blood is made in the liver), so the
         /// whole-body niche bound of the blood-cell types (red cells, platelets, phagocytes) is this permille of their adult
         /// placement while the cord is open; at birth it becomes NicheBoundPermille. A structural ceiling: Epo and O2 regulate below it.</summary>
