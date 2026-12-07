@@ -25,11 +25,17 @@ namespace Cell.Run
         }
 
         /// <summary>Scenario by numeric id or text file. scenarioId is -1 for a file.</summary>
-        public static ScenarioBuilder Scenario(Registry reg, string spec, out int scenarioId)
+        /// <param name="noNeurons">Scenario 7 only: the no-neuron control (S07Exertion.Define(b, true)).</param>
+        public static ScenarioBuilder Scenario(Registry reg, string spec, out int scenarioId, bool noNeurons = false)
         {
             var sc = new ScenarioBuilder();
             if (File.Exists(spec)) { ScenarioText.Parse(File.ReadAllText(spec), sc); scenarioId = -1; }
-            else { scenarioId = int.Parse(spec, CultureInfo.InvariantCulture); reg.Scenario(scenarioId).Define(sc); }
+            else
+            {
+                scenarioId = int.Parse(spec, CultureInfo.InvariantCulture);
+                if (noNeurons && scenarioId != 7) throw new ArgumentException("--no-neurons is defined for scenario 7 only");
+                if (noNeurons) Cell.Sim.Scenarios.S07Exertion.Define(sc, true); else reg.Scenario(scenarioId).Define(sc);
+            }
             return sc;
         }
 
@@ -47,10 +53,10 @@ namespace Cell.Run
             return fb.Build();
         }
 
-        public static Simulation Make(Registry reg, string fixture, string scenario, ulong seed, out ScenarioBuilder sc, out int scenarioId)
+        public static Simulation Make(Registry reg, string fixture, string scenario, ulong seed, out ScenarioBuilder sc, out int scenarioId, bool noNeurons = false)
         {
             var w = BuildWorld(reg, fixture, seed);
-            sc = Scenario(reg, scenario, out scenarioId);
+            sc = Scenario(reg, scenario, out scenarioId, noNeurons);
             return new Simulation(w, sc);
         }
     }
