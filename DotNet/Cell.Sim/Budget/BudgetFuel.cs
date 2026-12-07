@@ -24,8 +24,8 @@ namespace Cell.Sim
         /// <summary>Beta cells secrete Insulin in two tiers read from their own tissue glucose: fed (at or above FuelGlucoseHigh,
         /// FuelInsulinPerAction) and basal (at or above FuelGlucoseBasal, FuelInsulinBasalPerAction). Below basal glucose they
         /// stop, Insulin decays, and the liver releases glucose (a one-hormone stand-in for glucagon).</summary>
-        public const int FuelGlucoseHigh = 13000, FuelGlucoseBasal = 9000, FuelBetaBasal = 8500;   // G1: fed tier 11000 -> 20000; beta basal tier 9000 -> FuelBetaBasal (FuelGlucoseBasal stays the muscle fed-uptake level)
-        public const int FuelInsulinPerAction = 1500, FuelInsulinBasalPerAction = 500;   // G1: fed tier 4000 -> 2000 (shorter insulin tail after meals)
+        public const int FuelGlucoseHigh = 13000, FuelGlucoseBasal = 9000, FuelBetaBasal = 8500;   // G1: fed tier 11000 -> 13000; beta basal tier 9000 -> FuelBetaBasal (FuelGlucoseBasal stays the muscle fed-uptake level)
+        public const int FuelInsulinPerAction = 1500, FuelInsulinBasalPerAction = 500;   // G1: fed tier 4000 -> 1500, basal 400 -> 500 (graded: shorter insulin tail after meals)
         /// <summary>G1: graded secretion: two more tiers (mid between basal and fed, and a trickle below basal), so Insulin
         /// rises and falls with glucose instead of switching between 0 and the fed level.</summary>
         public const int FuelGlucoseMid = 10500, FuelInsulinMidPerAction = 1000, FuelGlucoseTrickle = 7000, FuelInsulinTricklePerAction = 200;
@@ -46,8 +46,8 @@ namespace Cell.Sim
         public const int FuelGlucoseTake = 10500;
         /// <summary>Muscle, fat and gut lining take glucose from their pool only at or above this (glucose sparing in fasting).</summary>
         public const int FuelGlucoseUptakeFloor = 7000;
-        /// <summary>G4: gut lining glucose take (lumen) and export (capillary) quantum; 600 before G4. Smaller quanta spread a
-        /// meal's absorption over several hours so liver and muscle storage keep up.</summary>
+        /// <summary>G4: gut lining glucose take (lumen) and export (capillary) quantum, kept at 600 (250-300 left glucose and fat
+        /// in the lumen: the gut action budget is too small). Absorption is paced by GutGlucoseBloodMax instead.</summary>
         public const int GutGlucoseQuantum = 600;
         /// <summary>G4: gut lining takes lumen glucose only while its capillary glucose is below this, so absorption is paced by gut
         /// blood flow (about 2,000-3,000 per tick at resting cardiac output) instead of emptying a meal in under an hour.</summary>
