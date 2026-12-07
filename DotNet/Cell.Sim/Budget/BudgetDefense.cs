@@ -84,5 +84,8 @@ namespace Cell.Sim
         public const long LymphAntigenDiv = 2;
         /// <summary>Lymph crowding below which lymphocytes renew at rest (design: 137 cells / 170 = 805), and the ceiling of clonal expansion.</summary>
         public const int LymphHomeoCrowding = 800, LymphActiveCrowding = 2000;
+        /// <summary>H9: age from which a resting lymphocyte grows and may divide (renewal). Lifespan 30 days with 10 % jitter (death from day 27),
+        /// so only cells in their last days are eligible: a crowding dip then gets a handful of divisions, not one per lymphocyte.</summary>
+        public const int LymphRenewAge = 26 * TicksPerDay;
     }
 }

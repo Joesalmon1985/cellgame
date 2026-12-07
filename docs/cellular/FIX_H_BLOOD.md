@@ -1,7 +1,7 @@
 # Fix agent H: blood-cell line, Epo, populations
 
 Branch `cell/fix-blood` (from `cell/integration` eb019ad; `cell/integration` d280a41 with agent N's gas fix merged in).
-Decisions H1-H4 in `DECISIONS.md`. All numbers below are measured on the merged tree.
+Decisions H1-H9 in `DECISIONS.md`. The follow-up (H5-H9, on `cell/integration` 3b73982) is at the end; it supersedes the S05, Epo-band and lymphocyte notes below. All numbers below are measured on the merged tree.
 
 ## What changed
 
@@ -55,3 +55,21 @@ Adult S05 (seeds 1-3): the bleed stops, but the organism dies of sepsis at ticks
   - A working sensor needs a signal that does not move with kidney work. Options: kidney O2 use not tied to meals, or a sensor averaged over hours (for example a slow Epo decay in the kidney). Both are loop C/A design decisions.
 - **Phagocyte daily ripple.** Phagocytes still swing about ±30 % within each day (104-213 on seed 2). Progenitors stay clumped in age. With a 1-day cycle, the clump's phagocyte births fall at the same time each day, and the ±10 % lifespan jitter turns that into a ripple. Shorter cycles starve phagocyte bursts: a burst needs 3,200 AA, more than one short window can gather. Bursts of 4 phagocytes were tried, and red-cell production swung from 210 to 107 a day. Not kept.
 - **Loop A test `VesselLiningRemovedFromBrainBrainCellsStarveWithin3Days`** fails on the merged tree with H1: 14 of 15 brain cells die of Energy or Oxygen and 1 glia dies of Waste. It passes on d280a41 without H1. Kidney shares of 112-160 also fail, so the outcome flips on small O2 shifts. Request to N or A: the assertion counts only Energy and Oxygen deaths, so the Waste death of one glia (CO2 after flow stops) is the deciding cell.
+
+## Follow-up (H5-H9, cell/integration 3b73982 merged)
+
+| Row | Change |
+|---|---|
+| H5 | S05 kills its 10 skin cells by `Removal` (type Skin) before the `Injury`. Core `Injure` killed the lowest-slot cells, which in the adult were the Skin's 5 vessel cells; the Skin then starved and the organism died of sepsis. |
+| H6 | Epo bands at 92/85/70 % of the kidney normal (150/400/1000 per action); the mild and mid bands wait for tubule age 720; water fixture clamp 70 -> 74. |
+| H7 | Fasting fallbacks: lactate (ketone stand-in) burn and uptake for BloodStem, Progenitor, Phagocyte and Lymphocyte (rules 308/309, 405/406). Uptake only while pool glucose < 4000. |
+| H8 | KidneyTubule lactate fallback (318/319), same gate. `KidneyTissueO2FallsWhenRedCellMassFalls` runs on S01 instead of no scenario; assertion unchanged. With no food and no water the whole adult runs out of glucose by tick 600 and the tubules die of Energy near tick 1000 (with or without the fallback), so that run measured kidney death, not red-cell mass. On S01: 42,274 vs 39,605 (936 permille). |
+| H9 | Resting lymphocyte renewal only from age 26 days (lifespan 30 +- 10 %); division also needs Lymph crowding < 800. Before, a crowding dip made every lymphocyte grow and divide together (115 births in 12 h, 133 -> 245). |
+
+Measured after H9:
+
+- Suite (`cell-check.ps1`): 107 tests, 105 pass, about 32 s. Failures: `SkeletalMuscle_WorksMoreOnDemand...` (G12, loop B) and `VesselLiningRemovedFromBrain...` (loop A; see above).
+- `G2_S01_30Days` seeds 1-3: alive, balanced; B2 largest change 120 / 113 / 105 permille (Phagocyte / Platelet / Lymphocyte); lymphocytes 144 / 139 / 147; red cells 1938 / 1895 / 1890; glucose, O2, urea and water bands 998-1000.
+- Adult C5 seeds 1-3: breach closed 39 / 37 / 51 ticks after the injury; red cells 1001 / 1002 / 1022 permille at injury + 10 days; alive; balanced.
+- Adult C6 seeds 1-3: load cleared for good by tick 208 / 214 / 215, alive; without phagocytes dead (1,096-1,167 cells lost), load still rising at day 3.
+- `GasAdultTests` (C4) 6/6 pass.

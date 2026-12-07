@@ -38,7 +38,7 @@ namespace Cell.Tests.Adult
                 }
                 var bb = w.Ledger.Births;
                 sb.AppendLine($"{t} {w.CountByType[Budget.TRedCell]} {w.CountByType[Budget.TPlatelet]} {w.CountByType[Budget.TPhagocyte]} {w.CountByType[Budget.TLymphocyte]} {w.CountByType[Budget.TSkin]} {w.CountByType[Budget.TProgenitor]}"
-                    + $" | {bb[1] - b0[1]} {bb[2] - b0[2]} {bb[3] - b0[3]} | {ages[0]},{ages[1]},{ages[2]},{ages[3]} | {kMin} {kMax} {AdultWorld.Conc(w, kb, S.O2)} {rk} | {w.Signal(kb, Sig.Epo)} {w.Signal(mt, Sig.Epo)} | {w.Signal(mt, Sig.Crowding)}"
+                    + $" | {bb[1] - b0[1]} {bb[2] - b0[2]} {bb[3] - b0[3]} | {ages[0]},{ages[1]},{ages[2]},{ages[3]} | {kMin} {kMax} {AdultWorld.Conc(w, kb, S.O2)} {rk} | {w.Signal(kb, Sig.Epo)} {w.Signal(mt, Sig.Epo)} | {w.Signal(mt, Sig.Crowding)} | lymphT dmg {w.Signal(3 * w.LocalOfCompSafe(Budget.CLymph) + 1, Sig.Damage)} crowd {w.Signal(3 * w.LocalOfCompSafe(Budget.CLymph) + 1, Sig.Crowding)} path {w.Pathogen[3 * w.LocalOfCompSafe(Budget.CLymph) + 1]} lymphBirths {bb[Budget.TLymphocyte] - b0[Budget.TLymphocyte]}"
                     + (w.OrganismDead ? " DEAD" : ""));
                 for (int k = 1; k < 20; k++) b0[k] = bb[k];
                 kMin = long.MaxValue; kMax = 0;

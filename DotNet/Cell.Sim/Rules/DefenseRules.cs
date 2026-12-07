@@ -27,14 +27,15 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = PhagocyteLeaveTissue, Name = "PhagocyteLeaveTissue", Fn = Fn.Move, Target = Target.PairedPool, AtpCost = 5, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Damage, Budget.PhagocyteRecruitDamage), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
 
             // lymphocyte (Lymph): kill drained pathogen in its pool; while the Lymph is inflamed (Damage from the drained load, which outlasts
-            // the load by its decay) grow and divide (clonal expansion, up to LymphActiveCrowding); at rest renew only below the designed crowding
+            // the load by its decay) grow and divide (clonal expansion, up to LymphActiveCrowding); at rest (H9) only old cells (Age >= LymphRenewAge) grow, and they divide only below the designed crowding, so a dip is answered by
+            // the few near-end-of-life cells instead of every lymphocyte at once (the B2 +51 % burst)
             t.Add(new Rule { Id = LymphKillPathogen, Name = "LymphKillPathogen", Fn = Fn.Defend, Quantum = 3, AtpCost = 2, Conds = new[] { Cond.Ge(Op.PoolPathogen, 0, 1) } });
             t.Add(new Rule { Id = LymphDivideActive, Name = "LymphDivideActive", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphActiveCrowding) } });
             t.Add(new Rule { Id = LymphGrowAAActive, Name = "LymphGrowAAActive", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 20, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.BodyPermille, 1, 2000) } });
             t.Add(new Rule { Id = LymphGrowFAActive, Name = "LymphGrowFAActive", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 10, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.BodyPermille, 2, 2000) } });
-            t.Add(new Rule { Id = LymphDivideHomeo, Name = "LymphDivideHomeo", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphHomeoCrowding) } });
-            t.Add(new Rule { Id = LymphGrowAAHomeo, Name = "LymphGrowAAHomeo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 10, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphHomeoCrowding), Cond.Lt(Op.BodyPermille, 1, 2000) } });
-            t.Add(new Rule { Id = LymphGrowFAHomeo, Name = "LymphGrowFAHomeo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphHomeoCrowding), Cond.Lt(Op.BodyPermille, 2, 2000) } });
+            t.Add(new Rule { Id = LymphDivideHomeo, Name = "LymphDivideHomeo", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.LymphRenewAge), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphHomeoCrowding) } });
+            t.Add(new Rule { Id = LymphGrowAAHomeo, Name = "LymphGrowAAHomeo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 10, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.LymphRenewAge), Cond.Lt(Op.BodyPermille, 1, 2000) } });
+            t.Add(new Rule { Id = LymphGrowFAHomeo, Name = "LymphGrowFAHomeo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.LymphRenewAge), Cond.Lt(Op.BodyPermille, 2, 2000) } });
         }
     }
 }
