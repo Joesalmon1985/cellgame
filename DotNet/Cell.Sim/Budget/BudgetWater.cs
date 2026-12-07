@@ -93,7 +93,7 @@ namespace Cell.Sim
         public const int ProgAaCapPermille = 4300, ProgFaCapPermille = 3800;
 
         public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 1000, VesselShare = 350, CapRate = 1024, RedCellO2Rate1024 = KidneyRedCellO2Rate1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = GasTissue(1000, KidneyTissueO2Normal / 1000, 12) };   // H1: tissue O2 starts at its normal (no start-up Epo burst)
-        public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 256, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };
+        public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 512, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };   // H10: CapRate 256 -> 512: with no skin cells the open-barrier loss (3x) was limited by capillary water resupply to +45 %
         public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 44, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
 
         public static readonly TypeBudget Skin_ = new TypeBudget

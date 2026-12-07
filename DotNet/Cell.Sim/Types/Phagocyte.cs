@@ -14,7 +14,7 @@ namespace Cell.Sim.Types
             t.Name = "Phagocyte";
             t.Roles = Role.Circulating;
             t.Rule(R.ImmuneGlucoseOx).Rule(R.ImmuneFatOx).Rule(R.ImmuneLactateOx).Rule(C.AbsorbGlucose).Rule(C.AbsorbFatty).Rule(R.ImmuneAbsorbLactate)
-             .Rule(R.KillPathogen).Rule(R.PhagocyteLeaveTissue).Rule(R.PhagocyteEnterTissue);
+             .Rule(R.KillPathogenHelped).Rule(R.KillPathogen).Rule(R.PhagocyteLeaveTissue).Rule(R.PhagocyteEnterTissue);
         }
     }
 }

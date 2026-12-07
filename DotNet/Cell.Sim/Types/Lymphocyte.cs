@@ -13,7 +13,7 @@ namespace Cell.Sim.Types
         {
             t.Name = "Lymphocyte";
             t.Rule(R.ImmuneGlucoseOx).Rule(R.ImmuneFatOx).Rule(R.ImmuneLactateOx).Rule(R.ImmuneAbsorbLactate).Rule(C.AbsorbGlucose).Rule(C.AbsorbAmino).Rule(C.AbsorbFatty)
-             .Rule(R.LymphKillPathogen).Rule(R.LymphDivideActive)
+             .Rule(R.LymphKillPathogen).Rule(R.LymphHelp).Rule(R.LymphDivideActive)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA)
              .Rule(R.LymphGrowAAActive).Rule(R.LymphGrowFAActive)
              .Rule(R.LymphDivideHomeo).Rule(R.LymphGrowAAHomeo).Rule(R.LymphGrowFAHomeo);

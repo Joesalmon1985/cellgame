@@ -84,6 +84,12 @@ namespace Cell.Sim
         public const long LymphAntigenDiv = 2;
         /// <summary>Lymph crowding below which lymphocytes renew at rest (design: 137 cells / 170 = 805), and the ceiling of clonal expansion.</summary>
         public const int LymphHomeoCrowding = 800, LymphActiveCrowding = 2000;
+        /// <summary>H11: help signal (Morphogen channel, decay 32/1024) each activated lymphocyte adds to the Skin tissue per tick, the
+        /// level from which phagocytes there kill KillHelpedQuantum per action instead of 50. 133 lymphocytes hold about 133 * 32 = 4,256.</summary>
+        public const int LymphHelpQuantum = 1, PhagocyteHelpLevel = 500, KillHelpedQuantum = 100;
+        /// <summary>H11: Lymph Damage from which lymphocytes help (acute antigen) instead of expanding; they expand as it decays from here
+        /// to LymphActivateDamage after the load is gone.</summary>
+        public const int LymphHelpDamage = 1000;
         /// <summary>H9: age from which a resting lymphocyte grows and may divide (renewal). Lifespan 30 days with 10 % jitter (death from day 27),
         /// so only cells in their last days are eligible: a crowding dip then gets a handful of divisions, not one per lymphocyte.</summary>
         public const int LymphRenewAge = 26 * TicksPerDay;

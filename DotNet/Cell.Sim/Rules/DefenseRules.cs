@@ -9,7 +9,8 @@ namespace Cell.Sim.Rules
         public const int ImmuneGlucoseOx = 403, ImmuneFatOx = 404, ImmuneLactateOx = 405, ImmuneAbsorbLactate = 406;
         public const int KillPathogen = 400, PhagocyteEnterTissue = 401, PhagocyteLeaveTissue = 402,
             LymphKillPathogen = 410, LymphDivideActive = 411, LymphGrowAAActive = 412, LymphGrowFAActive = 413,
-            LymphDivideHomeo = 414, LymphGrowAAHomeo = 415, LymphGrowFAHomeo = 416;
+            LymphDivideHomeo = 414, LymphGrowAAHomeo = 415, LymphGrowFAHomeo = 416,
+            LymphHelp = 417, KillPathogenHelped = 407;
 
         public void Define(RuleTable t)
         {
@@ -22,6 +23,9 @@ namespace Cell.Sim.Rules
 
             // phagocyte: kill pathogen in its own pool; leave the blood where the capillary carries a Damage signal (blood pools always read
             // Crowding 1000); go back to blood when the tissue has no Damage left and is not crowded
+            // H11: helped killing: where activated lymphocytes' help signal (Morphogen channel, unused in the adult) is present, a phagocyte
+            // kills KillHelpedQuantum instead of 50 per action (opsonised pathogen). Lymphocytes never kill in the infected tissue themselves
+            t.Add(new Rule { Id = KillPathogenHelped, Name = "KillPathogenHelped", Fn = Fn.Defend, Quantum = Budget.KillHelpedQuantum, AtpCost = 3, Conds = new[] { Cond.Ge(Op.PoolPathogen, 0, 1), Cond.Ge(Op.PoolSignal, Sig.Morphogen, Budget.PhagocyteHelpLevel) } });
             t.Add(new Rule { Id = KillPathogen, Name = "KillPathogen", Fn = Fn.Defend, Quantum = 50, AtpCost = 3, Conds = new[] { Cond.Ge(Op.PoolPathogen, 0, 1) } });
             t.Add(new Rule { Id = PhagocyteEnterTissue, Name = "PhagocyteEnterTissue", Fn = Fn.Move, Target = Target.PairedPool, AtpCost = 5, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.PhagocyteRecruitDamage), Cond.Ge(Op.PoolSignal, Sig.Crowding, 1000) } });
             t.Add(new Rule { Id = PhagocyteLeaveTissue, Name = "PhagocyteLeaveTissue", Fn = Fn.Move, Target = Target.PairedPool, AtpCost = 5, Conds = new[] { Cond.Lt(Op.PoolSignal, Sig.Damage, Budget.PhagocyteRecruitDamage), Cond.Lt(Op.PoolSignal, Sig.Crowding, 1000) } });
@@ -30,6 +34,9 @@ namespace Cell.Sim.Rules
             // the load by its decay) grow and divide (clonal expansion, up to LymphActiveCrowding); at rest (H9) only old cells (Age >= LymphRenewAge) grow, and they divide only below the designed crowding, so a dip is answered by
             // the few near-end-of-life cells instead of every lymphocyte at once (the B2 +51 % burst)
             t.Add(new Rule { Id = LymphKillPathogen, Name = "LymphKillPathogen", Fn = Fn.Defend, Quantum = 3, AtpCost = 2, Conds = new[] { Cond.Ge(Op.PoolPathogen, 0, 1) } });
+            // H11: activated lymphocytes (Lymph Damage at least LymphHelpDamage: antigen still arriving) send help to the Skin tissue, the body's only pathogen entry
+            // (DefensePathogen: entry at the skin barrier; S06 wound): one unit each per tick on the Morphogen channel
+            t.Add(new Rule { Id = LymphHelp, Name = "LymphHelp", Fn = Fn.Signal, Channel = Sig.Morphogen, Target = Target.Compartment, TargetComp = Budget.CSkin, Quantum = Budget.LymphHelpQuantum, AtpCost = 1, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphHelpDamage) } });
             t.Add(new Rule { Id = LymphDivideActive, Name = "LymphDivideActive", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.PoolSignal, Sig.Crowding, Budget.LymphActiveCrowding) } });
             t.Add(new Rule { Id = LymphGrowAAActive, Name = "LymphGrowAAActive", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 20, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.BodyPermille, 1, 2000) } });
             t.Add(new Rule { Id = LymphGrowFAActive, Name = "LymphGrowFAActive", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 10, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Damage, Budget.LymphActivateDamage), Cond.Lt(Op.BodyPermille, 2, 2000) } });
