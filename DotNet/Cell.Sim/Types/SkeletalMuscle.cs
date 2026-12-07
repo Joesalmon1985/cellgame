@@ -17,7 +17,7 @@ namespace Cell.Sim.Types
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.MuscleContractDemand)
              .Rule(Cell.Sim.Rules.GasRules.BreatheDriven).Rule(Cell.Sim.Rules.IntegrationRules.BreatheTone)
-             .Rule(R.MuscleTakeFatty).Rule(R.MuscleTakeGlucose).Rule(R.MuscleTakeGlucoseFed).Rule(R.MuscleStoreGlycogen)
+             .Rule(R.MuscleTakeFatty).Rule(R.MuscleTakeGlucose).Rule(R.MuscleTakeGlucoseFed).Rule(Cell.Sim.Rules.IntegrationRules.MuscleTakeFattyShort).Rule(R.MuscleStoreGlycogen)
              .Rule(R.MuscleFastLactate).Rule(R.MuscleFastGlycogen)
              .Rule(R.MuscleContractDriven)
              .Rule(R.MuscleTopUpFat).Rule(R.MuscleTopUpGlucose)

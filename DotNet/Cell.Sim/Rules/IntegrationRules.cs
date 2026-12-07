@@ -18,8 +18,14 @@ namespace Cell.Sim.Rules
         /// <summary>I5: heart muscle burns lactate (blood lactate is also the ketone stand-in) when glucose and fat are short.</summary>
         public const int HeartMetabLactate = 704, HeartAbsorbLactate = 705;
 
+        /// <summary>I7: skeletal muscle takes fatty acid while fed only when it holds no glucose (fed fat uptake is otherwise
+        /// suppressed by insulin, MuscleTakeFatty).</summary>
+        public const int MuscleTakeFattyShort = 706;
+
         public void Define(RuleTable t)
         {
+            t.Add(new Rule { Id = MuscleTakeFattyShort, Name = "MuscleTakeFattyShort", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 150, AtpCost = 4,
+                Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 50), Cond.Lt(Op.CellSlot, S.FattyAcid, 50) } });
             t.Add(new Rule { Id = HeartMetabLactate, Name = "HeartMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
             t.Add(new Rule { Id = HeartAbsorbLactate, Name = "HeartAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 4,
                 Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow), Cond.Ge(Op.PoolConc, S.Lactate, Budget.HeartLactatePoolMin) } });

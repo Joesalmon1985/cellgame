@@ -11,7 +11,7 @@ namespace Cell.Sim.Types
         public void Define(TypeDef t)
         {
             t.Name = "BetaCell"; t.Roles = Role.None;
-            t.Rule(R.BetaBurnGlucose).Rule(R.BetaTakeGlucose)
+            t.Rule(R.BetaBurnGlucose).Rule(R.BetaTakeGlucose).Rule(Cell.Sim.Rules.IntegrationRules.GliaMetabLactate).Rule(Cell.Sim.Rules.IntegrationRules.GliaAbsorbLactate)
              .Rule(C.MaintainBodyAA).Rule(C.MaintainBodyFA).Rule(C.AbsorbAmino)
              .Rule(R.BetaSecreteInsulin).Rule(R.BetaSecreteBasal)
              .Rule(R.BetaTopUp);

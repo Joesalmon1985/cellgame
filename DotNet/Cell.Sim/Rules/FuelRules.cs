@@ -75,20 +75,21 @@ namespace Cell.Sim.Rules
             // a partial burn uses up the small stock and then falls through. Takes of fat and amino acids come before the
             // glucose work so a releasing liver still feeds itself. =====
             t.Add(Burn(LiverBurnGlucoseFed, "LiverBurnGlucoseFed", Budget.RAerobicGlucose, 300, AtpLt(7000), Fed));
-            t.Add(Burn(LiverBurnAmino, "LiverBurnAmino", Budget.RAminoOx, 200, AtpLt(7000), Cond.Ge(Op.CellSlot, S.AminoAcid, 200)));
+            // I9: liver burn and uptake quanta doubled so fuelling leaves ticks for glucose export (one action per tick)
+            t.Add(Burn(LiverBurnAmino, "LiverBurnAmino", Budget.RAminoOx, 400, AtpLt(7000), Cond.Ge(Op.CellSlot, S.AminoAcid, 200)));
             t.Add(Recipe(LiverUseGlycogen, "LiverUseGlycogen", Budget.RGlycogenRelease, 300, AtpLt(4000), Cond.Lt(Op.CellSlot, S.Glucose, 300)));
-            t.Add(Burn(LiverBurnFat, "LiverBurnFat", Budget.RFatOx, 80, AtpLt(7000)));
+            t.Add(Burn(LiverBurnFat, "LiverBurnFat", Budget.RFatOx, 160, AtpLt(7000)));
             t.Add(Burn(LiverBurnGlucose, "LiverBurnGlucose", Budget.RAerobicGlucose, 300, AtpLt(7000)));
             t.Add(Burn(LiverTopUpFat, "LiverTopUpFat", Budget.RFatOx, 80, AtpLt(12000), Cond.Ge(Op.CellSlot, S.FattyAcid, 80)));
             t.Add(Burn(LiverTopUpGlucose, "LiverTopUpGlucose", Budget.RAerobicGlucose, 300, AtpLt(12000), Cond.Ge(Op.CellSlot, S.Glucose, 300)));
-            t.Add(Take(LiverTakeAmino, "LiverTakeAmino", S.AminoAcid, Target.OwnPool, 600, 4, Cond.Lt(Op.CellSlot, S.AminoAcid, 400), Cond.Ge(Op.PoolConc, S.AminoAcid, 2000)));
-            t.Add(Take(LiverTakeFatty, "LiverTakeFatty", S.FattyAcid, Target.OwnPool, 240, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 80)));
+            t.Add(Take(LiverTakeAmino, "LiverTakeAmino", S.AminoAcid, Target.OwnPool, 1000, 4, Cond.Lt(Op.CellSlot, S.AminoAcid, 400), Cond.Ge(Op.PoolConc, S.AminoAcid, 2000)));
+            t.Add(Take(LiverTakeFatty, "LiverTakeFatty", S.FattyAcid, Target.OwnPool, 400, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 160)));
             // Cori (exertion lactate -> glucose) only at or above FuelCoriLactate, above the ketone target; in fasting, lactate is the circulating ketone stand-in (B14)
             t.Add(Take(LiverTakeLactate, "LiverTakeLactate", S.Lactate, Target.OwnPool, 200, 2, Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));
             t.Add(Give(LiverExportKetone, "LiverExportKetone", S.Lactate, Target.OwnPool, 5 * Budget.FuelKetoQuantum, 2, Low, Cond.Ge(Op.CellSlot, S.Lactate, 400)));
             t.Add(Take(LiverTakeFattyKeto, "LiverTakeFattyKeto", S.FattyAcid, Target.OwnPool, 2 * Budget.FuelKetoQuantum, 4, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.FuelKetoGlycogen), Cond.Lt(Op.CellSlot, S.FattyAcid, Budget.FuelKetoQuantum / 2)));
             t.Add(Burn(LiverKeto, "LiverKeto", Budget.RKetoStandIn, Budget.FuelKetoQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelKetoTarget)));
-            t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200)));
+            t.Add(Recipe(LiverCori, "LiverCori", Budget.RGluconeoLactate, 100, Cond.Ge(Op.CellSlot, S.Lactate, 200), Cond.Ge(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate)));   // I8: passive lactate no longer drives Cori
             t.Add(Give(LiverExportGlucose, "LiverExportGlucose", S.Glucose, Target.OwnPool, 1500, 4, Low, Cond.Ge(Op.CellSlot, S.Glucose, 200)));
             t.Add(Recipe(LiverReleaseGlycogen, "LiverReleaseGlycogen", Budget.RGlycogenRelease, 1500, Low));
             // counter-regulation (B18): low tissue glucose releases glycogen even while Insulin is still decaying after a meal
@@ -106,7 +107,7 @@ namespace Cell.Sim.Rules
             t.Add(Recipe(MuscleUseGlycogen, "MuscleUseGlycogen", Budget.RGlycogenRelease, 150, AtpLt(4000)));
             t.Add(Burn(MuscleTopUpFat, "MuscleTopUpFat", Budget.RFatOx, 50, AtpLt(7000)));
             t.Add(Burn(MuscleTopUpGlucose, "MuscleTopUpGlucose", Budget.RAerobicGlucose, 150, AtpLt(7000)));
-            t.Add(Take(MuscleTakeFatty, "MuscleTakeFatty", S.FattyAcid, Target.OwnPool, 150, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 50)));
+            t.Add(Take(MuscleTakeFatty, "MuscleTakeFatty", S.FattyAcid, Target.OwnPool, 150, 4, Cond.Lt(Op.CellSlot, S.FattyAcid, 50), Cond.Lt(Op.PoolSignal, Sig.Insulin, Budget.FuelInsulinFed)));   // I7: insulin suppresses fat uptake
             t.Add(Take(MuscleTakeGlucose, "MuscleTakeGlucose", S.Glucose, Target.OwnPool, 150, 4, Cond.Lt(Op.CellSlot, S.Glucose, 150), GluAtLeast(Budget.FuelGlucoseUptakeFloor)));
             t.Add(Take(MuscleTakeGlucoseFed, "MuscleTakeGlucoseFed", S.Glucose, Target.OwnPool, 300, 4, GluAtLeast(Budget.FuelGlucoseBasal), Cond.Lt(Op.CellSlot, S.Glucose, 300)));
             t.Add(Recipe(MuscleStoreGlycogen, "MuscleStoreGlycogen", Budget.RGlycogenStore, 200, Fed, Cond.Lt(Op.CellSlot, S.Glycogen, Budget.MuscleGlycogenCap)));
