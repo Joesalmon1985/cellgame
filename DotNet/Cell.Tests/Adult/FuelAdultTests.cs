@@ -1,6 +1,9 @@
 using System;
 using Cell.Sim;
 using Cell.Sim.Fixtures;
+using Cell.Sim.Rules;
+using Cell.Tests.Fixtures;
+using Cell.Tests.Fuel;
 using NUnit.Framework;
 
 namespace Cell.Tests.Adult
@@ -49,6 +52,35 @@ namespace Cell.Tests.Adult
             var r = Band(seed, 30, 2 * Budget.TicksPerDay + 1);
             TestContext.Out.WriteLine($"B4 30-day seed {seed}: band {r.permille} permille, min {r.min}%, max {r.max}%");
             Assert.That(r.permille, Is.GreaterThanOrEqualTo(950), $"glucose band {r.permille} permille (min {r.min}%, max {r.max}%)");
+        }
+
+        /// <summary>R32 / G25: a by-product recipe on an own-pool Move runs when the work action fires, is limited by the cell's
+        /// inputs, and keeps every ledger balanced; a by-product on any other kind of rule is refused at compile time.</summary>
+        [Test]
+        public void ByProductRecipe_RunsWithDemandWork_Conserved()
+        {
+            var rule = Registry.Default.Rules.Get(FuelRules.MuscleContractDemand);
+            Assert.That(rule.ByRecipe, Is.EqualTo(Budget.RGlycolysis));
+            Assert.That(rule.ByQuantum, Is.GreaterThan(0));
+
+            var w = FuelFixture.Build(1, out _);
+            var sb = new ScenarioBuilder(); FuelFixture.Reg.Scenario(1).Define(sb);
+            var sim = new Simulation(w, sb);
+            sim.RunUntil(600);
+            int m = w.LocalOfComp[Budget.CMuscle];
+            long lac0 = w.Ledger.RecipeNetComp[m * S.Count + S.Lactate];
+            w.TestBoundaries.Add(new SignalClamp(w.TissuePool(Budget.CMuscle), Sig.Demand, 5));
+            for (int t = 0; t < 60; t++)
+            {
+                sim.StepTick();
+                Assert.That(w.CheckLedgers().Balanced, Is.True, $"ledgers at tick {w.Tick}");
+            }
+            long lac = w.Ledger.RecipeNetComp[m * S.Count + S.Lactate] - lac0;
+            TestContext.Out.WriteLine($"Muscle recipe lactate over 60 ticks of Demand: {lac}");
+            Assert.That(lac, Is.GreaterThan(0), "working muscle makes lactate");
+
+            var bad = new Rule { Id = 9999, Name = "BadByProduct", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, ByRecipe = Budget.RGlycolysis, ByQuantum = 10 };
+            Assert.Throws<InvalidOperationException>(() => CRule.Compile(bad, 0, w));
         }
     }
 }

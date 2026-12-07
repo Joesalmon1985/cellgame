@@ -1,7 +1,7 @@
 # Fix G: glucose regulation and fasting on the adult
 
 Agent G, branch `cell/fix-fuel` (from `cell/integration` eb019ad, merged with `cell/integration` d280a41 after fix N), 7 Dec 2026.
-Decisions G1-G24 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
+Decisions G1-G27 in `DECISIONS.md`. All rules are hand-written; nothing is learned.
 
 ## Result (clamp-free adult, merged with `cell/integration` 3b73982)
 
@@ -96,3 +96,22 @@ Requests:
 - **Loop C owner:** body water without any intake holds at 92 % (gut row) and 95 % (C3).
 
 C7b (G24): three placements of F's muscle lactate rules each trade the S07 lactate line against the loop B Demand line; not adopted.
+
+## Round 4: S07 exertion lactate (G25-G27)
+
+**Frozen-core change (R32, G25):** `Rule.ByRecipe` / `Rule.ByQuantum` in `Cell.Sim/Core/Defs.cs`, compiled into `CRule` and
+applied in `Engine.cs` after a successful own-pool Move (work) action, through `ApplyRecipe` with no extra ATP cost and
+n = min(ByQuantum, cell inputs). Unset changes nothing; other rule kinds are refused. Unit test:
+`FuelAdultTests.ByProductRecipe_RunsWithDemandWork_Conserved`.
+
+G26: Demand contraction of skeletal muscle runs glycolysis (up to 50 glucose -> 100 lactate) as its by-product.
+
+| C7 line (`cell-run report --scenario 7`) | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| C7a breathing / heart rise | met (+154 % / +42 %) | met (+94 % / +40 %) | met (+105 % / +47 %) |
+| C7b venous lactate during exertion vs 60 ticks before | met (+1.5 %, back at once) | NOT met (-1.9 %) | NOT met (-1.6 %) |
+| C7c without neurons, muscle damage | NOT met (none; tissue O2 min 21,991) | NOT met (none; min 20,481) | met (peak at tick 750, 2.5 h later; tissue O2 min 10,830) |
+
+C7b is limited by input: the working muscle cell seldom holds glucose when it contracts (glycogen is released 150 at a time and
+burnt aerobically first), so the by-product makes about 40 lactate per tick across the muscle. C7c damage, where it occurs,
+comes from body-wide hypoxia after the neurons are removed, not from exertion. One attempt only (S07 is first in the cut order).

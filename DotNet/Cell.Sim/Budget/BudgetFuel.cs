@@ -71,6 +71,8 @@ namespace Cell.Sim
         public const int FuelCoriFastQuantum = 750;   // G15: 375 -> 750
         /// <summary>G13: muscle glycogen to lactate in a fast (Cori), per action; 10 before G13.</summary>
         public const int MuscleFastQuantum = 40;
+        /// <summary>G26: glucose turned to lactate (glycolysis by-product, R32) with each Demand contraction of skeletal muscle.</summary>
+        public const int MuscleWorkLactateQuantum = 50;
         /// <summary>G17: fat cell lipolysis and fatty-acid export quantum when unfed; 120 before G17.</summary>
         public const int FatReleaseQuantum = 240;
         /// <summary>The liver takes lactate for gluconeogenesis (Cori) only at or above this tissue lactate, above the ketone

@@ -141,7 +141,7 @@ namespace Cell.Sim.Rules
             // Fasting (Insulin below basal): glycogen -> lactate for the liver's Cori recipe, throttled by the pool's lactate.
             t.Add(Burn(MuscleFastLactate, "MuscleFastLactate", Budget.RGlycolysis, Budget.MuscleFastQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
             t.Add(Recipe(MuscleFastGlycogen, "MuscleFastGlycogen", Budget.RGlycogenRelease, Budget.MuscleFastQuantum, Low, Cond.Lt(Op.PoolConc, S.Lactate, Budget.FuelCoriLactate + 2000)));
-            t.Add(Contract(MuscleContractDemand, "MuscleContractDemand", 50, 600, Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
+            { var cd = Contract(MuscleContractDemand, "MuscleContractDemand", 50, 600, Cond.Ge(Op.PoolSignal, Sig.Demand, 1), Cond.Ge(Op.CellSlot, S.ATP, 1000)); cd.ByRecipe = Budget.RGlycolysis; cd.ByQuantum = Budget.MuscleWorkLactateQuantum; t.Add(cd); }   // G26: exertion makes lactate (R32 by-product)
             t.Add(Contract(MuscleContractDriven, "MuscleContractDriven", 20, 200, Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.MuscleDriveLevel), Cond.Ge(Op.CellSlot, S.ATP, 1000)));
             t.Add(Contract(MuscleContractRest, "MuscleContractRest", 10, 100, Cond.Ge(Op.CellSlot, S.ATP, 1000)));
 
