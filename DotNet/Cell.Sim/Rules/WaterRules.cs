@@ -12,15 +12,18 @@ namespace Cell.Sim.Rules
         public const int KidneyFatOx = 302, KidneyGlucoseOx = 303, KidneyAminoOx = 304,
             KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307;
         // ---- kidney work ----
-        public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315;
+        public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315, KidneyEpoMid = 316, KidneyEpoMild = 317;
         // ---- skin and fibroblast ----
         public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, RepairWound = 325;
         // ---- blood stem cell ----
         public const int StemMakeProgenitor = 330, StemGrowAA = 331, StemGrowFA = 332, StemAbsorbAmino = 333;
         // ---- progenitor ----
         public const int ProgAbsorbGlucose = 340, ProgAbsorbAmino = 341, ProgAbsorbFatty = 342,
-            ProgRedOnEpo = 343, ProgPhagocyteYoung = 344, ProgRedMid = 345, ProgPlateletOld = 346,
+            ProgRedOnEpo = 343,
             ProgGrowFA = 347, ProgGrowAA = 348, ProgGrowAAEpo = 349;
+        /// <summary>H2: lineage-cycle rules, id ProgCycleBase + 3 * cycle + line (line 0 phagocyte, 1 red cell, 2 platelet); ids 350-367.</summary>
+        public const int ProgCycleBase = 350;
+        public static int ProgCycleRule(int cycle, int line) => ProgCycleBase + 3 * cycle + line;
 
         public void Define(RuleTable t)
         {
@@ -43,7 +46,10 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = ShedWater, Name = "ShedWater", Fn = Fn.Transport, Slot = S.Water, Target = Target.Exterior, Quantum = 150000, AtpCost = 10, Conds = new[] { Cond.Ge(Op.PairedConc, S.Water, Budget.WaterSetPointConc), Cond.Ge(Op.CellSlot, S.Water, Budget.KidneyWaterFloor) } });
             t.Add(new Rule { Id = ReclaimMineral, Name = "ReclaimMineral", Fn = Fn.Absorb, Slot = S.Mineral, Target = Target.PairedPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.PairedConc, S.Mineral, Budget.MineralSetPointConc), Cond.Lt(Op.CellSlot, S.Mineral, 200) } });
             t.Add(new Rule { Id = ExcreteMineral, Name = "ExcreteMineral", Fn = Fn.Transport, Slot = S.Mineral, Target = Target.Exterior, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.CellSlot, S.Mineral, 200) } });
-            t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = 400, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoO2Conc) } });
+            // Epo graded by how far kidney tissue O2 is below its designed normal (H1): deepest band first
+            t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQHigh, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoHighConc) } });
+            t.Add(new Rule { Id = KidneyEpoMid, Name = "KidneyEpoMid", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMid, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMidConc) } });
+            t.Add(new Rule { Id = KidneyEpoMild, Name = "KidneyEpoMild", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMild, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMildConc) } });
 
             // skin: young cells grow a second body; a mature cell divides once (its daughter replaces it); no growth after maturity
             t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Ge(Op.BodyPermille, 0, 2000) } });
@@ -68,9 +74,15 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = ProgAbsorbAmino, Name = "ProgAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 120, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 60) } });
             t.Add(new Rule { Id = ProgAbsorbFatty, Name = "ProgAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 30, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 15) } });
             t.Add(new Rule { Id = ProgRedOnEpo, Name = "ProgRedOnEpo", Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Epo, Budget.EpoBurstLevel), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
-            t.Add(new Rule { Id = ProgPhagocyteYoung, Name = "ProgPhagocyteYoung", Fn = Fn.Differentiate, TargetType = Budget.TPhagocyte, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Lt(Op.Age, 0, Budget.ProgPhagocyteUntilAge), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
-            t.Add(new Rule { Id = ProgRedMid, Name = "ProgRedMid", Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.ProgPhagocyteUntilAge), Cond.Lt(Op.Age, 0, Budget.ProgRedUntilAge) } });
-            t.Add(new Rule { Id = ProgPlateletOld, Name = "ProgPlateletOld", Fn = Fn.Differentiate, TargetType = Budget.TPlatelet, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.ProgRedUntilAge), Cond.Ge(Op.CellSlot, S.ATP, 200) } });
+            // H2: lineage cycle (see Budget.ProgCycleTicks): each cycle phagocytes, then red cells, then platelets
+            for (int k = 0; k < Budget.ProgCycles; k++)
+            {
+                int a = k * Budget.ProgCycleTicks;
+                t.Add(new Rule { Id = ProgCycleRule(k, 0), Name = "ProgPhagocyte" + k, Fn = Fn.Differentiate, TargetType = Budget.TPhagocyte, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, a), Cond.Lt(Op.Age, 0, a + Budget.ProgPhagocyteUntil) } });
+                t.Add(new Rule { Id = ProgCycleRule(k, 1), Name = "ProgRed" + k, Fn = Fn.Differentiate, TargetType = Budget.TRedCell, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, a + Budget.ProgPhagocyteUntil), Cond.Lt(Op.Age, 0, a + Budget.ProgRedUntil) } });
+                int end = k == Budget.ProgCycles - 1 ? int.MaxValue : a + Budget.ProgCycleTicks;   // the last cycle runs to death (lifespan jitter)
+                t.Add(new Rule { Id = ProgCycleRule(k, 2), Name = "ProgPlatelet" + k, Fn = Fn.Differentiate, TargetType = Budget.TPlatelet, Burst = Budget.ProgenitorBurst, AtpCost = 20, Conds = new[] { Cond.Ge(Op.Age, 0, a + Budget.ProgRedUntil), Cond.Lt(Op.Age, 0, end) } });
+            }
             t.Add(new Rule { Id = ProgGrowFA, Name = "ProgGrowFA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyFA, Quantum = 5, Conds = new[] { Cond.Lt(Op.BodyPermille, 2, Budget.ProgFaCapPermille) } });
             t.Add(new Rule { Id = ProgGrowAAEpo, Name = "ProgGrowAAEpo", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 40, Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.Epo, Budget.EpoBurstLevel), Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
             t.Add(new Rule { Id = ProgGrowAA, Name = "ProgGrowAA", Fn = Fn.Synthesise, Recipe = Budget.RBuildBodyAA, Quantum = 27, Conds = new[] { Cond.Lt(Op.BodyPermille, 1, Budget.ProgAaCapPermille) } });
