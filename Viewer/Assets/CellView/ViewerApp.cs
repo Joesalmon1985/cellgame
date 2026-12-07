@@ -16,6 +16,8 @@ namespace CellView
         public CreaturePopulation Pop { get; private set; }
         public CreatureRenderer Renderer { get; private set; }
         public ObserverCamera View { get; private set; }
+        public Terms Terms { get; } = new Terms();
+        public Selection Selection { get; } = new Selection();
 
         /// <summary>Wall time of the last visual update (Animate + Fill), milliseconds.</summary>
         public double LastVisualMs { get; private set; }
@@ -36,7 +38,7 @@ namespace CellView
             app.Renderer = new CreatureRenderer(w);
             app.View = new ObserverCamera(app.Layout.Bounds);
             app.Pop.Sync();
-            app.Renderer.Fill(app.Pop);
+            app.Renderer.Fill(app.Pop, app.View.Eye);
             return app;
         }
 
@@ -50,6 +52,7 @@ namespace CellView
         void SyncFromHost()
         {
             Pop.ApplyEvents(Host.FrameEvents);
+            Selection.ApplyEvents(Host.FrameEvents);
             Host.FrameEvents.Clear();
             Pop.Sync();
         }
@@ -68,10 +71,25 @@ namespace CellView
         {
             sw.Restart();
             Pop.Animate(dt, ticksPerSecond);
-            Renderer.Fill(Pop);
+            if (Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
+                View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
+            Renderer.SelectedSlot = Selection.Has && !Selection.Dead ? Selection.Slot : -1;
+            Renderer.Fill(Pop, View.Eye);
             sw.Stop();
             LastVisualMs = sw.Elapsed.TotalMilliseconds;
         }
+
+        /// <summary>Selects the creature under a camera ray (or clears the selection when nothing is near). Returns the slot or -1.</summary>
+        public int SelectAt(Ray ray)
+        {
+            int s = Renderer.Pick(ray, Pop);
+            if (s >= 0) Selection.Select(s, Pop.SlotUid[s]); else Selection.Clear();
+            RefreshPanel();
+            return s;
+        }
+
+        /// <summary>Rebuilds the selection panel lines from the kernel (or keeps the corpse's last values).</summary>
+        public void RefreshPanel() { Selection.Refresh(Host.W, Host.Obs, Terms); }
 
         /// <summary>Adds this viewer's draw command buffer to a camera (once).</summary>
         public void AttachTo(Camera cam)

@@ -6,146 +6,352 @@ using UnityEngine.Rendering;
 
 namespace CellView
 {
-    /// <summary>Instanced drawing of the population: one shared blob mesh and material, per-instance colour, batches of at most
-    /// 1023, all buffers preallocated (no per-frame allocation). Drawing only; it never steps or changes the simulation.</summary>
+    public partial struct CreatureLook
+    {
+        /// <summary>Mood face, posture, need gesture, pallor and eye glow from a wellbeing judgement (Wellbeing.Judge over kernel
+        /// values) and the cell's damage (World.CDamage). energy = ATP reserve 0..1 (World.Inv[ATP]), glowI = organ glow level.</summary>
+        public static void SetMood(ref CreatureLook L, in WellbeingResult wb, int damage, float energy, float glowI, Color gc)
+        {
+            L.Wb = wb;
+            // pallor: CDamage against Budget.DamageMax, plus paling when a need is past critical (wellbeing below 0)
+            float dmg = damage / (float)Budget.DamageMax;
+            L.P0.z = Mathf.Clamp01(dmg * 2.5f + Mathf.Max(0f, -wb.Wellbeing) * 0.6f);
+            Need worst = wb.Worst; float sev = Mathf.Clamp01((0.5f - wb.WorstComfort) / 1.2f);
+            float dmgSev = Mathf.Clamp01(damage / 400f);
+            if (dmgSev > sev) { worst = Need.Integrity; sev = dmgSev; }     // damage shows as wincing and limping
+            if (sev <= 0f) worst = Need.None;
+            float m = wb.Wellbeing, U = Wellbeing.UneasyBelow;
+            float slump = Mathf.Clamp01(-m * 0.8f + (m < U ? (U - Mathf.Max(m, 0f)) * 0.8f : 0f) + dmg * 1.5f + (worst == Need.Energy ? sev * 0.5f : 0f));
+            L.NeedP = new Vector4((float)worst, sev, slump, 0f);
+            float corner = m >= U ? 0.2f + 0.6f * (m - U) / (1f - U) : -Mathf.Clamp01((U - m) / 1.0f);
+            float browLift = m >= U ? 0.4f : -0.2f;
+            float browInner = m >= U ? 0f : Mathf.Clamp01((U - m) * 1.5f);
+            if (worst == Need.Integrity || worst == Need.Waste) browInner = -sev;               // wince / queasy furrow
+            float lid = m >= U ? -0.2f : Mathf.Clamp01((U - m) * 0.9f);
+            if (worst == Need.Energy) lid = Mathf.Max(lid, 0.3f + 0.6f * sev);                   // heavy, drooping lids
+            if (worst == Need.Integrity) lid = Mathf.Max(lid, 0.45f * sev);                      // squint
+            L.Face = new Vector4(browLift, browInner, lid, corner);
+            // eyes glow with the ATP reserve, dimmer when the energy need is the worst
+            float eyes = 0.25f + 0.75f * energy - (worst == Need.Energy ? 0.3f * sev : 0f);
+            if (worst == Need.Energy) glowI *= 1f - 0.6f * sev;
+            L.Glow = new Vector4(gc.r * glowI, gc.g * glowI, gc.b * glowI, Mathf.Max(0.08f, eyes));
+        }
+    }
+
+    /// <summary>Overlay colour mode hook (for Agent D's lineage, gene, age ... overlays). When set and Enabled, the renderer asks
+    /// it for every living creature's colour: rgb = colour, a = strength (0 = natural skin, 1 = fully overlaid skin).
+    /// Must not allocate; it is called once per creature per frame.</summary>
+    public interface ICreatureOverlay
+    {
+        bool Enabled { get; }
+        Vector4 ColorFor(World w, int slot);
+    }
+
+    /// <summary>Per-instance shader parameters of one creature (see CellViewCreature.shader).</summary>
+    public partial struct CreatureLook
+    {
+        public Vector4 Overlay, P0, P1, P2, Face, NeedP, Glow;
+        public float Scale;        // juvenile size x grow-in x morph (multiplies the type's size)
+        public WellbeingResult Wb;
+
+        /// <summary>Sac inflation 0..1 from a cell's O2 (World.Inv[O2]) against its O2 volume (TypeBudget.VolO2) at the design fill:
+        /// full (1) at 1.2 x and flat below 0.45 x the designed starting O2 (TypeBudget.Start O2), or 60 x VolO2 when no start amount is given.</summary>
+        public static float SacInflation(int o2, int o2Design, int volO2)
+        {
+            float full = o2Design > 0 ? o2Design : (volO2 > 0 ? volO2 * 60f : 360f);
+            return Mathf.Clamp01((o2 / full - 0.45f) / 0.75f);   // empty below 45% of the design fill, full at 120%
+        }
+
+        /// <summary>Kernel state to anatomy (C3) and mood (owner tweak). Each mapping names the kernel field it reads.</summary>
+        public static CreatureLook FromKernel(World w, int s, AnatomyRow row, in NeedLevels lv, TypeDef td)
+        {
+            var L = new CreatureLook();
+            int b = s * World.CS;
+            var B = td != null ? td.B : null;
+            var wb = Wellbeing.OfCellWith(w, s, lv);       // World.Inv, BodyPermille, PoolSig[Damage], CDamage (see Wellbeing.Read)
+            L.Wb = wb;
+
+            // energy reserve 0..1: World.Inv[ATP] against the type's design ATP (TypeBudget.Start); light cells carry none (cosmetic 0.6)
+            float energy = lv.AtpNorm > 0 ? Mathf.Clamp01(w.Inv[b + S.ATP] / (float)lv.AtpNorm) : 0.6f;
+            float inflate = 0.45f, swell = 0f, glowI = 0.35f * energy;
+            switch (row.Glow)
+            {
+                case GlowSource.Sacs:
+                case GlowSource.Frills:
+                    // sacs / frills: World.Inv[O2] against the type's O2 volume (TypeBudget.VolO2) at the design fill (Start O2 / VolO2)
+                    inflate = SacInflation(w.Inv[b + S.O2], lv.O2Norm, B != null ? B.VolO2 : 0);
+                    glowI = 0.05f + 0.85f * inflate * inflate;
+                    break;
+                case GlowSource.Organ:
+                    if (row.Type == "LiverCell")
+                    {
+                        // liver organ: World.Inv[Glycogen] against the design store (TypeBudget.Start Glycogen)
+                        float g0 = Mathf.Max(1, NeedLevels.Start(B, S.Glycogen));
+                        float g = w.Inv[b + S.Glycogen] / g0;
+                        glowI = 0.15f + 1.0f * Mathf.Clamp01(g); swell = Mathf.Clamp(g - 1f, -0.6f, 0.6f);
+                    }
+                    else if (row.Type == "KidneyTubule")
+                    {
+                        // sifting bladder: World.Inv[Urea] against the type's urea critical level (TypeBudget.UreaCrit)
+                        float u = lv.UreaCrit > 0 ? w.Inv[b + S.Urea] / (float)lv.UreaCrit : 0f;
+                        inflate = Mathf.Clamp01(0.3f + u); glowI = 0.2f + 0.9f * Mathf.Clamp01(u);
+                    }
+                    else glowI = 0.2f + 0.8f * energy;   // heart drum, phagocyte: World.Inv[ATP]
+                    break;
+                case GlowSource.Tendrils: glowI = 0.2f + 0.9f * energy; break;              // World.Inv[ATP]
+                case GlowSource.Pods: glowI = 0.15f + 0.8f * energy; break;                 // World.Inv[ATP]
+                case GlowSource.Feelers:
+                    // feelers: World.Inv[Glucose] + Inv[AminoAcid] held after absorbing, against the design amounts (Start), else ATP
+                    float f0 = NeedLevels.Start(B, S.Glucose) + NeedLevels.Start(B, S.AminoAcid);
+                    float f = f0 > 0 ? (w.Inv[b + S.Glucose] + w.Inv[b + S.AminoAcid]) / f0 : energy;
+                    glowI = 0.15f + 0.8f * Mathf.Clamp01(f);
+                    break;
+            }
+            if (row.Type == "FatCell")
+            {
+                // fat cell swells with World.Inv[StoredFat] against its design store (TypeBudget.Start StoredFat)
+                float f0 = Mathf.Max(1, NeedLevels.Start(B, S.StoredFat));
+                swell = Mathf.Clamp(w.Inv[b + S.StoredFat] / f0 - 1f, -0.7f, 0.8f);
+            }
+            L.P0 = new Vector4(inflate, swell, 0f, 0f);
+            SetMood(ref L, wb, w.CDamage[s], energy, glowI, row.GlowCol);   // World.CDamage; wb from Wellbeing.Read
+            L.Scale = 1f;
+            // juveniles (World.Tick - World.CBornTick, cells born during the run) are smaller and grow to full size over 6 hours
+            int born = w.CBornTick[s];
+            if (born >= 0) L.Scale = 0.62f + 0.38f * Mathf.SmoothStep(0f, 1f, (w.Tick - born) / 360f);
+            return L;
+        }
+    }
+
+    /// <summary>Instanced drawing of the creatures: one baked mesh per cell type and level of detail (CreatureKit), one shared
+    /// material, per-instance parameter vectors, batches of at most 1023 per (type, LOD). Buffers grow only when a group needs
+    /// more batches than ever before; a steady frame does not allocate. Drawing only; it never steps or changes the simulation.</summary>
     public sealed class CreatureRenderer : IDisposable
     {
         public const int BatchSize = 1023;
-        public readonly Mesh BlobMesh;
-        public readonly Material BlobMat;
-        readonly Matrix4x4[][] mats;
-        readonly Vector4[][] cols;
-        readonly MaterialPropertyBlock[] mpbs;
-        readonly int[] counts;
-        readonly Vector4[] typeColor;   // by kernel type id; alpha = glow
-        readonly Vector3[] typeScale;   // by kernel type id
-        static readonly int ColorId = Shader.PropertyToID("_Color");
+        public const int PropCount = 7;
+        static readonly int[] PropIds =
+        {
+            Shader.PropertyToID("_Overlay"), Shader.PropertyToID("_P0"), Shader.PropertyToID("_P1"), Shader.PropertyToID("_P2"),
+            Shader.PropertyToID("_Face"), Shader.PropertyToID("_Need"), Shader.PropertyToID("_Glow"),
+        };
 
-        public int InstancesDrawn { get; private set; }
+        sealed class Batch
+        {
+            public readonly Matrix4x4[] M = new Matrix4x4[BatchSize];
+            public readonly Vector4[][] V = new Vector4[PropCount][];
+            public readonly MaterialPropertyBlock Mpb = new MaterialPropertyBlock();
+            public int Count;
+            public Batch() { for (int k = 0; k < PropCount; k++) V[k] = new Vector4[BatchSize]; }
+        }
+
+        readonly World W;
+        public readonly Material Mat;
+        public readonly Mesh[] Meshes;              // [type * 2 + lod], lod 0 near, 1 far
+        public readonly AnatomyRow[] Rows;          // by type id
+        public readonly CreatureKit.Info[] Infos;   // by type id (unit size)
+        readonly NeedLevels[] levels;               // by type id
+        readonly List<Batch>[] groups;
+        readonly int[] used;
+
+        /// <summary>Camera distance beyond which the cheap far mesh is drawn.</summary>
+        public float LodDistance = 55f;
+        /// <summary>World size of a Size-1 creature relative to the kit's unit (cosmetic: readable against the landscape).</summary>
+        public float CreatureScale = 1.4f;
+        public int SelectedSlot = -1;
+        public ICreatureOverlay Overlay;
+
+        public int InstancesDrawn { get; private set; }     // living creatures (equals World.Live)
+        public int CorpsesDrawn { get; private set; }
         public int BatchesUsed { get; private set; }
+        public int FarDrawn { get; private set; }
+        public readonly int[] MoodCounts = new int[3];
+        public readonly int[] WorstNeedCounts = new int[7];
 
         public CreatureRenderer(World w)
         {
-            BlobMesh = MeshKit.Blob(2, 0.62f, 77U);
-            BlobMat = Looks.MakeMaterial("CellView/Blob", "CellView blob");
-            BlobMat.enableInstancing = true;
-            int nb = (w.Cap + BatchSize - 1) / BatchSize;
-            mats = new Matrix4x4[nb][]; cols = new Vector4[nb][]; mpbs = new MaterialPropertyBlock[nb]; counts = new int[nb];
-            for (int b = 0; b < nb; b++) { mats[b] = new Matrix4x4[BatchSize]; cols[b] = new Vector4[BatchSize]; mpbs[b] = new MaterialPropertyBlock(); }
+            W = w;
+            Mat = Looks.MakeMaterial("CellView/Creature", "CellView creature");
+            Mat.enableInstancing = true;
             var types = w.Reg.TypeById;
-            typeColor = new Vector4[types.Length]; typeScale = new Vector3[types.Length];
-            for (int t = 0; t < types.Length; t++)
+            int nt = types.Length;
+            Meshes = new Mesh[nt * 2]; Rows = new AnatomyRow[nt]; Infos = new CreatureKit.Info[nt]; levels = new NeedLevels[nt];
+            groups = new List<Batch>[nt * 2]; used = new int[nt * 2];
+            for (int t = 0; t < nt; t++)
             {
-                string name = types[t] != null ? types[t].Name : null;
-                Look(name, t, out var c, out var sc);
-                typeColor[t] = c; typeScale[t] = sc;
+                var row = AnatomyTable.Get(types[t] != null ? types[t].Name : null);
+                Rows[t] = row;
+                if (types[t] == null) continue;
+                Meshes[t * 2] = CreatureKit.Build(row, false, out Infos[t]);
+                Meshes[t * 2 + 1] = CreatureKit.Build(row, true, out _);
+                levels[t] = types[t].B != null ? NeedLevels.Of(types[t].B) : default;
             }
+            for (int g = 0; g < groups.Length; g++) groups[g] = new List<Batch>();
         }
 
-        /// <summary>Colour (alpha = glow) and size per kernel type name (World.Reg.TypeById[t].Name). Agent C replaces this with the creature kit.</summary>
-        static void Look(string name, int id, out Vector4 c, out Vector3 s)
+        public NeedLevels LevelsOf(int type) => type >= 0 && type < levels.Length ? levels[type] : default;
+        public float HeightOf(int type) => (type >= 0 && type < Rows.Length ? Infos[type].Height * Rows[type].Size : 1f) * CreatureScale;
+
+        // ---- frame assembly ----
+        public void BeginFrame()
         {
-            float u = 1f; s = new Vector3(u, 0.8f, u);
-            switch (name)
-            {
-                case "RedCell": c = new Vector4(0.90f, 0.07f, 0.05f, 0.30f); s = new Vector3(0.85f, 0.38f, 0.85f); return;
-                case "Platelet": c = new Vector4(0.95f, 0.80f, 0.55f, 0.45f); s = new Vector3(0.45f, 0.3f, 0.45f); return;
-                case "Phagocyte": c = new Vector4(0.92f, 0.90f, 0.82f, 0.25f); s = new Vector3(1.25f, 1.0f, 1.25f); return;
-                case "Lymphocyte": c = new Vector4(0.62f, 0.36f, 0.98f, 0.50f); s = new Vector3(0.95f, 0.85f, 0.95f); return;
-                case "FatCell": c = new Vector4(1.00f, 0.86f, 0.42f, 0.25f); s = new Vector3(1.7f, 1.2f, 1.7f); return;
-                case "GutLining": c = new Vector4(0.98f, 0.56f, 0.32f, 0.30f); s = new Vector3(1.1f, 1.0f, 1.1f); return;
-                case "SkeletalMuscle": c = new Vector4(0.78f, 0.12f, 0.16f, 0.20f); s = new Vector3(1.9f, 0.8f, 0.9f); return;
-                case "LiverCell": c = new Vector4(0.62f, 0.18f, 0.10f, 0.25f); s = new Vector3(1.3f, 1.0f, 1.3f); return;
-                case "BetaCell": c = new Vector4(0.40f, 0.95f, 0.60f, 0.70f); s = new Vector3(1.0f, 0.9f, 1.0f); return;
-                case "Neuron": c = new Vector4(0.78f, 0.72f, 1.00f, 0.75f); s = new Vector3(1.1f, 1.0f, 1.1f); return;
-                case "Glia": c = new Vector4(0.62f, 0.56f, 0.78f, 0.35f); s = new Vector3(0.85f, 0.75f, 0.85f); return;
-                case "Alveolar": c = new Vector4(1.00f, 0.62f, 0.72f, 0.30f); s = new Vector3(1.1f, 0.8f, 1.1f); return;
-                case "HeartMuscle": c = new Vector4(0.75f, 0.05f, 0.14f, 0.45f); s = new Vector3(1.6f, 1.1f, 1.2f); return;
-                case "Skin": c = new Vector4(0.96f, 0.72f, 0.60f, 0.20f); s = new Vector3(1.1f, 0.7f, 1.1f); return;
-                case "Fibroblast": c = new Vector4(0.86f, 0.76f, 0.60f, 0.20f); s = new Vector3(1.4f, 0.6f, 0.7f); return;
-                case "KidneyTubule": c = new Vector4(0.45f, 0.62f, 0.95f, 0.45f); s = new Vector3(1.1f, 0.9f, 1.1f); return;
-                case "BloodStem": c = new Vector4(1.00f, 0.95f, 1.00f, 0.65f); s = new Vector3(1.0f, 1.0f, 1.0f); return;
-                case "Progenitor": c = new Vector4(0.96f, 0.74f, 0.90f, 0.45f); s = new Vector3(0.9f, 0.85f, 0.9f); return;
-            }
-            var col = Color.HSVToRGB(Noise.U01(Noise.Hash((uint)id, 999U)), 0.45f, 0.95f);   // other types: hue by id
-            c = new Vector4(col.r, col.g, col.b, 0.35f);
+            for (int g = 0; g < groups.Length; g++) { used[g] = 0; var l = groups[g]; for (int i = 0; i < l.Count; i++) l[i].Count = 0; }
+            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0;
+            Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7);
         }
 
-        public Color TypeColor(int type) => type >= 0 && type < typeColor.Length ? (Color)typeColor[type] : Color.white;
-
-        /// <summary>Fills the instance buffers from the population (one instance per active slot).</summary>
-        public void Fill(CreaturePopulation p)
+        /// <summary>Adds one instance (also used by the capture line-up sheets).</summary>
+        public void Add(int type, int lod, in Matrix4x4 m, in CreatureLook look)
         {
-            int b = 0, k = 0, total = 0;
-            float time = p.Time;
+            if (type < 0 || type >= Rows.Length || Meshes[type * 2] == null) return;
+            int g = type * 2 + lod;
+            var list = groups[g];
+            Batch bt;
+            if (used[g] == 0 || list[used[g] - 1].Count == BatchSize)
+            {
+                if (used[g] == list.Count) list.Add(new Batch());   // grows only past the largest frame so far
+                bt = list[used[g]++];
+            }
+            else bt = list[used[g] - 1];
+            int k = bt.Count++;
+            bt.M[k] = m;
+            bt.V[0][k] = look.Overlay; bt.V[1][k] = look.P0; bt.V[2][k] = look.P1; bt.V[3][k] = look.P2;
+            bt.V[4][k] = look.Face; bt.V[5][k] = look.NeedP; bt.V[6][k] = look.Glow;
+            if (lod == 1) FarDrawn++;
+        }
+
+        public void EndFrame()
+        {
+            int n = 0;
+            for (int g = 0; g < groups.Length; g++)
+                for (int i = 0; i < used[g]; i++)
+                {
+                    var bt = groups[g][i];
+                    for (int k = 0; k < PropCount; k++) bt.Mpb.SetVectorArray(PropIds[k], bt.V[k]);
+                    n++;
+                }
+            BatchesUsed = n;
+        }
+
+        /// <summary>Fills the instance buffers from the population (one instance per living creature, plus fading corpses).
+        /// eye = camera position for the level of detail.</summary>
+        public void Fill(CreaturePopulation p, Vector3 eye)
+        {
+            BeginFrame();
+            var w = W; var types = w.Reg.TypeById;
+            float lod2 = LodDistance * LodDistance;
+            bool overlay = Overlay != null && Overlay.Enabled;
+            int living = 0;
             for (int s = 0; s < p.Cap; s++)
             {
                 if (p.Active[s] == 0) continue;
                 int t = p.SlotType[s];
-                Vector3 sc = (t >= 0 && t < typeScale.Length ? typeScale[t] : Vector3.one) * p.Grow[s];
-                float yaw = p.Phase[s] * 57.29578f + time * 6f;                       // cosmetic slow spin
-                mats[b][k] = Matrix4x4.TRS(p.Pos[s], Quaternion.Euler(0f, yaw, 0f), sc);
-                cols[b][k] = t >= 0 && t < typeColor.Length ? typeColor[t] : new Vector4(1, 1, 1, 0);
-                k++; total++;
-                if (k == BatchSize) { counts[b] = k; b++; k = 0; }
+                if (t < 0 || t >= Rows.Length || types[t] == null) continue;
+                var row = Rows[t];
+                var look = CreatureLook.FromKernel(w, s, row, levels[t], types[t]);
+                MoodCounts[(int)look.Wb.Mood]++; WorstNeedCounts[look.Wb.WorstComfort < 1f ? (int)look.Wb.Worst : 0]++;
+                // action and gait (Observer.LastFn / events via CreaturePopulation)
+                float prog = p.ActProgress(s);
+                ActKind act = prog >= 0f ? p.Act[s] : ActKind.None;
+                float moving = Mathf.Clamp01(p.Speed[s] / 2.5f);
+                look.P0.w = p.Phase[s];
+                look.P1 = new Vector4((float)act, prog, moving, s == SelectedSlot ? 1f : 0f);
+                float flash = 0f;
+                if (act == ActKind.Signal || act == ActKind.Connect) flash = Mathf.Sin(prog * Mathf.PI) * 0.9f;
+                if (act == ActKind.Shrug) { look.Glow.x *= 0.4f; look.Glow.y *= 0.4f; look.Glow.z *= 0.4f; look.Glow.w *= 0.6f; }   // skipped specialist work: dim
+                // satisfied: a creature that has just absorbed and is content shows a brief pleased face (Observer.LastFn = Absorb)
+                if (act == ActKind.Absorb && prog > 0.5f && look.Wb.Mood == Mood.Content)
+                {
+                    float sat = Mathf.Sin((prog - 0.5f) * 2f * Mathf.PI * 0.5f);
+                    look.NeedP.w = sat; look.Face.w = Mathf.Max(look.Face.w, sat); look.Face.z = Mathf.Lerp(look.Face.z, 0.55f, sat);
+                }
+                float scale = look.Scale * p.Grow[s];
+                int drawType = t;
+                if (act == ActKind.Differentiate && p.MorphFrom[s] >= 0 && p.MorphFrom[s] < Rows.Length && types[p.MorphFrom[s]] != null)
+                {
+                    // morph: the old form shrinks away in a flash, the new one grows out of it (Differentiation event)
+                    if (prog < 0.5f) { drawType = p.MorphFrom[s]; scale *= 1f - prog * 0.9f; }
+                    else scale *= 0.55f + 0.45f * (prog - 0.5f) * 2f;
+                    flash = Mathf.Max(flash, 1f - Mathf.Abs(prog - 0.5f) * 2f);
+                }
+                look.P2 = new Vector4((float)row.Gait, 0f, flash, 0f);
+                if (overlay) look.Overlay = Overlay.ColorFor(w, s);
+                float sz = Rows[drawType].Size * scale * CreatureScale;
+                var pos = p.Pos[s];
+                var m = Matrix4x4.TRS(pos, Quaternion.Euler(0f, p.Yaw[s], 0f), new Vector3(sz, sz, sz));
+                float dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
+                int lod = dx * dx + dy * dy + dz * dz > lod2 ? 1 : 0;
+                Add(drawType, lod, m, look);
+                living++;
             }
-            if (k > 0) { counts[b] = k; b++; }
-            for (int i = 0; i < b; i++) mpbs[i].SetVectorArray(ColorId, cols[i]);
-            BatchesUsed = b;
-            InstancesDrawn = total;
+            InstancesDrawn = living;
+            // corpses: collapse, pale, sink into the tissue and dissolve
+            var dead = new CreatureLook();
+            for (int i = 0; i < p.Corpses.Length; i++)
+            {
+                ref var c = ref p.Corpses[i];
+                if (!c.Used) continue;
+                float age = (p.Time - c.Start) / p.CorpseSeconds;
+                if (age >= 1f || age < 0f) { c.Used = false; continue; }
+                if (c.Type < 0 || c.Type >= Rows.Length || types[c.Type] == null) continue;
+                var row = Rows[c.Type];
+                float collapse = Mathf.Clamp01(age * 2.5f);
+                dead.P0 = new Vector4(0f, 0f, Mathf.Clamp01(0.4f + age), 0f);
+                dead.P1 = new Vector4((float)ActKind.Death, collapse, 0f, 0f);
+                dead.P2 = new Vector4((float)row.Gait, Mathf.Clamp01((age - 0.3f) / 0.7f), 0f, 0f);
+                dead.Face = new Vector4(-0.3f, 0f, 1f, -0.6f);
+                dead.NeedP = new Vector4(0f, 0f, 1f, 0f);
+                dead.Glow = Vector4.zero;
+                float sz = row.Size * Mathf.Max(0.3f, c.Scale) * CreatureScale;
+                var pos = c.Pos; pos.y -= age * 0.35f * sz;
+                Add(c.Type, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0f, c.Yaw, 0f), new Vector3(sz, sz, sz)), dead);
+                CorpsesDrawn++;
+            }
+            EndFrame();
         }
 
         public void Draw(CommandBuffer cb)
         {
-            for (int i = 0; i < BatchesUsed; i++)
-                cb.DrawMeshInstanced(BlobMesh, 0, BlobMat, 0, mats[i], counts[i], mpbs[i]);
+            for (int g = 0; g < groups.Length; g++)
+            {
+                var mesh = Meshes[g];
+                if (mesh == null) continue;
+                for (int i = 0; i < used[g]; i++)
+                {
+                    var bt = groups[g][i];
+                    if (bt.Count > 0) cb.DrawMeshInstanced(mesh, 0, Mat, 0, bt.M, bt.Count, bt.Mpb);
+                }
+            }
         }
 
-        public void Dispose() { Looks.Destroy(BlobMesh); Looks.Destroy(BlobMat); }
-    }
-
-    /// <summary>Procedural meshes.</summary>
-    public static class MeshKit
-    {
-        /// <summary>Noise-displaced icosphere ("blob"), radius about r.</summary>
-        public static Mesh Blob(int subdiv, float r, uint seed)
+        /// <summary>Nearest living creature hit by a ray (selection): tests a sphere around each creature's body; the hit nearest
+        /// the camera wins; otherwise the creature closest to the ray within a small margin. -1 if none.</summary>
+        public int Pick(Ray ray, CreaturePopulation p)
         {
-            var verts = new List<Vector3>();
-            var tris = new List<int>();
-            float t = (1f + Mathf.Sqrt(5f)) / 2f;
-            foreach (var v in new[] { new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0), new Vector3(0, -1, t), new Vector3(0, 1, t),
-                                      new Vector3(0, -1, -t), new Vector3(0, 1, -t), new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1) })
-                verts.Add(v.normalized);
-            tris.AddRange(new[] { 0,11,5, 0,5,1, 0,1,7, 0,7,10, 0,10,11, 1,5,9, 5,11,4, 11,10,2, 10,7,6, 7,1,8, 3,9,4, 3,4,2, 3,2,6, 3,6,8, 3,8,9, 4,9,5, 2,4,11, 6,2,10, 8,6,7, 9,8,1 });
-            for (int s = 0; s < subdiv; s++)
+            int best = -1; float bestT = float.MaxValue;
+            int near = -1; float nearD = float.MaxValue;
+            for (int s = 0; s < p.Cap; s++)
             {
-                var cache = new Dictionary<long, int>();
-                var nt = new List<int>(tris.Count * 4);
-                int Mid(int a, int b)
-                {
-                    long key = a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
-                    if (cache.TryGetValue(key, out int m)) return m;
-                    verts.Add(((verts[a] + verts[b]) * 0.5f).normalized);
-                    cache[key] = verts.Count - 1; return verts.Count - 1;
-                }
-                for (int i = 0; i < tris.Count; i += 3)
-                {
-                    int a = tris[i], b = tris[i + 1], c = tris[i + 2];
-                    int ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-                    nt.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
-                }
-                tris = nt;
+                if (p.Active[s] == 0) continue;
+                int t = p.SlotType[s];
+                float h = HeightOf(t) * p.Grow[s];
+                var c = p.Pos[s] + Vector3.up * h * 0.5f;
+                var oc = c - ray.origin;
+                float along = Vector3.Dot(oc, ray.direction);
+                if (along <= 0f) continue;
+                float d = (oc - ray.direction * along).magnitude;
+                float r = Mathf.Max(0.35f, h * 0.6f);
+                if (d < r && along < bestT) { bestT = along; best = s; }
+                float rel = d / (r * (1f + along * 0.01f));
+                if (rel < 2.5f && rel < nearD) { nearD = rel; near = s; }
             }
-            for (int i = 0; i < verts.Count; i++)
-            {
-                var v = verts[i];
-                float n = Noise.Fbm(v.x * 1.3f + v.z * 0.7f + 3f, v.y * 1.3f - v.z * 0.5f + 5f, seed, 2);
-                verts[i] = v * (r * (1f + 0.14f * n));
-            }
-            var mesh = new Mesh { name = "CellView blob", hideFlags = HideFlags.DontSave };
-            mesh.SetVertices(verts); mesh.SetTriangles(tris, 0);
-            mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            return mesh;
+            return best >= 0 ? best : near;
+        }
+
+        public void Dispose()
+        {
+            foreach (var m in Meshes) Looks.Destroy(m);
+            Looks.Destroy(Mat);
         }
     }
 }

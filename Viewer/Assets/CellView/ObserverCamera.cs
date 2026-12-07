@@ -40,6 +40,9 @@ namespace CellView
         public void Zoom(float factor) { Distance = Mathf.Clamp(Distance * factor, MinDistance, MaxDistance); }
         public void Rotate(float dyaw, float dpitch) { Yaw += dyaw; Pitch = Mathf.Clamp(Pitch + dpitch, 10f, 89f); }
 
+        /// <summary>Camera position for the current state (as Apply places it, before the height follow).</summary>
+        public Vector3 Eye => Focus - Quaternion.Euler(Pitch, Yaw, 0f) * Vector3.forward * Distance;
+
         public void Apply(Camera cam, WorldLayout layout)
         {
             if (layout != null) Focus.y = Mathf.Lerp(Focus.y, layout.HeightAt(Focus.x, Focus.z), 0.5f);

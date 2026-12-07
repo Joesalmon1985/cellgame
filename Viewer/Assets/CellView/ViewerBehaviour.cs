@@ -4,7 +4,8 @@ namespace CellView
 {
     /// <summary>Thin Play-mode shell over <see cref="ViewerApp"/>: legacy Input, camera, IMGUI time bar (W9).
     /// Keys: Space pause, N or . single step, 1-6 speed (1, 4, 15, 60, 240 ticks/s, max), WASD / arrows / left- or middle-drag
-    /// pan, wheel or Z/X zoom, Q/E or right-drag rotate, R/F tilt, Home or O overview.</summary>
+    /// pan, wheel or Z/X zoom, Q/E or right-drag rotate, R/F tilt, Home or O overview; left click (no drag) selects a creature,
+    /// C follows the selected creature, Escape clears the selection, L toggles biological / alien-world names.</summary>
     public sealed class ViewerBehaviour : MonoBehaviour
     {
         public string Preset = "M0-reference";
@@ -12,8 +13,13 @@ namespace CellView
 
         public ViewerApp App { get; private set; }
         Camera cam;
-        Vector3 lastMouse;
-        GUIStyle bar, label, button;
+        Vector3 lastMouse, pressMouse;
+        bool pressed;
+        float panelRefresh;
+        Vector2 panelScroll;
+        GUIStyle bar, label, button, panel, small, head, alarm;
+        Texture2D barBack, barFill, barAlarm, barCrit;
+        const float PanelW = 440f;
 
         void Awake()
         {
@@ -37,6 +43,8 @@ namespace CellView
             HandleInput();
             App.Frame(Time.deltaTime);
             App.Render(cam);
+            panelRefresh -= Time.unscaledDeltaTime;
+            if (panelRefresh <= 0f) { panelRefresh = 0.25f; App.RefreshPanel(); }
         }
 
         void HandleInput()
@@ -46,6 +54,9 @@ namespace CellView
             if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) { h.Paused = true; h.StepSingle(); }
             for (int i = 0; i < SimHost.Speeds.Length; i++) if (Input.GetKeyDown(KeyCode.Alpha1 + i)) h.SpeedIndex = i;
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.O)) v.Overview();
+            if (Input.GetKeyDown(KeyCode.C) && App.Selection.Has) App.Selection.Follow = !App.Selection.Follow;
+            if (Input.GetKeyDown(KeyCode.Escape)) App.Selection.Clear();
+            if (Input.GetKeyDown(KeyCode.L)) { App.Terms.Alien = !App.Terms.Alien; App.RefreshPanel(); }
 
             float dt = Time.unscaledDeltaTime;
             float px = 0f, pz = 0f;
@@ -65,7 +76,14 @@ namespace CellView
 
             var m = Input.mousePosition;
             var d = m - lastMouse;
-            if (!OverBar())
+            // left click without drag selects the creature nearest the cursor ray
+            if (Input.GetMouseButtonDown(0) && !OverBar() && !OverPanel()) { pressed = true; pressMouse = m; }
+            if (Input.GetMouseButtonUp(0) && pressed)
+            {
+                pressed = false;
+                if ((m - pressMouse).magnitude < 5f) App.SelectAt(cam.ScreenPointToRay(m));
+            }
+            if (!OverBar() && !OverPanel())
             {
                 if (Input.GetMouseButton(1)) v.Rotate(d.x * 0.25f, -d.y * 0.2f);
                 else if (Input.GetMouseButton(0) || Input.GetMouseButton(2)) v.Pan(-d.x / Screen.height * 1.1f, -d.y / Screen.height * 1.1f);
@@ -74,6 +92,7 @@ namespace CellView
         }
 
         bool OverBar() => Input.mousePosition.y > Screen.height - 40f;
+        bool OverPanel() => App != null && App.Selection.Has && Input.mousePosition.x > Screen.width - PanelW - 10f;
 
         static readonly string[] speedNames = { "1", "4", "15", "60", "240", "max" };
 
@@ -100,11 +119,53 @@ namespace CellView
                 GUI.color = old;
             }
             if (GUILayout.Button("Overview", button, GUILayout.Width(80), GUILayout.Height(28))) App.View.Overview();
+            if (GUILayout.Button(App.Terms.Alien ? "Names: world" : "Names: biology", button, GUILayout.Width(118), GUILayout.Height(28))) { App.Terms.Alien = !App.Terms.Alien; App.RefreshPanel(); }
             GUILayout.Space(12);
             string status = h.Dead ? "ORGANISM DEAD (" + h.DeathCause + ")" : "alive";
             string rate = h.IsMaxSpeed ? (h.LastTps / 1000.0).ToString("0.0") + "k ticks/s" : h.SpeedTps + " ticks/s";
             GUILayout.Label("tick " + h.Tick + "   " + h.ClockText() + "   live " + h.W.Live + "   " + status + "   " + rate + "   " + h.Preset + " seed " + h.Seed, label, GUILayout.Height(28));
             GUILayout.EndHorizontal();
+            GUILayout.EndArea();
+            DrawPanel();
+        }
+
+        static Texture2D Tex(Color c) { var t = new Texture2D(1, 1) { hideFlags = HideFlags.DontSave }; t.SetPixel(0, 0, c); t.Apply(); return t; }
+
+        void DrawPanel()
+        {
+            var sel = App.Selection;
+            if (!sel.Has) return;
+            if (panel == null)
+            {
+                panel = new GUIStyle { normal = { background = Tex(new Color(0.10f, 0.03f, 0.06f, 0.9f)) }, padding = new RectOffset(10, 10, 8, 8) };
+                small = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true, normal = { textColor = new Color(1f, 0.9f, 0.88f) } };
+                head = new GUIStyle(small) { fontSize = 14, fontStyle = FontStyle.Bold, normal = { textColor = new Color(1f, 0.75f, 0.6f) } };
+                alarm = new GUIStyle(small) { normal = { textColor = new Color(1f, 0.45f, 0.4f) } };
+                barBack = Tex(new Color(0.25f, 0.1f, 0.15f)); barFill = Tex(new Color(0.5f, 0.85f, 0.55f)); barAlarm = Tex(new Color(0.95f, 0.35f, 0.3f)); barCrit = Tex(new Color(1f, 1f, 1f, 0.8f));
+            }
+            var area = new Rect(Screen.width - PanelW - 6f, 42f, PanelW, Screen.height - 50f);
+            GUILayout.BeginArea(area, panel);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button(sel.Follow ? "Following (C)" : "Follow (C)", button, GUILayout.Height(24))) sel.Follow = !sel.Follow;
+            if (GUILayout.Button("Clear (Esc)", button, GUILayout.Height(24))) { sel.Clear(); GUILayout.EndHorizontal(); GUILayout.EndArea(); return; }
+            GUILayout.EndHorizontal();
+            panelScroll = GUILayout.BeginScrollView(panelScroll);
+            foreach (var l in sel.Lines)
+            {
+                if (l.Header) { GUILayout.Label(l.Label, l.Alarm ? alarm : head); continue; }
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(l.Label, l.Alarm ? alarm : small, GUILayout.Width(130));
+                GUILayout.Label(l.Value, l.Alarm ? alarm : small);
+                GUILayout.EndHorizontal();
+                if (l.Bar >= 0f)
+                {
+                    var r = GUILayoutUtility.GetRect(PanelW - 40f, 8f);
+                    GUI.DrawTexture(r, barBack);
+                    GUI.DrawTexture(new Rect(r.x, r.y, r.width * l.Bar, r.height), l.Alarm ? barAlarm : barFill);
+                    if (l.Crit >= 0f) GUI.DrawTexture(new Rect(r.x + r.width * l.Crit - 1f, r.y - 2f, 2f, r.height + 4f), barCrit);
+                }
+            }
+            GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
     }

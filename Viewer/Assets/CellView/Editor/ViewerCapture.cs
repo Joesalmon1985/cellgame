@@ -1,10 +1,12 @@
 using System;
 using System.Diagnostics;
 using System.Globalization;
+using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEditor;
 using UnityEditor.SceneManagement;
+using Cell.Sim;
 using UnityEngine;
 
 namespace CellView.EditorTools
@@ -71,7 +73,7 @@ namespace CellView.EditorTools
             {
                 fig.AppendLine("preset M0-reference seed 1");
                 fig.AppendLine("graphics " + SystemInfo.graphicsDeviceType + " instancing " + SystemInfo.supportsInstancing);
-                fig.AppendLine("terrain vertices " + app.Land.TerrainVertices + ", fluid vertices " + app.Land.FluidVertices + ", blob vertices " + app.Renderer.BlobMesh.vertexCount);
+                fig.AppendLine("terrain vertices " + app.Land.TerrainVertices + ", fluid vertices " + app.Land.FluidVertices + ", creature meshes " + app.Renderer.Meshes.Length);
                 fig.AppendLine("layout grid " + app.Layout.GridW + "x" + app.Layout.GridH + ", bounds " + app.Layout.Bounds);
 
                 Settle(app, 90);
@@ -115,6 +117,20 @@ namespace CellView.EditorTools
                 Shot(app, cam, rt, tex, Path.Combine(outDir, "mid_t1440.png"), v => v.LookAt(new Vector3(mid.x, 0, mid.y - 8f), 95f, 0f, 52f), fig, fails);
                 var gut = Find(app, "Gut");
                 Shot(app, cam, rt, tex, Path.Combine(outDir, "close_t1440.png"), v => v.LookAt(new Vector3(gut.x + 4f, 0, gut.y - 6f), 34f, 20f, 42f), fig, fails);
+                CreatureFigures(app, fig, fails);
+                // organ close-ups: the camera looks at the organ's tissue creatures from a few creature-heights away
+                foreach (var organ in new[] { "Gut", "Marrow", "Lung", "Brain", "Liver", "Skin" })
+                {
+                    var f = TissueFocus(app, organ);
+                    Shot(app, cam, rt, tex, Path.Combine(outDir, "organ_" + organ.ToLowerInvariant() + ".png"), v => v.LookAt(f, 13f, 25f, 40f), fig, fails);
+                }
+                var ch = ChannelFocus(app, true);
+                Shot(app, cam, rt, tex, Path.Combine(outDir, "channel_arterial.png"), v => v.LookAt(ch, 8f, 70f, 38f), fig, fails);
+                var vch = ChannelFocus(app, false);
+                Shot(app, cam, rt, tex, Path.Combine(outDir, "channel_venous.png"), v => v.LookAt(vch, 8f, 70f, 38f), fig, fails);
+                Lineup(app, cam, rt, tex, outDir, fig, fails);
+                Faces(app, cam, rt, tex, outDir, fig, fails);
+                Panel(app, outDir, fig, fails);
             }
             finally
             {
@@ -129,6 +145,260 @@ namespace CellView.EditorTools
             File.WriteAllText(Path.Combine(outDir, "figures.txt"), fig.ToString());
             UnityEngine.Debug.Log("CellView capture figures:\n" + fig);
             return ok;
+        }
+
+        // ---------------- creature figures, line-up sheets and panel (Agent C) ----------------
+
+        static void CreatureFigures(ViewerApp app, StringBuilder fig, StringBuilder fails)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            var w = app.Host.W; var r = app.Renderer;
+            fig.AppendLine("corpses drawn " + r.CorpsesDrawn + ", far-LOD instances " + r.FarDrawn + " (overview camera at last fill)");
+            fig.AppendLine("moods (day-1 body): content " + r.MoodCounts[0] + ", uneasy " + r.MoodCounts[1] + ", distressed " + r.MoodCounts[2]);
+            var sbn = new StringBuilder("worst need (comfort below 1):");
+            for (int k = 1; k <= 6; k++) sbn.Append(" " + (Need)k + " " + r.WorstNeedCounts[k] + ";");
+            fig.AppendLine(sbn.ToString() + " none " + r.WorstNeedCounts[0]);
+            // mood by type
+            var types = w.Reg.TypeById;
+            var mt = new int[types.Length, 3];
+            var worstBy = new int[types.Length, 7];
+            for (int s = 0; s < w.High; s++)
+            {
+                if (w.CAlive[s] == 0) continue;
+                var wb = Wellbeing.OfCell(w, s);
+                mt[w.CType[s], (int)wb.Mood]++;
+                if (wb.Mood != Mood.Content) worstBy[w.CType[s], (int)wb.Worst]++;
+            }
+            for (int t = 0; t < types.Length; t++)
+            {
+                if (types[t] == null || mt[t, 0] + mt[t, 1] + mt[t, 2] == 0) continue;
+                var line = new StringBuilder("  " + types[t].Name + ": content " + mt[t, 0] + ", uneasy " + mt[t, 1] + ", distressed " + mt[t, 2]);
+                if (mt[t, 1] + mt[t, 2] > 0) { line.Append(" (worst:"); for (int k = 1; k <= 6; k++) if (worstBy[t, k] > 0) line.Append(" " + (Need)k + " " + worstBy[t, k]); line.Append(")"); }
+                fig.AppendLine(line.ToString());
+            }
+            // red cells: real O2 in arterial vs venous trunk pools, and the sac inflation the viewer derives from it
+            int red = Budget.TRedCell;
+            var lv = r.LevelsOf(red);
+            foreach (var trunk in new[] { "Arterial", "Venous" })
+            {
+                int local = -1; for (int c = 0; c < w.Comps.Length; c++) if (w.Comps[c].Name == trunk) local = c;
+                if (local < 0) continue;
+                long sum = 0; int n = 0; float inf = 0f;
+                for (int s = 0; s < w.High; s++)
+                {
+                    if (w.CAlive[s] == 0 || w.CType[s] != red || w.CPool[s] != 3 * local) continue;
+                    sum += w.Inv[s * World.CS + S.O2]; n++;
+                    inf += CreatureLook.FromKernel(w, s, r.Rows[red], lv, types[red]).P0.x;
+                }
+                fig.AppendLine(string.Format(inv, "red cells in the {0} trunk: {1}, mean Inv[O2] {2:0.0} (design fill {3}), mean sac inflation {4:0.000}", trunk, n, n > 0 ? sum / (double)n : 0, lv.O2Norm, n > 0 ? inf / n : 0));
+            }
+            // mesh sizes
+            int maxNear = 0, maxFar = 0;
+            var sb = new StringBuilder("creature mesh vertices (near/far):");
+            for (int t = 0; t < types.Length; t++)
+            {
+                if (types[t] == null) continue;
+                int vn = r.Meshes[t * 2].vertexCount, vf = r.Meshes[t * 2 + 1].vertexCount;
+                maxNear = Math.Max(maxNear, vn); maxFar = Math.Max(maxFar, vf);
+                if (t <= 19) sb.Append(" " + types[t].Name + " " + vn + "/" + vf + ";");
+            }
+            fig.AppendLine(sb.ToString());
+            fig.AppendLine("largest near mesh " + maxNear + " vertices (budget " + CreatureKit.NearVertexBudget + "), largest far mesh " + maxFar + " (budget " + CreatureKit.FarVertexBudget + ")");
+            if (maxNear > CreatureKit.NearVertexBudget || maxFar > CreatureKit.FarVertexBudget) fails.AppendLine("creature mesh over vertex budget");
+        }
+
+        static Vector3 TissueFocus(ViewerApp app, string organ)
+        {
+            var p = app.Pop; var L = app.Layout;
+            Vector3 sum = Vector3.zero; int n = 0;
+            for (int s = 0; s < p.Cap; s++)
+            {
+                if (p.Active[s] == 0) continue;
+                int pool = p.SlotPool[s];
+                if (pool % 3 != (int)AreaKind.Tissue || L.Regions[pool / 3].Name != organ) continue;
+                sum += p.Pos[s]; n++;
+            }
+            if (n == 0) { var c = Find(app, organ); return new Vector3(c.x, 0, c.y); }
+            // the creature nearest the organ's tissue centroid
+            var mean = sum / n; float best = float.MaxValue; Vector3 at = mean;
+            for (int s = 0; s < p.Cap; s++)
+            {
+                if (p.Active[s] == 0) continue;
+                int pool = p.SlotPool[s];
+                if (pool % 3 != (int)AreaKind.Tissue || L.Regions[pool / 3].Name != organ) continue;
+                float d = (p.Pos[s] - mean).sqrMagnitude; if (d < best) { best = d; at = p.Pos[s]; }
+            }
+            return at + new Vector3(0, 0.5f, 0);
+        }
+
+        static Vector3 ChannelFocus(ViewerApp app, bool arterial)
+        {
+            var p = app.Pop; var L = app.Layout;
+            int red = Budget.TRedCell;
+            for (int s = 0; s < p.Cap; s++)
+            {
+                if (p.Active[s] == 0 || p.SlotType[s] != red) continue;
+                var r = L.Regions[p.SlotPool[s] / 3];
+                if (r.IsTrunk && r.Name == (arterial ? "Arterial" : "Venous") && p.PathT[s] > 0.7f && p.PathT[s] < 0.9f) return p.Pos[s];
+            }
+            return new Vector3(L.BodyCenter.x, 0, L.BodyCenter.y);
+        }
+
+        static void RenderCustom(ViewerApp app, Camera cam, RenderTexture rt, Texture2D tex, string path, Vector3 eye, Vector3 at, float fogFar, StringBuilder fig, StringBuilder fails)
+        {
+            app.DetachCamera();
+            var cb = new UnityEngine.Rendering.CommandBuffer { name = "CellView sheet" };
+            app.Renderer.Draw(cb);
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0.16f, 0.06f, 0.09f);
+            cam.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(at - eye, Vector3.up));
+            cam.fieldOfView = 30f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 200f;
+            Looks.SetGlobals(fogFar, fogFar * 3f);
+            cam.AddCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterForwardOpaque, cb);
+            cam.targetTexture = rt;
+            cam.Render();
+            cam.RemoveCommandBuffer(UnityEngine.Rendering.CameraEvent.AfterForwardOpaque, cb);
+            cb.Release();
+            Save(rt, tex, path, fig, fails);
+        }
+
+        /// <summary>Line-up sheet: every adult type (ids 1..19) side by side in two rows, content and fully supplied.</summary>
+        static void Lineup(ViewerApp app, Camera cam, RenderTexture rt, Texture2D tex, string outDir, StringBuilder fig, StringBuilder fails)
+        {
+            var r = app.Renderer; var types = app.Host.W.Reg.TypeById;
+            var order = new List<int>();
+            for (int t = 1; t <= 19 && t < types.Length; t++) if (types[t] != null) order.Add(t);
+            var txt = new StringBuilder("Line-up order (lineup_adult.png), left to right; top row first, then bottom row\n");
+            var origin = new Vector3(0, 300f, 0);
+            int perRow = 10;
+            r.BeginFrame();
+            for (int i = 0; i < order.Count; i++)
+            {
+                int t = order[i], row = i / perRow, col = i % perRow;
+                int inRow = row == 0 ? Math.Min(perRow, order.Count) : order.Count - perRow;
+                var pos = origin + new Vector3((col - (inRow - 1) * 0.5f) * 1.75f, row == 0 ? 1.9f : -0.4f, row == 0 ? 0f : 1.2f);
+                var look = SheetLook(app, t, 0);
+                float sz = r.Rows[t].Size;
+                r.Add(t, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0, 205f, 0), Vector3.one * sz), look);
+                txt.AppendLine((i + 1) + ". row " + (row + 1) + " col " + (col + 1) + ": " + types[t].Name + " = " + Terms.BioType(types[t].Name) + " / " + Terms.AlienType(types[t].Name) + " (gait " + r.Rows[t].Gait + ")");
+            }
+            r.EndFrame();
+            File.WriteAllText(Path.Combine(outDir, "lineup_adult.txt"), txt.ToString());
+            RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "lineup_adult.png"), origin + new Vector3(0, 1.9f, -23f), origin + new Vector3(0, 1.2f, 0), 60f, fig, fails);
+            // close half-sheets so faces and anatomy read at full size
+            for (int half = 0; half < 2; half++)
+            {
+                r.BeginFrame();
+                int start = half * 10, end = Math.Min(order.Count, start + 10);
+                for (int i = start; i < end; i++)
+                {
+                    int t = order[i], k = i - start, row = k / 5, col = k % 5;
+                    var pos = origin + new Vector3((col - 2f) * 1.7f, row == 0 ? 1.75f : -0.25f, row == 0 ? 0f : 0.8f);
+                    r.Add(t, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0, 210f, 0), Vector3.one * r.Rows[t].Size), SheetLook(app, t, 0));
+                }
+                r.EndFrame();
+                RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "lineup_adult_" + (half + 1) + ".png"), origin + new Vector3(0, 1.8f, -10.5f), origin + new Vector3(0, 1.25f, 0), 60f, fig, fails);
+            }
+        }
+
+        /// <summary>A look for the sheets from synthetic kernel-like values judged by the real Wellbeing function.
+        /// state 0 content (design levels), 1 uneasy, 2 distressed (oxygen past critical), 3.. need gestures.</summary>
+        static CreatureLook SheetLook(ViewerApp app, int t, int state)
+        {
+            var lv = app.Renderer.LevelsOf(t);
+            var v = new NeedValues { Atp = lv.AtpNorm, O2 = lv.O2Norm, BodyPermille = 1000, Water = lv.WaterNorm, CO2 = lv.CO2Norm, Lactate = lv.LactateNorm, Urea = lv.UreaNorm };
+            int damage = 0;
+            switch (state)
+            {
+                case 1: v.O2 = lv.O2Crit + (lv.O2Norm - lv.O2Crit) / 8; break;               // uneasy: oxygen near critical
+                case 2: v.O2 = lv.O2Crit / 3; damage = 250; break;                          // distressed: oxygen past critical, damaged
+                case 3: v.O2 = lv.O2Crit / 3; break;                                        // oxygen gasp
+                case 4: v.Atp = lv.AtpCrit / 3; break;                                      // energy droop
+                case 5: v.Water = lv.WaterCrit * 2 / 3; break;                              // hydration: shrivelled, panting
+                case 6: v.BodyPermille = lv.NutCrit * 2 / 3; break;                         // nutrition: thin, clutching belly
+                case 7: v.CO2 = lv.CO2Crit * 3 / 2; break;                                  // waste: queasy, green
+                case 8: damage = 400; v.DamageSignal = lv.IntegrityCrit * 3 / 2; break;      // integrity: wincing, limping
+            }
+            var wb = Wellbeing.Judge(v, lv);
+            var row = app.Renderer.Rows[t];
+            var L = new CreatureLook { P0 = new Vector4(row.Glow == GlowSource.Sacs || row.Glow == GlowSource.Frills ? 0.85f : 0.45f, 0f, 0f, 0.7f) };
+            float energy = lv.AtpNorm > 0 ? Mathf.Clamp01(v.Atp / (float)lv.AtpNorm) : 0.6f;
+            CreatureLook.SetMood(ref L, wb, damage, energy, row.Glow == GlowSource.Sacs ? 1.1f : 0.6f, row.GlowCol);
+            L.P1 = new Vector4(0, -1f, 0f, 0f);
+            L.P2 = new Vector4((float)row.Gait, 0f, 0f, 0f);
+            return L;
+        }
+
+        static readonly string[] FaceStates = { "content", "uneasy (oxygen near critical)", "distressed (oxygen past critical, damage 250)", "oxygen gasp", "energy droop", "hydration (shrivelled, panting)", "nutrition (thin, clutching belly)", "waste (queasy, green)", "integrity (wince, limp)" };
+
+        static void Faces(ViewerApp app, Camera cam, RenderTexture rt, Texture2D tex, string outDir, StringBuilder fig, StringBuilder fails)
+        {
+            var r = app.Renderer; var types = app.Host.W.Reg.TypeById;
+            int t = Budget.TSkin;
+            var origin = new Vector3(0, 340f, 0);
+            var txt = new StringBuilder("Face sheet (faces_" + types[t].Name + ".png): one " + types[t].Name + " in each state, left to right, top row then bottom row; values judged by Wellbeing.Judge\n");
+            r.BeginFrame();
+            for (int i = 0; i < FaceStates.Length; i++)
+            {
+                int row = i < 5 ? 0 : 1, col = row == 0 ? i : i - 5;
+                int inRow = row == 0 ? 5 : FaceStates.Length - 5;
+                var pos = origin + new Vector3((col - (inRow - 1) * 0.5f) * 1.6f, row == 0 ? 1.65f : -0.2f, row == 0 ? 0f : 0.6f);
+                var look = SheetLook(app, t, i);
+                r.Add(t, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0, 180f, 0), Vector3.one * r.Rows[t].Size), look);
+                txt.AppendLine((i + 1) + ". " + FaceStates[i] + ": mood " + look.Wb.Mood + ", wellbeing " + look.Wb.Wellbeing.ToString("0.00", CultureInfo.InvariantCulture) + ", worst need " + look.Wb.Worst);
+            }
+            r.EndFrame();
+            File.WriteAllText(Path.Combine(outDir, "faces.txt"), txt.ToString());
+            RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "faces_" + types[t].Name + ".png"), origin + new Vector3(0, 1.7f, -9.5f), origin + new Vector3(0, 1.15f, 0), 60f, fig, fails);
+            // close-up of three faces
+            r.BeginFrame();
+            for (int i = 0; i < 3; i++)
+                r.Add(t, 0, Matrix4x4.TRS(origin + new Vector3((i - 1) * 1.25f, 0, 0), Quaternion.Euler(0, 180f, 0), Vector3.one * r.Rows[t].Size), SheetLook(app, t, i));
+            r.EndFrame();
+            float hy = 0.92f * r.Rows[t].Size;
+            RenderCustom(app, cam, rt, tex, Path.Combine(outDir, "faces_closeup.png"), origin + new Vector3(0, hy + 0.12f, -4.4f), origin + new Vector3(0, hy - 0.1f, 0), 60f, fig, fails);
+        }
+
+        /// <summary>Selects a creature as a user would (ray from the camera) and writes its panel text; checks a few values.</summary>
+        static void Panel(ViewerApp app, string outDir, StringBuilder fig, StringBuilder fails)
+        {
+            var w = app.Host.W; var o = app.Host.Obs;
+            int pick = -1;
+            for (int s = 0; s < w.High && pick < 0; s++) if (w.CAlive[s] != 0 && o.ParentUid[s] >= 0 && o.LastRule[s] >= 0) pick = s;
+            for (int s = 0; s < w.High && pick < 0; s++) if (w.CAlive[s] != 0 && o.LastRule[s] >= 0) pick = s;
+            if (pick < 0) { fails.AppendLine("no creature to inspect"); return; }
+            // a ray from above straight down onto the creature selects it
+            app.UpdateVisuals(1f / 30f, 0f);
+            var at = app.Pop.Pos[pick] + Vector3.up * 0.5f;
+            int got = app.SelectAt(new Ray(at + new Vector3(0, 6f, -6f), (at - (at + new Vector3(0, 6f, -6f))).normalized));
+            var sb = new StringBuilder();
+            sb.AppendLine("Selected by a camera ray aimed at slot " + pick + "; picked slot " + got + " at tick " + w.Tick);
+            sb.AppendLine("--- biological names ---");
+            sb.Append(CreatureInspector.ToText(app.Selection.Lines));
+            app.Terms.Alien = true; app.RefreshPanel();
+            sb.AppendLine("--- alien-world names ---");
+            sb.Append(CreatureInspector.ToText(app.Selection.Lines));
+            app.Terms.Alien = false; app.RefreshPanel();
+            File.WriteAllText(Path.Combine(outDir, "panel.txt"), sb.ToString());
+            if (got < 0) fails.AppendLine("ray selection found nothing");
+            fig.AppendLine("panel: slot " + got + " (" + (got >= 0 ? w.Reg.TypeById[w.CType[got]].Name : "-") + ") written to panel.txt");
+            app.Selection.Clear();
+        }
+
+        static void Save(RenderTexture rt, Texture2D tex, string path, StringBuilder fig, StringBuilder fails)
+        {
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, rt.width, rt.height), 0, 0);
+            tex.Apply();
+            RenderTexture.active = prev;
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            var px = tex.GetPixels32();
+            double sum = 0, sum2 = 0;
+            for (int i = 0; i < px.Length; i += 7) { double l = (0.2126 * px[i].r + 0.7152 * px[i].g + 0.0722 * px[i].b) / 255.0; sum += l; sum2 += l * l; }
+            int n = (px.Length + 6) / 7; double mean = sum / n, sd = Math.Sqrt(Math.Max(0, sum2 / n - mean * mean));
+            fig.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0}: mean luminance {1:0.000}, sd {2:0.000}", Path.GetFileName(path), mean, sd));
+            if (sd < 0.02) fails.AppendLine(Path.GetFileName(path) + " looks blank");
         }
 
         static Vector2 Find(ViewerApp app, string name)
@@ -146,6 +416,7 @@ namespace CellView.EditorTools
         {
             app.View.Overview();
             place?.Invoke(app.View);
+            app.UpdateVisuals(1e-4f, 15f);   // level of detail for this camera
             app.Render(cam);
             cam.targetTexture = rt;
             cam.Render();
