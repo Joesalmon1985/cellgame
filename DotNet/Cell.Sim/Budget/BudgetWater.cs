@@ -33,9 +33,12 @@ namespace Cell.Sim
         public const int SmallCellO2Reserve = 300;
         // ---- Epo sensor (H1, master decision R22). Kidney red cells unload O2 to kidney tissue at KidneyRedCellO2Rate1024 of the capillary
         // rate (CompBudget.RedCellO2Rate1024; CO2, fuel and water keep the full CapRate), so kidney tissue O2 is limited by red-cell
-        // delivery and falls when red-cell mass falls. Design: arterial red-cell O2 50/vol; with about 120 red cells in the kidney capillary
-        // at 1/8 of the rate the tissue sits about 20/vol below it, at KidneyTissueO2Normal. Measured (BloodAdultProbe.KidneyO2ByFixture):
-        // adult 30-31/vol, water fixture 29, defence fixture 28; adult after S05 (red cells -20 %) 23-25/vol.
+        // delivery and falls when red-cell mass falls. Design: arterial red-cell O2 about 48/vol in the kidney capillary; at 1/8 of the
+        // rate the tissue sits about 13/vol below it: KidneyTissueO2Normal 35/vol. Kidney TissueVol 1000 (was 200) buffers the tissue pool
+        // so the value a tubule reads does not depend on whether red cells unloaded before or after it in the tick.
+        // Measured (BloodAdultProbe.KidneyO2ByFixture, no scenario): adult 35/vol, water fixture 29, defence fixture 28 (fixture red cells
+        // load only from the 45/vol arterial clamp). In S01 the adult swings 28-35/vol with arterial O2 and kidney work, about as much as a
+        // 20 % red-cell loss lowers it, so the Epo bands below sit low (see FIX_H_BLOOD.md).
         /// <summary>Share of the kidney capillary rate (per 1024) at which red cells unload O2 to kidney tissue.</summary>
         public const int KidneyRedCellO2Rate1024 = 128;
         /// <summary>Designed (normal) kidney tissue O2 concentration (amount*1000/volume).</summary>
