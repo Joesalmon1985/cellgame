@@ -17,7 +17,7 @@ namespace Cell.Sim.Rules
         // working muscle (heart muscle; breathing muscle stand-in)
         public const int MuscleMetabGlucose = 110, MuscleMetabFat = 111, MuscleAbsorbFatty = 112, MuscleAbsorbGlucose = 113, MuscleAbsorbAmino = 114;
         public const int HeartContractDriven = 115, HeartContractRest = 116;
-        public const int BreatheDriven = 117, BreatheRest = 118;
+        public const int BreatheDriven = 117, BreatheRest = 118, HeartBurnLactate = 119;
         // neurons: fuel is lactate supplied by glia; reflex
         public const int NeuronMetabLactate = 120, NeuronAbsorbLactate = 121, NeuronRelayToHeart = 122, NeuronSenseLowO2 = 123, NeuronSenseHighCO2 = 124, NeuronAbsorbAmino = 125;
         /// <summary>N9: a neuron whose own pool carries Neural drive (in the Brain: the exertion signal) relays it to the Lung.</summary>
@@ -40,10 +40,13 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = MuscleMetabGlucose, Name = "MuscleMetabGlucose", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
             t.Add(new Rule { Id = MuscleMetabFat, Name = "MuscleMetabFat", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 100, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpRefill), Cond.Ge(Op.CellSlot, S.FattyAcid, Budget.MuscleFatBurnMin) } });
             t.Add(new Rule { Id = MuscleAbsorbFatty, Name = "MuscleAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 300), Cond.Ge(Op.PoolConc, S.FattyAcid, Budget.MuscleFatPoolMin) } });
-            t.Add(new Rule { Id = MuscleAbsorbGlucose, Name = "MuscleAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300) } });
+            t.Add(new Rule { Id = MuscleAbsorbGlucose, Name = "MuscleAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300), Cond.Ge(Op.PoolConc, S.Glucose, Budget.HeartGlucosePoolMin) } }); // N11: no crumbs
             t.Add(new Rule { Id = MuscleAbsorbAmino, Name = "MuscleAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 20), Cond.Lt(Op.BodyPermille, 1, 1000) } });
 
             // ---- contraction: rest rate always; faster when Neural drive in the own pool reaches the level ----
+            // N11: the heart burns lactate when glucose and fatty acid run short (as a real heart does). Its lactate enters by exchange
+            // (HeartMuscle VolLactate); one burn covers about two ticks of upkeep plus a contraction.
+            t.Add(new Rule { Id = HeartBurnLactate, Name = "HeartBurnLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = Budget.HeartLactateBurn, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
             t.Add(new Rule { Id = HeartContractDriven, Name = "HeartContractDriven", Fn = Fn.Move, Target = Target.OwnPool, Quantum = Budget.HeartWorkDriven, AtpCost = Budget.HeartContractAtp * Budget.HeartWorkDriven / Budget.HeartWorkRest,
                 Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.DriveToMuscle), Cond.Ge(Op.CellSlot, S.ATP, Budget.MuscleAtpReserve) } });
             t.Add(new Rule { Id = HeartContractRest, Name = "HeartContractRest", Fn = Fn.Move, Target = Target.OwnPool, Quantum = Budget.HeartWorkRest, AtpCost = Budget.HeartContractAtp,
