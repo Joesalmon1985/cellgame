@@ -41,6 +41,15 @@ namespace CellView.EditorTools
             EditorApplication.Exit(code);
         }
 
+        /// <summary>-executeMethod CellView.EditorTools.ViewerCapture.PlaySmoke: opens the viewer scene and enters Play mode;
+        /// <see cref="PlaySmokeRunner"/> (survives the domain reload) lets the MonoBehaviour run and exits. Exits 0 on PASS.</summary>
+        public static void PlaySmoke()
+        {
+            EditorSceneManager.OpenScene(ScenePath);
+            SessionState.SetInt(PlaySmokeRunner.Key, 1);
+            EditorApplication.EnterPlaymode();
+        }
+
         [MenuItem("CellView/Capture screenshots to out-viewer")]
         public static void RunMenu() { Run(OutDir); }
 
@@ -160,6 +169,42 @@ namespace CellView.EditorTools
             double redFrac = reddish / (double)n;
             fig.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0}: mean luminance {1:0.000}, sd {2:0.000}, red-dominant pixels {3:0.0}%", Path.GetFileName(path), mean, sd, redFrac * 100));
             if (mean < 0.03 || sd < 0.02) fails.AppendLine(Path.GetFileName(path) + " looks blank (mean " + mean.ToString("0.000") + ", sd " + sd.ToString("0.000") + ")");
+        }
+    }
+
+    /// <summary>Play-mode smoke check driven from editor updates; armed by <see cref="ViewerCapture.PlaySmoke"/> through SessionState
+    /// so it survives the domain reload on entering Play mode. Runs 150 frames at 60 ticks/s, then checks stepping and instance count.</summary>
+    [InitializeOnLoad]
+    public static class PlaySmokeRunner
+    {
+        public const string Key = "CellView.PlaySmoke";
+        static int frames;
+
+        static PlaySmokeRunner()
+        {
+            if (SessionState.GetInt(Key, 0) == 1) EditorApplication.update += Tick;
+        }
+
+        static void Tick()
+        {
+            if (!EditorApplication.isPlaying) { if (++frames > 20000) Finish(false, "never entered play mode"); return; }
+            var vb = UnityEngine.Object.FindAnyObjectByType<ViewerBehaviour>();
+            if (vb == null || vb.App == null) { if (++frames > 2000) Finish(false, "no ViewerBehaviour/App"); return; }
+            if (frames < 1000) { frames = 1000; vb.App.Host.SpeedIndex = Array.IndexOf(SimHost.Speeds, 60); }
+            if (++frames < 1150) return;
+            var app = vb.App; var w = app.Host.W;
+            bool ok = w.Tick > 0 && app.Renderer.InstancesDrawn == w.Live && Camera.allCamerasCount > 0;
+            Finish(ok, "play mode: 150 frames, tick " + w.Tick + ", live " + w.Live + ", instances " + app.Renderer.InstancesDrawn + ", cameras " + Camera.allCamerasCount + ", last frame visual " + app.LastVisualMs.ToString("0.00") + " ms");
+        }
+
+        static void Finish(bool ok, string msg)
+        {
+            EditorApplication.update -= Tick;
+            SessionState.SetInt(Key, 0);
+            Directory.CreateDirectory(ViewerCapture.OutDir);
+            File.WriteAllText(Path.Combine(ViewerCapture.OutDir, "playmode.txt"), msg + (ok ? "\nPLAYMODE PASS\n" : "\nPLAYMODE FAIL\n"));
+            UnityEngine.Debug.Log("CellView " + msg);
+            EditorApplication.Exit(ok ? 0 : 1);
         }
     }
 }

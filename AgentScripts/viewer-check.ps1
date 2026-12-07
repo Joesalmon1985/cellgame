@@ -1,5 +1,5 @@
 # Viewer check (docs/cellular/VIEWER.md, B7): kernel sync, expected day-1 hash from cell-run, Unity EditMode tests (batchmode,
-# no graphics) and a batchmode capture run with graphics that renders screenshots and figures to out/viewer/.
+# no graphics), a batchmode capture run with graphics that renders screenshots and figures to out/viewer/, and a play-mode smoke run.
 # Prints a PASS/FAIL summary; exit 0 only if every step passes. No Unity editor may have Viewer/ open.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File AgentScripts/viewer-check.ps1 [-Unity <path to Unity.exe>]
 param([string]$Unity = 'C:\Users\joesa\UnityEditors\6000.3.28f1\Editor\Unity.exe')
@@ -60,6 +60,14 @@ if ($p.ExitCode -ne 0 -or -not (Test-Path $fig) -or $missing) {
     $lines += "capture: FAIL (exit $($p.ExitCode); missing: $($missing -join ', '); see $out\capture.log)"
 } else { $lines += 'capture: ok' }
 if (Test-Path $fig) { Get-Content $fig | ForEach-Object { $lines += "  $_" } }
+
+# 5. Play-mode smoke: the scene's MonoBehaviour runs 150 frames at 60 ticks/s (input, IMGUI, camera, instanced draw path)
+Step 'Unity play-mode smoke (batchmode with graphics)'
+$p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.ViewerCapture.PlaySmoke', '-logFile', "`"$out\playmode.log`"") -Wait -PassThru -NoNewWindow
+$pm = Join-Path $out 'playmode.txt'
+if ($p.ExitCode -ne 0 -or -not (Test-Path $pm) -or -not (Select-String -Path $pm -Pattern 'PLAYMODE PASS' -Quiet)) {
+    $fail += 'playmode'; $lines += "playmode: FAIL (exit $($p.ExitCode); see $out\playmode.log)"
+} else { $lines += "playmode: ok ($((Get-Content $pm)[0]))" }
 
 $sw.Stop()
 Write-Host ''
