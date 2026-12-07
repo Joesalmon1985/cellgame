@@ -46,5 +46,39 @@ namespace Cell.Tests.Adult
             sb.AppendLine("ledger " + w.CheckLedgers());
             File.WriteAllText(Path.Combine(AdultProbe.OutDir, $"blood-{scen}-{seed}.txt"), sb.ToString());
         }
+
+        /// <summary>Kidney tissue O2 (mean per 240 ticks), red cells in the kidney capillary and tubule ATP in the water fixture, the defence
+        /// fixture and the adult, 1 day, no scenario events. Writes out/cell/adult/blood-kidney-o2.txt.</summary>
+        [Test, Explicit]
+        public void KidneyO2ByFixture()
+        {
+            var sb = new StringBuilder();
+            Trace(sb, "water", Cell.Tests.Water.WaterFixture.Build(1));
+            Trace(sb, "defense", Cell.Tests.Defense.DefenseFixture.Build(1));
+            Trace(sb, "adult", AdultFixture.BuildAdult(1));
+            File.WriteAllText(Path.Combine(AdultProbe.OutDir, "blood-kidney-o2.txt"), sb.ToString());
+        }
+
+        static void Trace(StringBuilder sb, string name, World w)
+        {
+            var sim = new Simulation(w, new ScenarioBuilder());
+            int kt = w.TissuePool(Budget.CKidney), kb = w.BloodPool(Budget.CKidney);
+            long sum = 0; int n = 0; long mn = long.MaxValue, mx = 0;
+            for (int t = 1; t <= Budget.TicksPerDay; t++)
+            {
+                sim.StepTick();
+                long c0 = AdultWorld.Conc(w, kt, S.O2); sum += c0; n++; mn = Math.Min(mn, c0); mx = Math.Max(mx, c0);
+                if (t % 240 != 0) continue;
+                int rk = 0; long ro = 0, atp = 0; int nt = 0;
+                for (int i = 0; i < w.High; i++)
+                {
+                    if (w.CAlive[i] == 0) continue;
+                    if (w.CType[i] == Budget.TRedCell && w.CPool[i] == kb) { rk++; ro += w.Inv[i * World.CS + S.O2]; }
+                    if (w.CType[i] == Budget.TKidneyTubule) { nt++; atp += w.Inv[i * World.CS + S.ATP]; }
+                }
+                sb.AppendLine($"{name} t {t} red {w.CountByType[Budget.TRedCell]} kidneyTissueO2 mean {sum / n} min {mn} max {mx} bloodO2 {AdultWorld.Conc(w, kb, S.O2)} rbcKid {rk} o2/rbc {(rk > 0 ? ro / rk : 0)} tubules {nt} atp {(nt > 0 ? atp / nt : 0)} epoKid {w.Signal(kb, Sig.Epo)}");
+                sum = 0; n = 0; mn = long.MaxValue; mx = 0;
+            }
+        }
     }
 }

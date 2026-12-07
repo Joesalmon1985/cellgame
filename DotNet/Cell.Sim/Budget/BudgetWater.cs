@@ -31,8 +31,24 @@ namespace Cell.Sim
         /// <summary>Small cells (skin, fibroblast, stem, progenitor) burn fuel only while holding at least this much O2, so a
         /// burn never takes the cell below its O2 need threshold (largest burn: 40 glucose = 240 O2).</summary>
         public const int SmallCellO2Reserve = 300;
-        /// <summary>Kidney tissue O2 concentration below which tubules emit Epo (interstitial normal 4000).</summary>
-        public const int KidneyEpoO2Conc = 3000;
+        // ---- Epo sensor (H1, master decision R22). Kidney red cells unload O2 to kidney tissue at KidneyRedCellO2Rate1024 of the capillary
+        // rate (CompBudget.RedCellO2Rate1024; CO2, fuel and water keep the full CapRate), so kidney tissue O2 is limited by red-cell
+        // delivery and falls when red-cell mass falls. Design: arterial red-cell O2 50/vol; with about 120 red cells in the kidney capillary
+        // at 1/8 of the rate the tissue sits about 20/vol below it, at KidneyTissueO2Normal. Measured (BloodAdultProbe.KidneyO2ByFixture):
+        // adult 30-31/vol, water fixture 29, defence fixture 28; adult after S05 (red cells -20 %) 23-25/vol.
+        /// <summary>Share of the kidney capillary rate (per 1024) at which red cells unload O2 to kidney tissue.</summary>
+        public const int KidneyRedCellO2Rate1024 = 128;
+        /// <summary>Designed (normal) kidney tissue O2 concentration (amount*1000/volume).</summary>
+        public const int KidneyTissueO2Normal = 35000;
+        /// <summary>Graded Epo: tubules emit EpoQ* per action while kidney tissue O2 is below these shares of normal (permille); the deepest
+        /// band that holds wins (rules ordered deepest first).</summary>
+        public const int EpoMildPermille = 650, EpoMidPermille = 550, EpoHighPermille = 400;
+        public const int KidneyEpoMildConc = KidneyTissueO2Normal / 1000 * EpoMildPermille, KidneyEpoMidConc = KidneyTissueO2Normal / 1000 * EpoMidPermille,
+            KidneyEpoHighConc = KidneyTissueO2Normal / 1000 * EpoHighPermille;
+        public const int EpoQMild = 300, EpoQMid = 600, EpoQHigh = 1000;
+        /// <summary>Marrow Epo level from which progenitors gather body faster (ProgGrowAAEpo): the first, graded step of the response;
+        /// EpoBurstLevel (red cells in the phagocyte windows) is the second. Above 64 (C7).</summary>
+        public const int EpoGrowLevel = 100;
 
         // ---- Skin surface loss (Physiology/WaterSkin.cs): the loss with no skin cells is this many times the designed loss ----
         public const int SkinOpenLossFactor = 3;
@@ -65,7 +81,7 @@ namespace Cell.Sim
         /// <summary>Progenitor body gathering caps (permille of its own body): enough for the largest burst (8 phagocytes).</summary>
         public const int ProgAaCapPermille = 4300, ProgFaCapPermille = 3800;
 
-        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 350, CapRate = 1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
+        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 1000, VesselShare = 350, CapRate = 1024, RedCellO2Rate1024 = KidneyRedCellO2Rate1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = GasTissue(1000, KidneyTissueO2Normal / 1000, 12) };   // H1: tissue O2 starts at its normal (no start-up Epo burst)
         public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 256, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };
         public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 44, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
 
@@ -94,7 +110,7 @@ namespace Cell.Sim
             MixGlucose = 300, MixFat = 500, MixLactate = 0, MixAmino = 200, TurnoverAAPerDay = 50,
             VolO2 = 2000, VolCO2 = 300, VolWater = 100, VolUrea = 0, VolLactate = 50, ExRate = 768,
             O2Crit = 120, WaterCrit = 175000, CO2Crit = 10000, LactateCrit = 6000, UreaCrit = 20000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 8000, S.Glucose, 300, S.FattyAcid, 40, S.O2, 8000, S.Water, 500000 },
+            Start = new[] { S.ATP, 8000, S.Glucose, 300, S.FattyAcid, 40, S.O2, KidneyTissueO2Normal / 1000 * 2000, S.Water, 500000 },   // H1: O2 at the tissue normal (was 8000 = 4/vol)
         };
         public static readonly TypeBudget BloodStem = new TypeBudget
         {
