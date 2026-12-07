@@ -29,3 +29,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 11:47 | aa3ea3d | cell/integration into cellular-life (adult fixture + fix rounds; cell-check 107/107; AdultGate 17/21: G2 seed 2 phagocytes +22 %, C7 seeds 1-3 fail) | none | ablate + bench on adult; BloodAdult gates; next fixes |
 | 11:52 | 8b1301b | — (adult ablate: 11/19 met; adult bench met) | G (fat/liver/gut/beta rows), H (phagocyte ripple, skin/lymphocyte rows), F (sustained removal, cell-run all); until 14:15 | merge G, H, F; then P5 |
 | 12:07 | 055db9b | cell/fix-gas N11 (verified: 107/107; S01 30 days alive seeds 1-3) | H, F | merge H, F; then P5 |
+| 12:07 | 1ddf7ff | — | H, F, G (C7 by-product recipe, R32); until 14:15 | merge; P5 |
