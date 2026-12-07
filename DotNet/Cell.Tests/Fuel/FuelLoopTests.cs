@@ -260,8 +260,8 @@ namespace Cell.Tests.Fuel
                 return new[] { mw, bw, (long)w.Hash() };
             }
             var rest = Work(0, 0, 1);
-            var hard = Work(5, 50, 1);
-            Assert.That(Work(5, 50, 1)[2], Is.EqualTo(hard[2]), "two identical runs differ");
+            var hard = Work(5, 100, 1);  // R27: drive input above Budget.DriveToMuscle (60) after decay; 50 reached the muscle as 37, below the driven threshold
+            Assert.That(Work(5, 100, 1)[2], Is.EqualTo(hard[2]), "two identical runs differ");
             Assert.That(hard[0], Is.GreaterThanOrEqualTo(2 * rest[0]), $"muscle work rest {rest[0]}, on Demand {hard[0]}");
             Assert.That(hard[1], Is.GreaterThanOrEqualTo(rest[1] * 3 / 2), $"breathing work rest {rest[1]}, on NeuralDrive {hard[1]}");
 
