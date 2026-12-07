@@ -17,6 +17,18 @@ namespace Cell.Run
         public static RecordedRun Execute(Registry reg, string fixture, string scenario, ulong seed, int days, Action<Simulation> extra = null, int snapTick = -1, bool noNeurons = false)
         {
             var sim = Setup.Make(reg, fixture, scenario, seed, out var sc, out int sid, noNeurons);
+            return Execute(sim, sc, sid, fixture, scenario, seed, days, extra, snapTick);
+        }
+
+        /// <summary>Same, for a scenario built by the caller (variants such as S04 at 0 %); scenarioId selects the lines.</summary>
+        public static RecordedRun Execute(Registry reg, string fixture, ScenarioBuilder sc, int scenarioId, string label, ulong seed, int days)
+        {
+            var sim = new Simulation(Setup.BuildWorld(reg, fixture, seed), sc);
+            return Execute(sim, sc, scenarioId, fixture, label, seed, days, null, -1);
+        }
+
+        static RecordedRun Execute(Simulation sim, ScenarioBuilder sc, int sid, string fixture, string scenario, ulong seed, int days, Action<Simulation> extra, int snapTick)
+        {
             if (days <= 0) days = sc.Days;
             var r = new RecordedRun { Sim = sim, ScenarioId = sid, Fixture = fixture, ScenarioSpec = scenario, Seed = seed, Days = days };
             r.Rec = new Recorder(sim.W, days * Budget.TicksPerDay) { SnapTick = snapTick };

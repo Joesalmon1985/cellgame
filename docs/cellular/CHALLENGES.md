@@ -78,3 +78,27 @@ Fixture: the clamp-free `adult` (`[Fixture(1)]`). Nothing in Cell.Sim was change
 `out/cell/adult-s3-seed{1,2,3}/report.html`, `out/cell/adult-s7-seed{1,2,3}/report.html`, `out/cell/adult-s7-noneurons-seed{1,2,3}/report.html`.
 - The S07 report has a per-tick exertion section: rates, venous and muscle lactate, muscle O2, muscle damage.
 - The S03 report has urine and surface water per day.
+
+## After merging `cellular-life` 8b1301b (fix rounds G, H, N merged), 7 Dec round 3
+
+The same commands were rerun on seeds 1-3.
+
+| Line | Seed 1 | Seed 2 | Seed 3 |
+|---|---|---|---|
+| C3a urine water per day (M: day 1 -> dry days 2, 3) | met: 37.95 -> 16.65, 10.35 | met: 38.25 -> 17.25, 10.05 | met: 39.45 -> 16.05, 10.65 |
+| C3b / C3c | met / met (lowest 97.9 %) | met / met (96.9 %) | met / met (97.5 %) |
+| C7a breathing, heart | **met**: +222 %, +42 % | **met**: +94 %, +40 % | **met**: +105 %, +47 % |
+| C7b venous lactate (window vs before) | NOT met: -1.1 % | NOT met: -1.0 % | NOT met: -2.2 % |
+| C7c no neurons, muscle damage | NOT met: 0 | NOT met: 0 | met: peak 492 at tick 750 |
+
+- **C7a** now passes, because of the merged gas/brain changes.
+- **C7b** still needs the Demand-gated muscle glycolysis described above (G's files).
+- **C7c:** without neurons, breathing falls to 2.2 (16.3 on seed 1). Muscle O2 bottoms at 25-26k on seeds 1-2, and at 11k on seed 3, where the cells take damage. That damage comes from the loss of breathing, not from the exertion.
+
+## `cell-run all` and the removal table (round 3)
+
+- `cell-run all --out out/cell/final` writes, under `out/cell/final/`:
+  - the reports `s01-seed{1,2,3}`, `s02-seed1`, `s03-seed1`, `s04-60-seed1`, `s04-0-seed1`, `s05-seed1`, `s06-seed1`, `s07-seed1` and `s07-noneurons-seed1`;
+  - `ablate/` and `bench/`;
+  - `index.html`, which links them all.
+- `ablate` runs every row with both one-time and sustained removal (F12, R29), with row lengths per F13 and row measures per F15 (R30).

@@ -26,6 +26,7 @@ namespace Cell.Run
                     case "budget": return BudgetCmd(o);
                     case "report": return Report.Cmd(o);
                     case "ablate": return Ablate.Cmd(o);
+                    case "all": return All.Cmd(o);
                     default: return Usage();
                 }
             }
@@ -39,6 +40,7 @@ namespace Cell.Run
             Console.Error.WriteLine("  bench [--bodies N [--verify]] [--table [--rows 1,2,4,8,16,32] [--verify-all|--no-verify]]   (fixture default: adult if registered)");
             Console.Error.WriteLine("  report [--scenario id] [--seed S] [--days N] [--name run-name]   -> out/cell/<run-name>/report.html");
             Console.Error.WriteLine("  ablate [--seed S] [--days 3]  -> out/cell/ablate/ablate.md + .csv");
+            Console.Error.WriteLine("  all [--out out/cell/final] [--no-bench]  -> every adult report, the ablate table, the bench table and index.html");
             return ExitUsage;
         }
 
