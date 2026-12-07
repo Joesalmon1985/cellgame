@@ -15,3 +15,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 09:46 | 925591a | — (A done; cell/gas not merged: breaks C tests) | A2 (cell/gas2, core O2 fix, until 11:30), B, D | merge gas2 when green, then B |
 | 09:47 | bb9c6bb | — (B done; cell/fuel not merged: C platelet test) | A2 (gas2), B2 (fuel2), D; all until 11:30 / 13:00 | start I on gas2+fuel2; F when a slot frees |
 | 09:55 | da2dec6 | cell/gas2 (verified: cell-check 69/69, 12.6 s; bench 4.09 s per 30 days) | B2 (fuel2), D | start F (bench, report); I when fuel2 is in |
+| 09:56 | 312f7a9 | — | B2 (fuel2, 11:30), D (defense, 13:00), F (cell/bench, cellgame-f, 13:30) | start I when fuel2 is in |
