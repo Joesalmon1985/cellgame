@@ -1,0 +1,22 @@
+# Build output and run output
+bin/
+obj/
+/out/
+*.user
+*.suo
+.vs/
+*.log
+*.tmp
+TestResults/
+
+# Unity (for when a view is added)
+/[Ll]ibrary/
+/[Tt]emp/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+
+# Never commit anything derived from Sims 2 or local-only assets
+/LocalData/
+/LocalAssets/
+*.package
