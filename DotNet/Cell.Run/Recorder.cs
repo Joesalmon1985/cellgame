@@ -15,6 +15,9 @@ namespace Cell.Run
         public readonly long[] ArtGlu, ArtO2, VenUrea, BodyWater, VenLactate, Lactate, Glycogen, StoredFat, Pathogen, SurfaceWaterOut, UrineWaterOut, AirO2In, Insulin;
         public readonly int[] Breath, Pump, Live, AirPercent;
         public readonly long[] Cardiac;
+        /// <summary>Skeletal muscle cells in the Muscle compartment (not the Lung's breathing muscle): sum and max of the per-cell
+        /// damage counter, and the Muscle tissue pool O2 and lactate concentrations (S07).</summary>
+        public readonly int[] MuscleDmgSum, MuscleDmgMax; public readonly long[] MuscleO2, MuscleLactate;
         public readonly int[] Damage;          // [tick * NC + local comp], tissue pool Damage signal
         public readonly int[] CountByType;     // [tick * NTypes + type]
         // per day end (index = day; 0 = start)
@@ -24,7 +27,7 @@ namespace Cell.Run
         /// <summary>Births (incl. burst daughters) per type copied at tick SnapTick (removal tick in the removal table).</summary>
         public int SnapTick = -1; public readonly int[] BirthsAtSnap;      // [local * CauseInfo.Count + cause]
         readonly byte[] prevAlive; readonly int[] prevPool;
-        readonly int pa, pv; readonly bool redCells;
+        readonly int pa, pv, pm; readonly bool redCells;
         public readonly World W;
 
         public Recorder(World w, int maxTicks)
@@ -33,6 +36,7 @@ namespace Cell.Run
             int n = maxTicks + 1;
             ArtGlu = new long[n]; ArtO2 = new long[n]; VenUrea = new long[n]; BodyWater = new long[n]; VenLactate = new long[n]; Lactate = new long[n];
             Glycogen = new long[n]; StoredFat = new long[n]; Pathogen = new long[n]; SurfaceWaterOut = new long[n]; UrineWaterOut = new long[n]; AirO2In = new long[n]; Insulin = new long[n];
+            MuscleDmgSum = new int[n]; MuscleDmgMax = new int[n]; MuscleO2 = new long[n]; MuscleLactate = new long[n];
             Breath = new int[n]; Pump = new int[n]; Cardiac = new long[n]; Live = new int[n]; AirPercent = new int[n];
             Damage = new int[n * NC]; CountByType = new int[n * NTypes];
             Births = new int[MaxDays * NTypes]; Deaths = new int[MaxDays * NTypes * CauseInfo.Count];
@@ -40,6 +44,7 @@ namespace Cell.Run
             prevAlive = new byte[w.Cap]; prevPool = new int[w.Cap];
             pa = w.LocalOfCompSafe(Budget.CArterial) >= 0 ? w.BloodPool(Budget.CArterial) : -1;
             pv = w.LocalOfCompSafe(Budget.CVenous) >= 0 ? w.BloodPool(Budget.CVenous) : -1;
+            pm = w.LocalOfCompSafe(Budget.CMuscle) >= 0 ? w.TissuePool(Budget.CMuscle) : -1;
             redCells = Budget.TRedCell < w.Ledger.Count0.Length && w.Ledger.Count0[Budget.TRedCell] > 0;
             Sample();
             for (int i = 0; i < w.High; i++) { prevAlive[i] = w.CAlive[i]; prevPool[i] = w.CPool[i]; }
@@ -69,6 +74,7 @@ namespace Cell.Run
                 path += w.Pathogen[p]; ins += w.PoolSig[p * World.NSig + Sig.Insulin];
             }
             var reg = w.Reg.TypeById;
+            int mSum = 0, mMax = 0;
             for (int i = 0; i < w.High; i++)
             {
                 if (w.CAlive[i] == 0)
@@ -80,9 +86,11 @@ namespace Cell.Run
                 prevAlive[i] = 1; prevPool[i] = w.CPool[i];
                 int b = i * World.CS;
                 water += w.Inv[b + S.Water]; lac += w.Inv[b + S.Lactate]; gly += w.Inv[b + S.Glycogen]; fat += w.Inv[b + S.StoredFat];
+                if (w.CPool[i] == pm && w.CType[i] == Budget.TSkeletalMuscle) { mSum += w.CDamage[i]; if (w.CDamage[i] > mMax) mMax = w.CDamage[i]; }
                 if (w.CPool[i] == pa && (redCells ? w.CType[i] == Budget.TRedCell : (reg[w.CType[i]].Roles & Role.Light) != 0)) art += w.Inv[b + S.O2];
             }
             ArtGlu[t] = Conc(w, pa, S.Glucose); ArtO2[t] = art; VenUrea[t] = Conc(w, pv, S.Urea); VenLactate[t] = Conc(w, pv, S.Lactate);
+            MuscleDmgSum[t] = mSum; MuscleDmgMax[t] = mMax; MuscleO2[t] = Conc(w, pm, S.O2); MuscleLactate[t] = Conc(w, pm, S.Lactate);
             BodyWater[t] = water; Lactate[t] = lac; Glycogen[t] = gly; StoredFat[t] = fat; Pathogen[t] = path; Insulin[t] = ins;
             SurfaceWaterOut[t] = -w.Ledger.ExtOf(Iface.BodySurface, S.Water); UrineWaterOut[t] = -w.Ledger.ExtOf(Iface.Urine, S.Water); AirO2In[t] = w.Ledger.ExtOf(Iface.Air, S.O2);
             Breath[t] = w.BreathWorkPrev; Pump[t] = w.PumpWorkPrev; Cardiac[t] = w.CardiacOutput; Live[t] = w.Live; AirPercent[t] = w.AirO2Percent;
