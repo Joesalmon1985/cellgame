@@ -228,6 +228,10 @@ namespace Cell.Sim
                     int pa = 3 * c + 1, pb = 3 * o + 1;
                     long va = PoolVol[pa], vb = PoolVol[pb];
                     if (va <= 0 || vb <= 0) continue;
+                    // LC1 (Life world): an organ primordium is dormant until a cell settles in it (its tissue held a cell on the last
+                    // pass), and the embryo's Morphogen never crosses into an organ.
+                    bool organ = Comps[c].Graph == Graph.Adult || Comps[o].Graph == Graph.Adult;
+                    if (organ && CellsInPool[Comps[c].Graph == Graph.Adult ? pa : pb] == 0) continue;
                     long rate = Comps[c].B.LinkRate;
                     for (int s = 0; s < PS; s++)
                     {
@@ -235,6 +239,7 @@ namespace Cell.Sim
                         long f = Grad(PoolAmt[pa * PS + s], va, PoolAmt[pb * PS + s], vb, rate);
                         PoolAmt[pa * PS + s] += f; PoolAmt[pb * PS + s] -= f;
                     }
+                    if (organ) continue;
                     long m = Grad(PoolSig[pa * NSig + Sig.Morphogen], va, PoolSig[pb * NSig + Sig.Morphogen], vb, rate);
                     PoolSig[pa * NSig + Sig.Morphogen] += (int)m; PoolSig[pb * NSig + Sig.Morphogen] -= (int)m;
                 }
@@ -282,6 +287,7 @@ namespace Cell.Sim
                 // upkeep (passive)
                 bool energyCrit = false;
                 int up = tUpkeep[t];
+                if (Graph == Graph.Life && Inv[b + S.BodyAA] < tBodyAA[t]) up = (int)((long)up * Inv[b + S.BodyAA] / tBodyAA[t]);   // LC3
                 if (Inv[b + S.ATP] >= up) { Inv[b + S.ATP] -= up; Ledger.AtpUpkeep += up; }
                 else { Ledger.AtpUpkeep += Inv[b + S.ATP]; Inv[b + S.ATP] = 0; energyCrit = up > 0; }
 
@@ -305,7 +311,8 @@ namespace Cell.Sim
                 int cb = t * 8;
                 if (energyCrit || (tCrit[cb] > 0 && Inv[b + S.ATP] < tCrit[cb])) { first = Cause.Energy; dmg += Budget.DamagePerTick[(int)Cause.Energy]; }
                 if (tCrit[cb + 1] > 0 && Inv[b + S.O2] < tCrit[cb + 1]) { if (first == 0) first = Cause.Oxygen; dmg += Budget.DamagePerTick[(int)Cause.Oxygen]; }
-                if (tCrit[cb + 6] > 0 && BodyPermille(i) < tCrit[cb + 6]) { if (first == 0) first = Cause.Nutrition; dmg += Budget.DamagePerTick[(int)Cause.Nutrition]; }
+                int nutCrit = Graph == Graph.Life ? tCrit[cb + 6] * Budget.JuvenileBodyPermille / 1000 : tCrit[cb + 6];   // LC3: juveniles are small, not wasting
+                if (nutCrit > 0 && BodyPermille(i) < nutCrit) { if (first == 0) first = Cause.Nutrition; dmg += Budget.DamagePerTick[(int)Cause.Nutrition]; }
                 if (tCrit[cb + 2] > 0 && Inv[b + S.Water] < tCrit[cb + 2]) { if (first == 0) first = Cause.Hydration; dmg += Budget.DamagePerTick[(int)Cause.Hydration]; }
                 if ((tCrit[cb + 3] > 0 && Inv[b + S.CO2] > tCrit[cb + 3]) || (tCrit[cb + 4] > 0 && Inv[b + S.Lactate] > tCrit[cb + 4]) || (tCrit[cb + 5] > 0 && Inv[b + S.Urea] > tCrit[cb + 5]))
                 { if (first == 0) first = Cause.Waste; dmg += Budget.DamagePerTick[(int)Cause.Waste]; }
@@ -592,23 +599,49 @@ namespace Cell.Sim
                 return true;
             }
             int n = r.Burst;
-            long needAA = (long)tBodyAA[t] + (long)n * tBodyAA[tt], needFA = (long)tBodyFA[t] + (long)n * tBodyFA[tt];
+            int juv = Graph == Graph.Life ? Budget.JuvenileBodyPermille : 1000;   // LC3
+            int dAA = (int)((long)tBodyAA[tt] * juv / 1000), dFA = (int)((long)tBodyFA[tt] * juv / 1000);
+            long needAA = (long)tBodyAA[t] + (long)n * dAA, needFA = (long)tBodyFA[t] + (long)n * dFA;
             if (Inv[b + S.BodyAA] < needAA || Inv[b + S.BodyFA] < needFA || Inv[b + S.ATP] < r.AtpCost) return false;
             if (FreeSlots < n) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1
             PayAtp(b, r.AtpCost);
-            int p = CPool[i];
+            int p = BudPool(tt, CPool[i]);
             for (int k = 0; k < n; k++)
             {
                 int d = AllocCell(tt, p);
                 if (Obs != null) Obs.Born(i, d, true);
                 int db = d * CS;
-                Inv[db + S.BodyAA] = tBodyAA[tt]; Inv[b + S.BodyAA] -= tBodyAA[tt];
-                Inv[db + S.BodyFA] = tBodyFA[tt]; Inv[b + S.BodyFA] -= tBodyFA[tt];
+                Inv[db + S.BodyAA] = dAA; Inv[b + S.BodyAA] -= dAA;
+                Inv[db + S.BodyFA] = dFA; Inv[b + S.BodyFA] -= dFA;
                 for (int s = 0; s < S.Count; s++) { int share = Inv[b + s] / (n + 1 - k); Inv[db + s] = share; Inv[b + s] -= share; }
                 Ledger.BurstBirths[tt]++;
                 if (EvoOn) Inherit(i, d, false);
             }
             return true;
+        }
+
+        /// <summary>LC2: in the Life world a budded daughter settles in its home compartment, its type's adult placement
+        /// (TypeBudget.Place): with several places, the one holding the fewest cells of the type per placement weight (lowest
+        /// listed first on ties); CAllBlood means the marrow's blood pool. Elsewhere (adult, embryo, dish) the daughter stays in
+        /// its mother's pool, as before.</summary>
+        int BudPool(int tt, int parentPool)
+        {
+            if (Graph != Graph.Life) return parentPool;
+            var place = Reg.TypeById[tt].B.Place;
+            if (place == null || place.Length < 2) return parentPool;
+            int best = -1; long bestN = 0, bestW = 1;
+            for (int k = 0; k + 1 < place.Length; k += 2)
+            {
+                bool blood = place[k] == Budget.CAllBlood;
+                int local = LocalOfCompSafe(blood ? Budget.CMarrow : place[k]);
+                if (local < 0) continue;
+                int pool = blood ? 3 * local : 3 * local + 1;
+                if (PoolVol[pool] <= 0) continue;
+                long n = 0; for (int c = 0; c < High; c++) if (CAlive[c] != 0 && CType[c] == tt && CPool[c] == pool) n++;
+                long w = Math.Max(1, place[k + 1]);
+                if (best < 0 || n * bestW < bestN * w) { best = pool; bestN = n; bestW = w; }
+            }
+            return best >= 0 ? best : parentPool;
         }
 
         // ---------------- organism death ----------------

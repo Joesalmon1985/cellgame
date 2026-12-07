@@ -99,7 +99,7 @@ namespace Cell.Sim
             return (IScenario)Activator.CreateInstance(t);
         }
 
-        public IEnumerable<CompartmentDef> CompsOf(Graph g) => CompById.Where(c => c != null && c.Graph == g);
+        public IEnumerable<CompartmentDef> CompsOf(Graph g) => CompById.Where(c => c != null && (c.Graph == g || (g == Graph.Life && (c.Graph == Graph.Adult || c.Graph == Graph.Embryo))));
     }
 }
 

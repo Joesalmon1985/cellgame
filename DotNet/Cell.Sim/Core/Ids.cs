@@ -108,7 +108,8 @@ namespace Cell.Sim
         public static readonly string[] Names = { "None", "Energy", "Oxygen", "Nutrition", "Hydration", "Waste", "Integrity", "Age", "Injury", "Removed", "Pathogen" };
     }
 
-    public enum Graph : byte { Adult = 1, Embryo = 2, Dish = 3 }
+    /// <summary>Life (LC1): one continuous world holding the adult and the embryo compartments, from one founding cell to death.</summary>
+    public enum Graph : byte { Adult = 1, Embryo = 2, Dish = 3, Life = 4 }
 
     public enum CompKind : byte
     {

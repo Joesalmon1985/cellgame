@@ -70,6 +70,9 @@ namespace Cell.Sim
 
         // ---- S00 maternal supply: from implantation, every tick into the Maternal exterior pool of the outer compartment ----
         public const int ImplantTick = 90;
+        /// <summary>LC3 (Life world): a budded specialist starts as a juvenile with this share (permille) of its type's designed body,
+        /// and a cell's upkeep scales with its body below the design (a small cell costs less); it grows by its own maintenance rules.</summary>
+        public const int JuvenileBodyPermille = 250;
         public static readonly long[] MaternalPerTick = { 3000, 0, 30000, 800, 400, 120, 0, 0, 0, 0, 2 };   // O2, CO2, Water, Glucose, AA, FA, Glycogen, StoredFat, Urea, Lactate, Mineral
         public const int S00Days = 4;
 

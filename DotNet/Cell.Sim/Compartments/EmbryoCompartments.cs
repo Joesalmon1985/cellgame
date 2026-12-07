@@ -24,18 +24,25 @@ namespace Cell.Sim.Compartments
     [Compartment(Budget.CEmbryoEctoderm)]
     public sealed class EmbryoEctoderm : ICompartment
     {
-        public void Define(CompartmentDef c) { c.Name = "EmbryoEctoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; }
+        public void Define(CompartmentDef c) { c.Name = "EmbryoEctoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; LifeLinks.Add(c, Budget.CBrain, Budget.CSkin); }
     }
 
     [Compartment(Budget.CEmbryoMesoderm)]
     public sealed class EmbryoMesoderm : ICompartment
     {
-        public void Define(CompartmentDef c) { c.Name = "EmbryoMesoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; }
+        public void Define(CompartmentDef c) { c.Name = "EmbryoMesoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; LifeLinks.Add(c, Budget.CHeart, Budget.CMarrow, Budget.CMuscle, Budget.CFat, Budget.CKidney, Budget.CLymph); }
     }
 
     [Compartment(Budget.CEmbryoEndoderm)]
     public sealed class EmbryoEndoderm : ICompartment
     {
-        public void Define(CompartmentDef c) { c.Name = "EmbryoEndoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; }
+        public void Define(CompartmentDef c) { c.Name = "EmbryoEndoderm"; c.Graph = Graph.Embryo; c.Kind = CompKind.Standalone; c.Exterior = Iface.None; LifeLinks.Add(c, Budget.CLung, Budget.CGut, Budget.CLiver, Budget.CPancreas); }
+    }
+
+    /// <summary>LC1: pre-circulation diffusion from each germ layer to the organ primordia it feeds (tissue to tissue, at the
+    /// layer's LinkRate). A link to a compartment absent from the world is skipped, so these act only in the Life world.</summary>
+    static class LifeLinks
+    {
+        public static void Add(CompartmentDef c, params int[] organs) { foreach (var o in organs) c.Links.Add(o); }
     }
 }
