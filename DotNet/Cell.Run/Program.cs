@@ -22,10 +22,10 @@ namespace Cell.Run
                 switch (args[0])
                 {
                     case "run": return Run(o);
-                    case "bench": return Bench(o);
+                    case "bench": return BenchCmd(o);
                     case "budget": return BudgetCmd(o);
-                    case "report": Console.Error.WriteLine("cell-run report: not yet implemented (agent F)"); return ExitNotImplemented;
-                    case "ablate": Console.Error.WriteLine("cell-run ablate: not yet implemented"); return ExitNotImplemented;
+                    case "report": return Report.Cmd(o);
+                    case "ablate": return Ablate.Cmd(o);
                     default: return Usage();
                 }
             }
@@ -34,7 +34,11 @@ namespace Cell.Run
 
         static int Usage()
         {
-            Console.Error.WriteLine("usage: cell-run run|bench|budget|report|ablate [--fixture placeholder] [--scenario 1] [--days N] [--seed S] [--out dir] [--compare] [--check]");
+            Console.Error.WriteLine("usage: cell-run run|bench|budget|report|ablate [--fixture placeholder|adult|budget-partial] [--scenario 1|file] [--days N] [--seed S] [--out dir] [--compare] [--check]");
+            Console.Error.WriteLine("  run ... --out dir            also records hourly series and writes report.html + CSV into dir");
+            Console.Error.WriteLine("  bench [--bodies N [--verify]] [--table [--rows 1,2,4,8,16,32] [--verify-all|--no-verify]]   (fixture default: adult if registered)");
+            Console.Error.WriteLine("  report [--scenario id] [--seed S] [--days N] [--name run-name]   -> out/cell/<run-name>/report.html");
+            Console.Error.WriteLine("  ablate [--seed S] [--days 3]  -> out/cell/ablate/ablate.md + .csv");
             return ExitUsage;
         }
 
@@ -50,13 +54,13 @@ namespace Cell.Run
             return o;
         }
 
-        static string Opt(Dictionary<string, string> o, string k, string d) => o.TryGetValue(k, out var v) ? v : d;
-        static int OptI(Dictionary<string, string> o, string k, int d) => o.TryGetValue(k, out var v) ? int.Parse(v, CultureInfo.InvariantCulture) : d;
+        internal static string Opt(Dictionary<string, string> o, string k, string d) => o.TryGetValue(k, out var v) ? v : d;
+        internal static int OptI(Dictionary<string, string> o, string k, int d) => o.TryGetValue(k, out var v) ? int.Parse(v, CultureInfo.InvariantCulture) : d;
 
         static Simulation Make(Dictionary<string, string> o, ulong seed, out ScenarioBuilder sc)
         {
             var reg = Registry.Default;
-            var w = reg.Fixture(Opt(o, "fixture", "placeholder")).Build(seed, reg);
+            var w = Setup.BuildWorld(reg, Opt(o, "fixture", "placeholder"), seed);
             sc = new ScenarioBuilder();
             string scen = Opt(o, "scenario", "1");
             if (File.Exists(scen)) ScenarioText.Parse(File.ReadAllText(scen), sc);
@@ -72,6 +76,8 @@ namespace Cell.Run
             int days = OptI(o, "days", sc.Days);
             string outDir = Opt(o, "out", null);
             if (o.ContainsKey("trace")) Trace.Attach(sim, OptI(o, "trace", 20));
+            Recorder rec = null;
+            if (outDir != null) { rec = new Recorder(sim.W, days * Budget.TicksPerDay); rec.Attach(sim); }
             sim.RunDays(days);
             bool ok = true;
             var sb = new StringBuilder("day,tick,live,hash,balanced,residual,organism_dead\n");
@@ -99,9 +105,30 @@ namespace Cell.Run
                     if (k >= sim2.Days.Count || sim2.Days[k].Hash != sim.Days[k].Hash) { Console.WriteLine($"DETERMINISM FAIL at day {sim.Days[k].Day}"); ok = false; break; }
                 if (ok) Console.WriteLine($"determinism: {sim.Days.Count} day-end hashes equal across two runs");
             }
-            if (outDir != null) { Directory.CreateDirectory(outDir); File.WriteAllText(Path.Combine(outDir, "days.csv"), sb.ToString()); }
+            if (outDir != null)
+            {
+                Directory.CreateDirectory(outDir); File.WriteAllText(Path.Combine(outDir, "days.csv"), sb.ToString());
+                string scen = Opt(o, "scenario", "1");
+                int sid = File.Exists(scen) ? -1 : int.Parse(scen, CultureInfo.InvariantCulture);
+                string fx = Opt(o, "fixture", "placeholder");
+                var rr = new RecordedRun { Sim = sim, Rec = rec, ScenarioId = sid, Fixture = fx, ScenarioSpec = scen, Seed = seed, Days = days, Lines = Lines.Evaluate(rec, sim, sid, fx) };
+                Report.WriteAll(outDir, rr);
+                Console.WriteLine("report: " + Path.GetFullPath(Path.Combine(outDir, "report.html")) + " (recorded hourly; --check compares with an unrecorded run)");
+            }
             Console.WriteLine(ok ? "RUN OK" : "RUN FAILED");
             return ok ? ExitOk : ExitFail;
+        }
+
+        /// <summary>bench dispatch: --table (1..32 rows, child processes), --bodies N (parallel), else the single-body bench.
+        /// Fixture default: "adult" if registered, else "placeholder".</summary>
+        static int BenchCmd(Dictionary<string, string> o)
+        {
+            var reg = Registry.Default;
+            string fixture = Opt(o, "fixture", Setup.DefaultFixture(reg));
+            o["fixture"] = fixture;
+            if (o.ContainsKey("table")) return ParallelBench.BenchTable(o, fixture);
+            if (o.ContainsKey("bodies")) return ParallelBench.BenchBodies(o, reg, fixture);
+            return Bench(o);
         }
 
         /// <summary>bench: one body, --days (default 30), clean timing of the tick loop, ticks/s, allocations in the steady-state loop.</summary>
@@ -127,7 +154,7 @@ namespace Cell.Run
             Console.WriteLine($"  wall {sec:F2} s  ({sec * 30 / days:F2} s per 30 days)  {ticks / sec:F0} ticks/s  {days / sec:F2} sim days/s");
             Console.WriteLine($"  allocations in timed loop: {alloc} bytes  gen0 collections: {GC.CollectionCount(0) - gc0}");
             Console.WriteLine($"  ledgers at end: {(check.Balanced ? "balanced" : "RESIDUAL " + check)}  organism: {(sim.W.OrganismDead ? "dead (" + sim.W.DeathCause + ")" : "alive")}");
-            Console.WriteLine("  label: throughput on a placeholder fixture, not a biological result");
+            Console.WriteLine($"  label: throughput on the '{Opt(o, "fixture", "placeholder")}' fixture, not a biological result");
             return check.Balanced ? ExitOk : ExitFail;
         }
 
