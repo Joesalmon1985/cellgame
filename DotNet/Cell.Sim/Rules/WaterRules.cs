@@ -12,7 +12,7 @@ namespace Cell.Sim.Rules
         public const int KidneyFatOx = 302, KidneyGlucoseOx = 303, KidneyAminoOx = 304,
             KidneyAbsorbGlucose = 305, KidneyAbsorbFatty = 306, KidneyAbsorbAmino = 307;
         // ---- kidney work ----
-        public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315, KidneyEpoMid = 316, KidneyEpoMild = 317;
+        public const int ExcreteUrea = 310, ReclaimUrea = 311, ShedWater = 312, ReclaimMineral = 313, ExcreteMineral = 314, KidneyEpo = 315;
         // ---- skin and fibroblast ----
         public const int SkinRenew = 320, SkinGrowAA = 321, SkinGrowFA = 322, RepairWound = 325;
         // ---- blood stem cell ----
@@ -46,10 +46,7 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = ShedWater, Name = "ShedWater", Fn = Fn.Transport, Slot = S.Water, Target = Target.Exterior, Quantum = 150000, AtpCost = 10, Conds = new[] { Cond.Ge(Op.PairedConc, S.Water, Budget.WaterSetPointConc), Cond.Ge(Op.CellSlot, S.Water, Budget.KidneyWaterFloor) } });
             t.Add(new Rule { Id = ReclaimMineral, Name = "ReclaimMineral", Fn = Fn.Absorb, Slot = S.Mineral, Target = Target.PairedPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.PairedConc, S.Mineral, Budget.MineralSetPointConc), Cond.Lt(Op.CellSlot, S.Mineral, 200) } });
             t.Add(new Rule { Id = ExcreteMineral, Name = "ExcreteMineral", Fn = Fn.Transport, Slot = S.Mineral, Target = Target.Exterior, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Ge(Op.CellSlot, S.Mineral, 200) } });
-            // Epo graded by how far kidney tissue O2 is below its designed normal (H1): deepest band first
-            t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQHigh, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoHighConc) } });
-            t.Add(new Rule { Id = KidneyEpoMid, Name = "KidneyEpoMid", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMid, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMidConc) } });
-            t.Add(new Rule { Id = KidneyEpoMild, Name = "KidneyEpoMild", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = Budget.EpoQMild, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoMildConc) } });
+            t.Add(new Rule { Id = KidneyEpo, Name = "KidneyEpo", Fn = Fn.Signal, Channel = Sig.Epo, Target = Target.PairedPool, Quantum = 400, AtpCost = 2, Conds = new[] { Cond.Lt(Op.PoolConc, S.O2, Budget.KidneyEpoO2Conc) } });
 
             // skin: young cells grow a second body; a mature cell divides once (its daughter replaces it); no growth after maturity
             t.Add(new Rule { Id = SkinRenew, Name = "SkinRenew", Fn = Fn.Divide, AtpCost = 30, Conds = new[] { Cond.Ge(Op.Age, 0, Budget.SkinRenewAge), Cond.Ge(Op.BodyPermille, 0, 2000) } });

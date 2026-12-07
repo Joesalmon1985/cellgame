@@ -48,10 +48,6 @@ namespace Cell.Sim
         public int VesselShare;
         /// <summary>Capillary-tissue exchange rate per 1024 per tick at the designed vessel-lining count.</summary>
         public int CapRate = 256;
-        /// <summary>H1 (frozen-core change, fix agent H): share of this compartment's capillary rate, per 1024, at which red cells unload
-        /// O2 to its tissue (A11). 1024 (default) = the full rate, as before. The kidney sets it low so its tissue O2 is limited by red-cell
-        /// delivery (the Epo sensor) while CO2, fuel and water still exchange at the full CapRate.</summary>
-        public int RedCellO2Rate1024 = 1024;
         /// <summary>Designed vessel-lining cells (0 = exchange not scaled by vessel count).</summary>
         public int DesignVessels;
         /// <summary>Structural capacity in cells for the Crowding signal (crowding = cells*1000/capacity).</summary>

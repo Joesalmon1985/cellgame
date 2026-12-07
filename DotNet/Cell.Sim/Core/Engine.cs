@@ -387,7 +387,7 @@ namespace Cell.Sim
         {
             if (p % 3 != 0) return;
             int c = p / 3, pt = p + 1;
-            long vt = PoolVol[pt], rate = capRateNow[c] * Comps[c].B.RedCellO2Rate1024 / 1024;   // H1: per-compartment red-cell O2 share
+            long vt = PoolVol[pt], rate = capRateNow[c];
             int vc = tVol[t * 5];
             if (vt <= 0 || rate <= 0 || vc == 0) return;
             int b = i * CS + S.O2, q = pt * PS + S.O2;

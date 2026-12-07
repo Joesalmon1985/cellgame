@@ -31,21 +31,8 @@ namespace Cell.Sim
         /// <summary>Small cells (skin, fibroblast, stem, progenitor) burn fuel only while holding at least this much O2, so a
         /// burn never takes the cell below its O2 need threshold (largest burn: 40 glucose = 240 O2).</summary>
         public const int SmallCellO2Reserve = 300;
-        // ---- Epo sensor (H1, R22). The kidney's red cells unload O2 to its tissue at KidneyRedCellO2Rate1024 of the capillary rate, so
-        // kidney tissue O2 is delivery-limited: tissue O2 = red-cell O2 - kidney O2 use / (red cells in the capillary * exchange), and
-        // it falls when red-cell mass falls (25 % fewer red cells: about 30 % lower). Design: arterial red-cell O2 50/vol, kidney O2 use
-        // about 1,300/tick (LOOP_C_WATER: 1.88 M/day), about 120 red cells in the kidney capillary at 6 vol each:
-        // conductance 120 * 6 * 64/1024 = 45 plus plasma 120 vol * 64/1024 = 7.5, so the drop is 1,300 / 52 = 25/vol.
-        /// <summary>Share of the kidney capillary rate (per 1024) at which red cells unload O2 to kidney tissue (CompBudget.RedCellO2Rate1024).</summary>
-        public const int KidneyRedCellO2Rate1024 = 96;
-        /// <summary>Designed (normal) kidney tissue O2 concentration: 50/vol arterial minus the designed 25/vol drop (above).</summary>
-        public const int KidneyTissueO2Normal = 25000;
-        /// <summary>Graded Epo: tubules emit EpoQ* per action while kidney tissue O2 is below these shares of normal (permille); the deepest
-        /// band that holds wins (rules ordered high first).</summary>
-        public const int EpoMildPermille = 850, EpoMidPermille = 700, EpoHighPermille = 500;
-        public const int KidneyEpoMildConc = KidneyTissueO2Normal * EpoMildPermille / 1000, KidneyEpoMidConc = KidneyTissueO2Normal * EpoMidPermille / 1000,
-            KidneyEpoHighConc = KidneyTissueO2Normal * EpoHighPermille / 1000;
-        public const int EpoQMild = 150, EpoQMid = 400, EpoQHigh = 800;
+        /// <summary>Kidney tissue O2 concentration below which tubules emit Epo (interstitial normal 4000).</summary>
+        public const int KidneyEpoO2Conc = 3000;
 
         // ---- Skin surface loss (Physiology/WaterSkin.cs): the loss with no skin cells is this many times the designed loss ----
         public const int SkinOpenLossFactor = 3;
@@ -64,13 +51,13 @@ namespace Cell.Sim
         /// cycle phagocytes below ProgPhagocyteUntil, red cells below ProgRedUntil, platelets to the end of the cycle. The cycle is one day,
         /// the lifespan of platelets and phagocytes, so their count (births in the last day) holds one whole cycle of every progenitor
         /// whatever its age: a cohort of progenitors born together no longer swings the counts. Shares as C4's (phagocytes 1350, red 750,
-        /// platelets 780 of 2880 gave 156, 157 and 322 a day), moved toward the budget (150, 175, 317): 46 : 28 : 26 %. Red cells sit
-        /// slightly under budget without Epo; the kidney's Epo makes up the rest (H1).</summary>
-        public const int ProgCycles = 2, ProgCycleTicks = 1440, ProgPhagocyteUntil = 662, ProgRedUntil = 1065;
+        /// platelets 780 of 2880 gave 156, 157 and 322 a day), moved toward the budget (150, 175, 317): 45 : 28 : 26 % (red not raised further
+        /// because the kidney's Epo does not act in the adult at rest; see FIX_H_BLOOD.md).</summary>
+        public const int ProgCycles = 2, ProgCycleTicks = 1440, ProgPhagocyteUntil = 655, ProgRedUntil = 1060;
         /// <summary>Progenitor body gathering caps (permille of its own body): enough for the largest burst (8 phagocytes).</summary>
         public const int ProgAaCapPermille = 4300, ProgFaCapPermille = 3800;
 
-        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 350, CapRate = 1024, RedCellO2Rate1024 = KidneyRedCellO2Rate1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
+        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 350, CapRate = 1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
         public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 256, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };
         public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 44, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
 
