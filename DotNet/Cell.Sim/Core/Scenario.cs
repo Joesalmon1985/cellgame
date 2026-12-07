@@ -121,7 +121,7 @@ namespace Cell.Sim
                 string kind = parts[0].ToLowerInvariant();
                 if (kind == "name") { b.Name = string.Join(" ", parts, 1, parts.Length - 1); continue; }
                 if (kind == "days") { b.Days = int.Parse(parts[1], CultureInfo.InvariantCulture); continue; }
-                var kv = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+                var kv = new SortedDictionary<string, long>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 1; i < parts.Length; i++)
                 {
                     int eq = parts[i].IndexOf('=');

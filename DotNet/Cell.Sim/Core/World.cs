@@ -199,6 +199,7 @@ namespace Cell.Sim
             Inv[i * CS + S.BodyAA] = b.BodyAA; Inv[i * CS + S.BodyFA] = b.BodyFA;
             for (int k = 0; k + 1 < b.Start.Length; k += 2) Inv[i * CS + b.Start[k]] += b.Start[k + 1];
             if (CDeathAge[i] > 0) CAge[i] = ageTicks % CDeathAge[i];
+            CBornTick[i] = -1; // fixture cells act from the first tick
             Ledger.Count0[type]++;
             return i;
         }
