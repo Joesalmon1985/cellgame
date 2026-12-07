@@ -29,10 +29,10 @@ namespace Cell.Sim.Rules
             t.Add(new Rule { Id = SmallAbsorbAmino, Name = "SmallAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 40, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 10), Cond.Lt(Op.BodyPermille, 1, 1000) } });
 
             // ---- working muscle: upkeep 1350-3500 ATP/tick, fat first ----
-            t.Add(new Rule { Id = MuscleMetabGlucose, Name = "MuscleMetabGlucose", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 100, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
+            t.Add(new Rule { Id = MuscleMetabGlucose, Name = "MuscleMetabGlucose", Fn = Fn.Metabolise, Recipe = Budget.RAerobicGlucose, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpLow) } });
             t.Add(new Rule { Id = MuscleMetabFat, Name = "MuscleMetabFat", Fn = Fn.Metabolise, Recipe = Budget.RFatOx, Quantum = 100, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.MuscleAtpRefill) } });
-            t.Add(new Rule { Id = MuscleAbsorbFatty, Name = "MuscleAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 100) } });
-            t.Add(new Rule { Id = MuscleAbsorbGlucose, Name = "MuscleAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 400, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 100) } });
+            t.Add(new Rule { Id = MuscleAbsorbFatty, Name = "MuscleAbsorbFatty", Fn = Fn.Absorb, Slot = S.FattyAcid, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.FattyAcid, 300) } });
+            t.Add(new Rule { Id = MuscleAbsorbGlucose, Name = "MuscleAbsorbGlucose", Fn = Fn.Absorb, Slot = S.Glucose, Target = Target.OwnPool, Quantum = 1200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.Glucose, 300) } });
             t.Add(new Rule { Id = MuscleAbsorbAmino, Name = "MuscleAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 200, AtpCost = 4, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 20), Cond.Lt(Op.BodyPermille, 1, 1000) } });
 
             // ---- contraction: rest rate always; faster when Neural drive in the own pool reaches the level ----

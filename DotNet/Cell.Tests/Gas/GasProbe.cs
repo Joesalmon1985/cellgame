@@ -83,6 +83,9 @@ namespace Cell.Tests.Gas
         }
 
         [Test, Explicit]
+        public void ProbeNoRedCells() { var sc = new ScenarioBuilder(); sc.Removal(60, Budget.TRedCell); Probe("noredcells", sc, 1440, 20); }
+
+        [Test, Explicit]
         public void ProbeRest() { var sc = new ScenarioBuilder(); Probe("rest", sc, 1440, 20); }
 
         [Test, Explicit]
@@ -90,5 +93,23 @@ namespace Cell.Tests.Gas
 
         [Test, Explicit]
         public void ProbeS04Zero() { var sc = new ScenarioBuilder(); S04LowOxygen.Define(sc, 0, food: false); Probe("s04zero", sc, 400, 2); }
+    }
+}
+
+namespace Cell.Tests.Gas
+{
+    public class GasProbeArterial
+    {
+        [NUnit.Framework.Test, NUnit.Framework.Explicit]
+        public void ProbeArterialNoise()
+        {
+            var r = new GasLoopTests.Run(1, new Cell.Sim.ScenarioBuilder(), 1440);
+            var sb = new System.Text.StringBuilder();
+            int below = 0, n = 0; long min = long.MaxValue, max = 0, sum = 0;
+            for (int t = 120; t <= r.Ticks; t++) { n++; if (r.ArtO2[t] * 2 < r.ArtO2Day0) below++; min = System.Math.Min(min, r.ArtO2[t]); max = System.Math.Max(max, r.ArtO2[t]); sum += r.ArtO2[t]; }
+            sb.AppendLine($"day0 {r.ArtO2Day0} ticks>=120: below50% {below}/{n} min {min} max {max} mean {sum / n}");
+            for (int t = 1; t <= 30; t++) sb.Append(r.ArtO2[t]).Append(' ').Append(r.Q[t]).Append(" | ");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(GasProbe.OutDir, "gas-probe-arterial.txt"), sb.ToString());
+        }
     }
 }

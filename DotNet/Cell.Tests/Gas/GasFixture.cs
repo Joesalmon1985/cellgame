@@ -133,6 +133,7 @@ namespace Cell.Tests.Gas
             foreach (int t in LoopTypes) fb.PlaceFromBudget(Reg.TypeBudgets[t], t);
             fb.SpawnMany(GasTestBudget.TBreatherStandIn, Budget.CLung, BreathingCells);
             var w = fb.Build();
+            SpreadBloodCells(w);
             clamps = new Clamps { Demand = new OrganDemandClamp(w, (t, comp) => !Mine(t) && !(t == Budget.TSkeletalMuscle && comp == Budget.CLung)) };
             w.TestBoundaries.Add(new TissueFuelClamp());
             w.TestBoundaries.Add(clamps.Demand);
@@ -143,6 +144,17 @@ namespace Cell.Tests.Gas
         }
 
         public static World Build(ulong seed) => Build(seed, out _);
+
+        /// <summary>TEST FIXTURE initial state: blood cells start spread along their pool (flow progress drawn from the world's
+        /// seeded generator) as if already circulating. FixtureBuilder starts every blood cell at progress 0, so the whole pool
+        /// leaves on the same tick and the first circuit is synchronised (reported to the master as a FixtureBuilder change).
+        /// Moves no matter.</summary>
+        public static void SpreadBloodCells(World w)
+        {
+            for (int i = 0; i < w.High; i++)
+                if (w.CAlive[i] != 0 && w.CPool[i] % 3 == 0 && w.PoolVol[w.CPool[i]] > 0)
+                    w.CProgress[i] = (int)w.Rng.NextLong(w.PoolVol[w.CPool[i]]);
+        }
 
         /// <summary>Breathing muscle cells in the Lung (skeletal muscle placement of the budget).</summary>
         public static int BreathingCells

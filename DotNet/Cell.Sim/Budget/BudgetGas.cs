@@ -32,7 +32,7 @@ namespace Cell.Sim
         /// <summary>Working muscle (heart, breathing): glucose below MuscleAtpLow, fat below MuscleAtpRefill; contraction needs MuscleAtpReserve.</summary>
         public const int MuscleAtpLow = 6000, MuscleAtpRefill = 10000, MuscleAtpReserve = 4000;
         /// <summary>Heart contraction work per action at rest and under Neural drive; ATP per resting action (driven costs scale with work).</summary>
-        public const int HeartWorkRest = 27, HeartWorkDriven = 40, HeartContractAtp = 750;
+        public const int HeartWorkRest = 15, HeartWorkDriven = 24, HeartContractAtp = 750;
         /// <summary>Breathing contraction work per action at rest and under Neural drive; ATP per resting action.</summary>
         public const int BreathWorkRest = 10, BreathWorkDriven = 16, BreathContractAtp = 200;
         public const int NeuronAtpLow = 5000, GliaAtpLow = 1500;
@@ -56,9 +56,9 @@ namespace Cell.Sim
             return mix;
         }
 
-        // Blood 5,000: Arterial 400, Venous 270, Lung capillary 2,000 (CO2 leaves at the lung in proportion to its volume),
+        // Blood 5,300: Arterial 700, Venous 270, Lung capillary 2,000 (CO2 leaves at the lung in proportion to its volume),
         // organ capillaries 2,330 (Brain 600 and Heart 500 enlarged: their cells' gas need sets the capillary-tissue exchange).
-        public static readonly CompBudget Arterial = new CompBudget { Id = CArterial, Name = "Arterial", BloodVol = 400, BloodStart = GasBlood(400, 45, 15) };
+        public static readonly CompBudget Arterial = new CompBudget { Id = CArterial, Name = "Arterial", BloodVol = 700, BloodStart = GasBlood(700, 45, 15) };
         public static readonly CompBudget Venous = new CompBudget { Id = CVenous, Name = "Venous", BloodVol = 270, BloodStart = GasBlood(270, 40, 20) };
         public static readonly CompBudget Lung = new CompBudget { Id = CLung, Name = "Lung", BloodVol = 2000, TissueVol = 300, CapRate = 512, DesignVessels = 5, Capacity = 40, BloodStart = GasBlood(2000, 45, 15), TissueStart = Lactated(GasTissue(300, 40, 15), 300, 5) };
         public static readonly CompBudget Brain = new CompBudget { Id = CBrain, Name = "Brain", BloodVol = 600, TissueVol = 600, VesselShare = 300, CapRate = 1024, DesignVessels = 5, Capacity = 30, BloodStart = GasBlood(600, 40, 20), TissueStart = Lactated(GasTissue(600, 25, 30), 600, 5) };
@@ -76,7 +76,7 @@ namespace Cell.Sim
             Upkeep = 1300, ActionAtp = 100, BodyAA = 3000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 30,
             VolO2 = 150, VolCO2 = 300, VolWater = 50, VolUrea = 20, VolLactate = 0, ExRate = 1024,
-            O2Crit = 1500, WaterCrit = 175000, CO2Crit = 18000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
+            O2Crit = 1750, WaterCrit = 175000, CO2Crit = 18000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
             Start = new[] { S.ATP, 6000, S.Lactate, 1200, S.O2, 150 * 30, S.CO2, 300 * 35, S.Water, 250000, S.AminoAcid, 30 },
         };
         public static readonly TypeBudget Glia = new TypeBudget
