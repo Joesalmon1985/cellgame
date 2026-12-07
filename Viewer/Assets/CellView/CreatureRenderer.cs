@@ -162,6 +162,9 @@ namespace CellView
 
         /// <summary>Camera distance beyond which the cheap far mesh is drawn.</summary>
         public float LodDistance = 55f;
+        /// <summary>F: skip creatures outside the view (Fill with a view direction). Counts of the last fill: culled, far-detail (no face).</summary>
+        public bool CullOffscreen = true;
+        public int Culled, FaceSkipped;
         /// <summary>World size of a Size-1 creature relative to the kit's unit (cosmetic: readable against the landscape).</summary>
         public float CreatureScale = 1.4f;
         public int SelectedSlot = -1;
@@ -247,9 +250,19 @@ namespace CellView
 
         /// <summary>Fills the instance buffers from the population (one instance per living creature, plus fading corpses).
         /// eye = camera position for the level of detail.</summary>
-        public void Fill(CreaturePopulation p, Vector3 eye)
+        public void Fill(CreaturePopulation p, Vector3 eye) => Fill(p, eye, Vector3.zero, 0f);
+
+        /// <summary>As <see cref="Fill(CreaturePopulation, Vector3)"/>, culling creatures outside the view cone round `forward`
+        /// (unit vector) with half-angle `fovDeg` x 1.25 widened for a 16:9 screen; fovDeg 0 = no culling.</summary>
+        public void Fill(CreaturePopulation p, Vector3 eye, Vector3 forward, float fovDeg)
         {
             BeginFrame();
+            Culled = 0; FaceSkipped = 0;
+            bool cull = CullOffscreen && fovDeg > 0f && forward.sqrMagnitude > 0.5f;
+            var fwd = forward;
+            // horizontal half-angle of a 16:9 view is about atan(tan(v/2) x 1.78); use the diagonal plus a margin for body size
+            float half = Mathf.Atan(Mathf.Tan(fovDeg * 0.5f * Mathf.Deg2Rad) * 2.1f) + 0.12f;
+            float cosCone = Mathf.Cos(Mathf.Min(half, 1.5f));
             p.Eye = eye;
             var w = W; var types = w.Reg.TypeById;
             float lod2 = LodDistance * LodDistance;
@@ -262,6 +275,11 @@ namespace CellView
                 int t = p.SlotType[s];
                 if (t < 0 || t >= Rows.Length || types[t] == null) continue;
                 var row = Rows[t];
+                // F: off-screen creatures (outside a generous view cone, beyond a few units) skip all look, matrix and parameter work
+                var pos0 = p.Pos[s];
+                float ex = pos0.x - eye.x, ey = pos0.y - eye.y, ez = pos0.z - eye.z, ed2 = ex * ex + ey * ey + ez * ez;
+                if (cull && ed2 > 100f && (ex * fwd.x + ey * fwd.y + ez * fwd.z) < cosCone * Mathf.Sqrt(ed2)) { living++; Culled++; continue; }
+                bool far = ed2 > lod2;
                 var look = CreatureLook.FromKernel(w, s, row, levels[t], types[t]);
                 MoodCounts[(int)look.Wb.Mood]++; WorstNeedCounts[look.Wb.WorstComfort < 1f ? (int)look.Wb.Worst : 0]++;
                 // action and gait (Observer.LastFn / events via CreaturePopulation)
@@ -275,7 +293,8 @@ namespace CellView
                 if (act == ActKind.Signal || act == ActKind.Connect) flash = Mathf.Sin(prog * Mathf.PI) * 0.9f;
                 if (act == ActKind.Shrug) { look.Glow.x *= 0.4f; look.Glow.y *= 0.4f; look.Glow.z *= 0.4f; look.Glow.w *= 0.6f; }   // skipped specialist work: dim
                 // satisfied: a creature that has just absorbed and is content shows a brief pleased face (Observer.LastFn = Absorb)
-                if (act == ActKind.Absorb && prog > 0.5f && look.Wb.Mood == Mood.Content)
+                if (far) { look.Face = Vector4.zero; FaceSkipped++; }   // F: far detail: no face animation (the far mesh has no face)
+                else if (act == ActKind.Absorb && prog > 0.5f && look.Wb.Mood == Mood.Content)
                 {
                     float sat = Mathf.Sin((prog - 0.5f) * 2f * Mathf.PI * 0.5f);
                     look.NeedP.w = sat; look.Face.w = Mathf.Max(look.Face.w, sat); look.Face.z = Mathf.Lerp(look.Face.z, 0.55f, sat);
@@ -302,7 +321,7 @@ namespace CellView
                 // brood (D): daughters produced since observation began (Observer.Children), shown as a warm belly glow
                 float brood = Mathf.Clamp01(p.ChildrenOf(s) / 6f);
                 look.P3 = new Vector4(p.GaitPhase[s], p.DissolveAmount(s), 0f, brood);
-                look.P4 = new Vector4(p.WorkStrength(s), 0f, 0f, 0f);
+                look.P4 = new Vector4(p.WorkStrength(s), p.BudDir[s].x, p.BudDir[s].y, p.Generous[s]);   // w: CreaturePopulation.Generous (-1 none)
                 if (overlay) look.Overlay = Overlay.ColorFor(w, s);
                 if (pattern != null) look.P2.w = pattern.PatternFor(w, s);   // lineage skin pattern (World.CLineage)
                 float sz = Rows[drawType].Size * scale * CreatureScale;
@@ -310,8 +329,7 @@ namespace CellView
                 var rot = Quaternion.Euler(p.Pitch[s], p.Yaw[s], 0f);
                 var m = Matrix4x4.TRS(pos, rot, new Vector3(sz, sz, sz));
                 if (p.DisStart[s] >= 0f) AddMotes(p, s, row);
-                float dx = pos.x - eye.x, dy = pos.y - eye.y, dz = pos.z - eye.z;
-                int lod = dx * dx + dy * dy + dz * dz > lod2 ? 1 : 0;
+                int lod = far ? 1 : 0;
                 Add(drawType, lod, m, look);
                 if (oldType >= 0)
                 {

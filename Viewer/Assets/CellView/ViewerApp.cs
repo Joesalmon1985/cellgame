@@ -78,7 +78,7 @@ namespace CellView
             Renderer.Overlay = Overlay;
             Selection.Clear(); SelectedRegion = -1; RegionLines.Clear();
             Pop.Sync();
-            Renderer.Fill(Pop, View.Eye);
+            Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
             Living.Snap(Chron);
             Living.Update(Chron, 0f, false);
             RefreshPanel();
@@ -87,6 +87,8 @@ namespace CellView
         CreaturePopulation NewPopulation(Cell.Sim.World w)
         {
             var p = new CreaturePopulation(Layout, w, Host.Obs, Routes);
+            var pre = SimHost.PresetOf(Host.Preset);
+            if (pre != null && pre.Evo != null) p.SpecRules = pre.Evo.SpecialistRules;     // EvoPreset.Evo.SpecialistRules
             Renderer.BodyMetrics(out p.BodyHeight, out p.FootOffset);
             return p;
         }
@@ -129,7 +131,7 @@ namespace CellView
             if (Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
                 View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
             Renderer.SelectedSlot = Selection.Has && !Selection.Dead ? Selection.Slot : -1;
-            Renderer.Fill(Pop, View.Eye);
+            Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
             Living.Update(Chron, dt, ticksPerSecond > 0f);
             sw.Stop();
             LastVisualMs = sw.Elapsed.TotalMilliseconds;
