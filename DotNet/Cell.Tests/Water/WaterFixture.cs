@@ -83,7 +83,7 @@ namespace Cell.Tests.Water
                     if (reg != null) return reg;
                     var r = new Registry(typeof(WaterFixture).Assembly);
                     foreach (int id in new[] { Budget.TRedCell, Budget.TPlatelet, Budget.TPhagocyte })
-                        if (r.TypeById[id] == null)
+                        if (r.TypeById[id] == null || id == Budget.TPhagocyte) // R17: placeholder phagocyte so loop C's fixture is independent of loop D
                             r.TypeById[id] = new TypeDef { Id = id, Name = r.TypeBudgets[id].Name + "Placeholder", Roles = Role.Light, B = LightCopy(r.TypeBudgets[id]) };
                     return reg = r;
                 }
