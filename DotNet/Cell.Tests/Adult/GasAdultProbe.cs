@@ -111,3 +111,41 @@ namespace Cell.Tests.Adult
         }
     }
 }
+
+namespace Cell.Tests.Adult
+{
+    /// <summary>Fix N diagnostic (explicit): the brain in S02 (fasting) on the adult, seed 1, every 60 ticks: brain blood and tissue
+    /// lactate and glucose, mean glia glucose/lactate/ATP, brain recipe-net glucose per tick over the last 60 ticks. Writes gas-s02-brain.txt.</summary>
+    public class GasS02BrainProbe
+    {
+        [Test, Explicit]
+        public void BrainInFast()
+        {
+            var w = Cell.Sim.Fixtures.AdultFixture.BuildAdult(1);
+            var sim = new Cell.Sim.Simulation(w, AdultWorld.Scenario(2));
+            int bb = w.BloodPool(Cell.Sim.Budget.CBrain), bt = bb + 1, art = w.BloodPool(Cell.Sim.Budget.CArterial), cb = Cell.Sim.Budget.CBrain;
+            var sb = new System.Text.StringBuilder("tick artLac artGlu | brBloodLac brBloodGlu | brTisLac brTisGlu | glia glu/lac/atp | brain glucose use per tick | neurons\n");
+            long last = 0;
+            for (int t = 1; t <= 3600 && !w.OrganismDead; t++)
+            {
+                sim.StepTick();
+                if (t % 60 != 0) continue;
+                long g = 0, l = 0, a = 0; int n = 0;
+                for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && w.CType[i] == Cell.Sim.Budget.TGlia && w.CPool[i] == bt)
+                { int b = i * Cell.Sim.World.CS; g += w.Inv[b + Cell.Sim.S.Glucose]; l += w.Inv[b + Cell.Sim.S.Lactate]; a += w.Inv[b + Cell.Sim.S.ATP]; n++; }
+                n = System.Math.Max(1, n);
+                long cum = w.Ledger.RecipeNetComp[cb * Cell.Sim.S.Count + Cell.Sim.S.Glucose];
+                sb.AppendLine($"{t} {AdultWorld.Conc(w, art, Cell.Sim.S.Lactate)} {AdultWorld.Conc(w, art, Cell.Sim.S.Glucose)} | {AdultWorld.Conc(w, bb, Cell.Sim.S.Lactate)} {AdultWorld.Conc(w, bb, Cell.Sim.S.Glucose)} | {AdultWorld.Conc(w, bt, Cell.Sim.S.Lactate)} {AdultWorld.Conc(w, bt, Cell.Sim.S.Glucose)} | {g / n}/{l / n}/{a / n} | {(last - cum) / 60} | {w.CountByType[Cell.Sim.Budget.TNeuron]}");
+                last = cum;
+                if (t == 1680 || t == 1200)
+                {
+                    var cnt = new int[128]; var gl = new long[128];
+                    for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0 && (w.CPool[i] == bt || w.CPool[i] == bb)) { cnt[w.CType[i]]++; gl[w.CType[i]] += w.Inv[i * Cell.Sim.World.CS + Cell.Sim.S.Glucose]; }
+                    sb.Append("  brain cells (type n glu):"); for (int k = 0; k < cnt.Length; k++) if (cnt[k] > 0) sb.Append($" {k}:{cnt[k]}:{gl[k]}"); sb.AppendLine();
+                }
+            }
+            sb.AppendLine($"dead {w.OrganismDead} tick {w.DeathTick} cause {w.DeathCause}; neuron deaths {w.Ledger.DeathsOf(Cell.Sim.Budget.TNeuron)}");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(AdultProbe.OutDir, "gas-s02-brain.txt"), sb.ToString());
+        }
+    }
+}
