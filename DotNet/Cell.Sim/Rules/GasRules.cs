@@ -46,10 +46,10 @@ namespace Cell.Sim.Rules
                 Conds = new[] { Cond.Ge(Op.CellSlot, S.ATP, Budget.MuscleAtpReserve) } });
 
             // ---- neurons ----
-            t.Add(new Rule { Id = NeuronMetabLactate, Name = "NeuronMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = 300, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.NeuronAtpLow) } });
-            t.Add(new Rule { Id = NeuronAbsorbLactate, Name = "NeuronAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = 600, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 300) } });
+            t.Add(new Rule { Id = NeuronMetabLactate, Name = "NeuronMetabLactate", Fn = Fn.Metabolise, Recipe = Budget.RLactateOx, Quantum = Budget.NeuronBurnLactate, Conds = new[] { Cond.Lt(Op.CellSlot, S.ATP, Budget.NeuronAtpLow) } });
+            t.Add(new Rule { Id = NeuronAbsorbLactate, Name = "NeuronAbsorbLactate", Fn = Fn.Absorb, Slot = S.Lactate, Target = Target.OwnPool, Quantum = Budget.NeuronTakeLactate, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.Lactate, 300) } });
             t.Add(new Rule { Id = NeuronAbsorbAmino, Name = "NeuronAbsorbAmino", Fn = Fn.Absorb, Slot = S.AminoAcid, Target = Target.OwnPool, Quantum = 100, AtpCost = 2, Conds = new[] { Cond.Lt(Op.CellSlot, S.AminoAcid, 20), Cond.Lt(Op.BodyPermille, 1, 1000) } });
-            // motor relay: drive arriving in the neuron's own pool is passed on to the heart (Lung neuron -> Heart; the Heart neuron re-excites its own pool)
+            // motor relay: drive arriving in the neuron's own pool is passed on to the heart (the two Lung motor neurons -> Heart; N2: no Heart neuron)
             t.Add(new Rule { Id = NeuronRelayToHeart, Name = "NeuronRelayToHeart", Fn = Fn.Connect, Target = Target.Compartment, TargetComp = CHeart, Channel = Sig.NeuralDrive, Quantum = Budget.RelayDrive, AtpCost = 20,
                 Conds = new[] { Cond.Ge(Op.PoolSignal, Sig.NeuralDrive, Budget.RelayLevel) } });
             // sensing the blood across the neuron's own vessel wall: low O2 or high CO2 -> drive to the breathing muscle's pool (Lung)
