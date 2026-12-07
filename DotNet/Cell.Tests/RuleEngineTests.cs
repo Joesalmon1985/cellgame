@@ -24,13 +24,15 @@ namespace Cell.Tests
         }
     }
 
-    public static class TestTypes { public const int Picker = 200, Burster = 201, Light = 202, Excreter = 203, Changer = 204; }
+    public static class TestTypes { public const int Picker = 200, Burster = 201, Light = 202, Excreter = 203, Changer = 204, Circulator = 205, Activatable = 206; }
 
     [CellType(TestTypes.Picker)] public sealed class PickerType : ICellType { public void Define(TypeDef t) { t.Name = "TestPicker"; t.Rule(TestRules.NeverInsulin).Rule(TestRules.TooDearMorphogen).Rule(TestRules.EpoAlways).Rule(TestRules.DamageAlways); } }
     [CellType(TestTypes.Burster)] public sealed class BursterType : ICellType { public void Define(TypeDef t) { t.Name = "TestBurster"; t.Rule(TestRules.BurstToLight); } }
     [CellType(TestTypes.Light)] public sealed class LightType : ICellType { public void Define(TypeDef t) { t.Name = "TestLight"; t.Roles = Role.Light; } }
     [CellType(TestTypes.Excreter)] public sealed class ExcreterType : ICellType { public void Define(TypeDef t) { t.Name = "TestExcreter"; t.Rule(TestRules.UreaOut); } }
     [CellType(TestTypes.Changer)] public sealed class ChangerType : ICellType { public void Define(TypeDef t) { t.Name = "TestChanger"; t.Rule(TestRules.BecomePicker); } }
+    [CellType(TestTypes.Circulator)] public sealed class CirculatorType : ICellType { public void Define(TypeDef t) { t.Name = "TestCirculator"; t.Roles = Role.Circulating; } }
+    [CellType(TestTypes.Activatable)] public sealed class ActivatableType : ICellType { public void Define(TypeDef t) { t.Name = "TestActivatable"; t.Roles = Role.Light; } }
 
     [BudgetFile(101)]
     public static class TestTypeBudgets
@@ -40,6 +42,8 @@ namespace Cell.Tests
         public static readonly TypeBudget Light = new TypeBudget { Id = TestTypes.Light, Name = "TestLight", Family = "Test", BodyAA = 200, BodyFA = 20 };
         public static readonly TypeBudget Excreter = new TypeBudget { Id = TestTypes.Excreter, Name = "TestExcreter", Family = "Test", BodyAA = 100, BodyFA = 10, Start = new[] { S.ATP, 100, S.Urea, 60 } };
         public static readonly TypeBudget Changer = new TypeBudget { Id = TestTypes.Changer, Name = "TestChanger", Family = "Test", BodyAA = 100, BodyFA = 10, Start = new[] { S.ATP, 100 } };
+        public static readonly TypeBudget Circulator = new TypeBudget { Id = TestTypes.Circulator, Name = "TestCirculator", Family = "Test", BodyAA = 100, BodyFA = 10 };
+        public static readonly TypeBudget Activatable = new TypeBudget { Id = TestTypes.Activatable, Name = "TestActivatable", Family = "Test", BodyAA = 100, BodyFA = 10, ActivateOnSignal = Sig.Damage + 1, ActivateLevel = 100, ActivateType = TestTypes.Picker };
     }
 
     public class RuleEngineTests
@@ -96,6 +100,34 @@ namespace Cell.Tests
             Assert.That(w.Ledger.ExtOf(Iface.TestDish, S.Urea), Is.EqualTo(-60), "25 + 25 + 10");
             Assert.That(w.CellSlot(0, S.Urea), Is.EqualTo(0));
             Assert.That(w.CheckLedgers().Balanced);
+        }
+
+        [Test]
+        public void LightCellActivatesIntoARuleCellOnItsPoolSignal()
+        {
+            var w = Dish(TestTypes.Activatable);
+            int pool = w.TissuePool(DishBudget.CrowdedDish);
+            w.Step();
+            Assert.That(w.CountByType[TestTypes.Activatable], Is.EqualTo(1), "no signal, stays light");
+            w.TestBoundaries.Add(new SignalClamp(pool, Sig.Damage, 150));
+            w.Step();
+            Assert.That(w.CountByType[TestTypes.Picker], Is.EqualTo(1));
+            Assert.That(w.Ledger.DiffIn[TestTypes.Picker], Is.EqualTo(1));
+            Assert.That(w.CheckLedgers().Balanced);
+        }
+
+        [Test]
+        public void CirculatingRuleCellsRideBloodFlow()
+        {
+            var fb = new Cell.Sim.Fixtures.FixtureBuilder(DishWorld.Reg, Graph.Adult, 4, 64);
+            fb.SpawnMany(Budget.TPlaceholderPump, Budget.CHeart, 2);
+            fb.SpawnMany(Budget.TPlaceholderVessel, Budget.CMuscle, 6).SpawnMany(Budget.TPlaceholderVessel, Budget.CBrain, 5); // organ flow shares scale with vessel lining
+            int c = fb.Spawn(TestTypes.Circulator, Budget.CVenous, inBlood: true);
+            var w = fb.Build();
+            var seen = new System.Collections.Generic.SortedSet<int>();
+            for (int t = 0; t < 300; t++) { w.Step(); seen.Add(w.CPool[c]); }
+            Assert.That(seen.Count, Is.GreaterThanOrEqualTo(4), "moved through several blood pools");
+            foreach (var p in seen) Assert.That(p % 3, Is.EqualTo(0), "stays in blood pools");
         }
 
         [Test]

@@ -58,7 +58,11 @@ namespace Cell.Sim
             var phys = Reg.Physiology;
             for (int k = 0; k < phys.Count; k++) phys[k].Value.Step(this);
 
-            PumpWorkPrev = PumpWork; BreathWorkPrev = BreathWork; PumpWork = 0; BreathWork = 0;
+            // cardiac and breathing drive = mean Move work over the last Budget.WorkWindow ticks (cells contract on some ticks, act otherwise on others)
+            int slot = Tick % Budget.WorkWindow;
+            PumpRing[slot] = PumpWork; BreathRing[slot] = BreathWork; PumpWork = 0; BreathWork = 0;
+            int ps = 0, bs = 0; for (int k = 0; k < Budget.WorkWindow; k++) { ps += PumpRing[k]; bs += BreathRing[k]; }
+            PumpWorkPrev = ps / Budget.WorkWindow; BreathWorkPrev = bs / Budget.WorkWindow;
             for (int c = 0; c < NC; c++) { WorkPrev[c] = Work[c]; Work[c] = 0; }
 
             if (HasCirculation) { BloodFlow(); AirExchange(); }
@@ -253,7 +257,7 @@ namespace Cell.Sim
                     LightCell(i, t);
                     continue;
                 }
-                int p = CPool[i];
+                int p = (role & (int)Role.Circulating) != 0 ? Ride(i) : CPool[i];
                 Exchange(i, t, p);
                 if (CBornTick[i] == Tick) { Count(i, t, role); continue; }
                 int b = i * CS;
@@ -307,7 +311,8 @@ namespace Cell.Sim
             if ((role & (int)Role.GasSurface) != 0) GasSurfaceCount[c]++;
         }
 
-        void LightCell(int i, int t)
+        /// <summary>Carriage by blood flow: a cell in a blood pool accumulates the pool's outflow and moves on each time it reaches the pool volume.</summary>
+        int Ride(int i)
         {
             int p = CPool[i];
             if (p % 3 == 0 && HasCirculation && CBornTick[i] != Tick)
@@ -319,7 +324,21 @@ namespace Cell.Sim
                 if (prog > int.MaxValue) prog = 0;
                 CProgress[i] = (int)prog; CPool[i] = p;
             }
+            return p;
+        }
+
+        void LightCell(int i, int t)
+        {
+            int p = Ride(i);
             Exchange(i, t, p);
+            int act = tActivate[t * 3];
+            if (act > 0 && PoolSig[p * NSig + act - 1] >= tActivate[t * 3 + 1])
+            {
+                int tt = tActivate[t * 3 + 2];
+                CType[i] = (short)tt; CountByType[t]--; CountByType[tt]++; Ledger.DiffOut[t]++; Ledger.DiffIn[tt]++;
+                CellsInPool[p]++;
+                return;
+            }
             CAge[i]++;
             if (CDeathAge[i] > 0 && CAge[i] >= CDeathAge[i]) { Kill(i, Cause.Age); return; }
             CellsInPool[p]++;

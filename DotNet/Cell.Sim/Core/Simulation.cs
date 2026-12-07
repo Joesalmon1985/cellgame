@@ -110,7 +110,7 @@ namespace Cell.Sim
             b.Write(High); b.Write(Live); b.Write(freeTop); W(b, freeStack);
             W(b, CType); W(b, CPool); W(b, Inv); W(b, CDamage); W(b, CAge); W(b, CDeathAge); W(b, CProgress); W(b, CBornTick); W(b, CAlive); W(b, CLastCause);
             W(b, CountByType); W(b, VesselCount); W(b, GasSurfaceCount); W(b, CellsInPool); W(b, Work); W(b, WorkPrev);
-            b.Write(PumpWork); b.Write(BreathWork); b.Write(PumpWorkPrev); b.Write(BreathWorkPrev); b.Write(AirO2Percent);
+            b.Write(PumpWork); b.Write(BreathWork); b.Write(PumpWorkPrev); b.Write(BreathWorkPrev); b.Write(AirO2Percent); W(b, PumpRing); W(b, BreathRing);
             b.Write(Sealed); b.Write(OrganismDead); b.Write(DeathTick); b.Write(DeathCause ?? "");
             var L = Ledger;
             W(b, L.Stock0); W(b, L.Ext); W(b, L.RecipeNet); W(b, L.RecipeNetComp); W(b, L.CapToTissue);
@@ -125,7 +125,7 @@ namespace Cell.Sim
             High = b.ReadInt32(); Live = b.ReadInt32(); freeTop = b.ReadInt32(); R(b, freeStack);
             R(b, CType); R(b, CPool); R(b, Inv); R(b, CDamage); R(b, CAge); R(b, CDeathAge); R(b, CProgress); R(b, CBornTick); R(b, CAlive); R(b, CLastCause);
             R(b, CountByType); R(b, VesselCount); R(b, GasSurfaceCount); R(b, CellsInPool); R(b, Work); R(b, WorkPrev);
-            PumpWork = b.ReadInt32(); BreathWork = b.ReadInt32(); PumpWorkPrev = b.ReadInt32(); BreathWorkPrev = b.ReadInt32(); AirO2Percent = b.ReadInt32();
+            PumpWork = b.ReadInt32(); BreathWork = b.ReadInt32(); PumpWorkPrev = b.ReadInt32(); BreathWorkPrev = b.ReadInt32(); AirO2Percent = b.ReadInt32(); R(b, PumpRing); R(b, BreathRing);
             Sealed = b.ReadBoolean(); OrganismDead = b.ReadBoolean(); DeathTick = b.ReadInt32(); DeathCause = b.ReadString(); if (DeathCause.Length == 0) DeathCause = null;
             var L = Ledger;
             R(b, L.Stock0); R(b, L.Ext); R(b, L.RecipeNet); R(b, L.RecipeNetComp); R(b, L.CapToTissue);

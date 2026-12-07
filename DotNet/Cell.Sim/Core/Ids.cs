@@ -92,6 +92,7 @@ namespace Cell.Sim
         Pump = 8,           // organism death: all pump (heart muscle) cells dead
         Light = 16,         // light agent: evaluates no rules, rides blood flow (red cells, platelets in transit)
         Placeholder = 32,   // kernel placeholder type (bench / health run only)
+        Circulating = 64,   // rule-evaluating cell that also rides blood flow while in a blood pool (phagocytes); leaves flow by Move to the paired (tissue) pool
     }
 
     /// <summary>Live needs (D8) and other death causes. Order = priority when several are critical.</summary>

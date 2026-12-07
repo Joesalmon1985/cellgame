@@ -30,6 +30,9 @@ namespace Cell.Sim
         public int[] Start = Array.Empty<int>();
         /// <summary>Cell-number budget: max divisions (or differentiation events) per cell per day the type can sustain; burst size for Differentiate.</summary>
         public int DivisionsPerDayCap, Burst;
+        /// <summary>Light types only: when the signal channel (ActivateOnSignal = channel + 1; 0 = never) in the cell's pool reaches
+        /// ActivateLevel, the light cell turns into ActivateType (a rule-evaluating type), counted as differentiation (platelet at a wound).</summary>
+        public int ActivateOnSignal, ActivateLevel, ActivateType;
 
         public int Count { get { int n = 0; for (int i = 1; i < Place.Length; i += 2) n += Place[i]; return n; } }
     }

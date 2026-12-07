@@ -10,6 +10,8 @@ namespace Cell.Sim
     {
         // ---- Time (D7) ----
         public const int TicksPerDay = 1440;
+        /// <summary>Cardiac output and ventilation use the mean Move work of pump / breathing cells over this many ticks.</summary>
+        public const int WorkWindow = 4;
 
         // ---- Matter units per substance unit: molar masses (g/mol), so recipes balance as real chemistry.
         // Glycogen = one glucosyl unit (162); StoredFat = one stored fatty acid (256, abstraction: no glycerol);

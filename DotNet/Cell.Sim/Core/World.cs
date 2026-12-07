@@ -44,7 +44,8 @@ namespace Cell.Sim
         public readonly int[] CountByType;
         public readonly int[] VesselCount, GasSurfaceCount;  // per local comp
         public readonly int[] CellsInPool;                   // per pool
-        public int PumpWork, BreathWork, PumpWorkPrev, BreathWorkPrev;
+        public int PumpWork, BreathWork, PumpWorkPrev, BreathWorkPrev;   // Prev = mean over the last Budget.WorkWindow ticks
+        public readonly int[] PumpRing = new int[Budget.WorkWindow], BreathRing = new int[Budget.WorkWindow];
         public readonly int[] Work, WorkPrev;                // per local comp, other Move work (exertion)
         public int AirO2Percent = Budget.NormalAirO2Percent;
 
@@ -58,6 +59,7 @@ namespace Cell.Sim
         readonly int nTypes;
         readonly int[] tUpkeep, tBodyAA, tBodyFA, tLife, tTurnPeriod, tRole, tExRate;
         readonly int[] tVol;    // [type * 5 + k] for exchange substances ExSub[k]
+        readonly int[] tActivate; // [type * 3]: signal channel + 1, level, target type (light cells)
         readonly int[] tCrit;   // [type * 8 + ...] AtpCrit, O2, Water, CO2, Lactate, Urea, NutPermille, Integrity
         readonly CRule[][] tRules;
         static readonly int[] ExSub = { S.O2, S.CO2, S.Water, S.Urea, S.Lactate };
@@ -94,7 +96,7 @@ namespace Cell.Sim
 
             tUpkeep = new int[nTypes]; tBodyAA = new int[nTypes]; tBodyFA = new int[nTypes]; tLife = new int[nTypes];
             tTurnPeriod = new int[nTypes]; tRole = new int[nTypes]; tExRate = new int[nTypes];
-            tVol = new int[nTypes * 5]; tCrit = new int[nTypes * 8]; tRules = new CRule[nTypes][];
+            tVol = new int[nTypes * 5]; tCrit = new int[nTypes * 8]; tRules = new CRule[nTypes][]; tActivate = new int[nTypes * 3];
             for (int t = 0; t < nTypes; t++)
             {
                 var d = reg.TypeById[t];
@@ -103,6 +105,8 @@ namespace Cell.Sim
                 tUpkeep[t] = b.Upkeep; tBodyAA[t] = Math.Max(1, b.BodyAA); tBodyFA[t] = Math.Max(1, b.BodyFA); tLife[t] = b.LifespanTicks;
                 tTurnPeriod[t] = b.TurnoverAAPerDay > 0 ? Math.Max(1, Budget.TicksPerDay / b.TurnoverAAPerDay) : 0;
                 tRole[t] = (int)d.Roles; tExRate[t] = b.ExRate;
+                tActivate[t * 3] = b.ActivateOnSignal; tActivate[t * 3 + 1] = b.ActivateLevel; tActivate[t * 3 + 2] = b.ActivateType;
+                if (b.ActivateOnSignal > 0 && (b.ActivateType <= 0 || b.ActivateType >= nTypes || reg.TypeById[b.ActivateType] == null)) throw new InvalidOperationException("type " + t + ": ActivateType missing");
                 tVol[t * 5] = b.VolO2; tVol[t * 5 + 1] = b.VolCO2; tVol[t * 5 + 2] = b.VolWater; tVol[t * 5 + 3] = b.VolUrea; tVol[t * 5 + 4] = b.VolLactate;
                 tCrit[t * 8] = b.AtpCrit; tCrit[t * 8 + 1] = b.O2Crit; tCrit[t * 8 + 2] = b.WaterCrit; tCrit[t * 8 + 3] = b.CO2Crit;
                 tCrit[t * 8 + 4] = b.LactateCrit; tCrit[t * 8 + 5] = b.UreaCrit; tCrit[t * 8 + 6] = b.NutCritPermille; tCrit[t * 8 + 7] = b.IntegrityCrit;
@@ -291,7 +295,7 @@ namespace Cell.Sim
                 Mix((ulong)i); Mix((ulong)CType[i]); Mix((ulong)CPool[i]); Mix((ulong)CDamage[i]); Mix((ulong)CAge[i]); Mix((ulong)CDeathAge[i]); Mix((ulong)CProgress[i]);
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
-            Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); Mix((ulong)AirO2Percent);
+            Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent);
             for (int k = 0; k < Ledger.Ext.Length; k++) Mix((ulong)Ledger.Ext[k]);
             Mix((ulong)Ledger.AtpMade);
             return h;
