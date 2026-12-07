@@ -12,45 +12,85 @@ namespace Cell.Sim
         /// <summary>Urine water per day = DailyWater + metabolic water - DailySurfaceWater (checked by the budget test).</summary>
         public const long DailyUrineWater = 39489752;
 
-        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 200, CapRate = 640, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
+        // ---- Kidney control (rules in Rules/WaterRules.cs). Concentrations are amount*1000/volume (plasma water 5000/volume). ----
+        /// <summary>Tubules shed water to Urine only while capillary water is at or above this (conserve below it).</summary>
+        public const int WaterSetPointConc = 5000000;
+        /// <summary>Tubules take mineral from the capillary while it is at or above this.</summary>
+        public const int MineralSetPointConc = 5000;
+        /// <summary>A tubule keeps at least this much water when shedding (its hydration need is 175,000).</summary>
+        public const int KidneyWaterFloor = 300000;
+        /// <summary>Urea held by a tubule before it sends a batch to Urine.</summary>
+        public const int KidneyUreaBatch = 300;
+        /// <summary>Tubules take urea from the capillary only while it is at or above this concentration (plasma normal 1000).</summary>
+        public const int KidneyUreaFloorConc = 1000;
+        /// <summary>Tubule fuel: burn while ATP below this, only while holding at least KidneyO2Reserve O2 (largest burn: 50 fatty acids = 1,150 O2,
+        /// so a burn never takes the cell below its O2 need threshold of 120).</summary>
+        public const int KidneyAtpLow = 6000, KidneyO2Reserve = 1400;
+        /// <summary>Tubule fuel order sets its mix: fat below KidneyAtpLow, glucose below KidneyAtpGlucose, amino acids below KidneyAtpAmino.</summary>
+        public const int KidneyAtpGlucose = 5000, KidneyAtpAmino = 4000;
+        /// <summary>Small cells (skin, fibroblast, stem, progenitor) burn fuel only while holding at least this much O2, so a
+        /// burn never takes the cell below its O2 need threshold (largest burn: 40 glucose = 240 O2).</summary>
+        public const int SmallCellO2Reserve = 300;
+        /// <summary>Kidney tissue O2 concentration below which tubules emit Epo (interstitial normal 4000).</summary>
+        public const int KidneyEpoO2Conc = 1000;
+
+        // ---- Skin surface loss (Physiology/WaterSkin.cs): the loss with no skin cells is this many times the designed loss ----
+        public const int SkinOpenLossFactor = 3;
+        /// <summary>Plasma water per volume unit (Budget.Plasma); the surface loss scales with skin tissue water against it.</summary>
+        public const long PlasmaWaterPerVolume = 5000;
+        /// <summary>A skin cell grows a second body while younger than this and divides once when it reaches it; every cell then has
+        /// exactly one daughter, so births per day equal deaths per day (count / lifespan) whatever this age is.</summary>
+        public const int SkinRenewAge = 3800;
+
+        // ---- Marrow line ----
+        public const int ProgenitorBurst = 8;
+        /// <summary>Marrow Epo level at which progenitors make red cells (and gather faster). Well above 64: the kernel's integer decay
+        /// (v * 16 / 1024) leaves any level below 64 in place for ever, so small residues must stay below this level.</summary>
+        public const int EpoBurstLevel = 200;
+        /// <summary>Progenitor line by maturation stage (age in ticks): phagocytes below the first, red cells up to the second, platelets after.</summary>
+        public const int ProgPhagocyteUntilAge = 1350, ProgRedUntilAge = 2100;
+        /// <summary>Progenitor body gathering caps (permille of its own body): enough for the largest burst (8 phagocytes).</summary>
+        public const int ProgAaCapPermille = 4300, ProgFaCapPermille = 3800;
+
+        public static readonly CompBudget Kidney = new CompBudget { Id = CKidney, Name = "Kidney", BloodVol = 300, TissueVol = 200, VesselShare = 200, CapRate = 1024, DesignVessels = 5, Capacity = 8, BloodStart = Plasma(300), TissueStart = Interstitial(200) };
         public static readonly CompBudget Skin = new CompBudget { Id = CSkin, Name = "Skin", BloodVol = 90, TissueVol = 500, VesselShare = 60, CapRate = 256, DesignVessels = 5, Capacity = 90, BloodStart = Plasma(90), TissueStart = Interstitial(500) };
-        public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 30, CapRate = 512, DesignVessels = 4, Capacity = 60, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
+        public static readonly CompBudget Marrow = new CompBudget { Id = CMarrow, Name = "Marrow", BloodVol = 45, TissueVol = 300, VesselShare = 60, CapRate = 1024, DesignVessels = 4, Capacity = 44, BloodStart = Plasma(45), TissueStart = Interstitial(300) };
 
         public static readonly TypeBudget Skin_ = new TypeBudget
         {
             Id = TSkin, Name = "Skin", Family = "Structure", Place = new[] { CSkin, 43 },
             Upkeep = 27, ActionAtp = 3, BodyAA = 800, BodyFA = 300, LifespanTicks = 3 * TicksPerDay, DivisionsPerDayCap = 1,
             MixGlucose = 600, MixFat = 400, TurnoverAAPerDay = 10,
-            VolO2 = 20, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
+            VolO2 = 200, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
             O2Crit = 10, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 80, S.Water, 250000 },
+            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 800, S.Water, 250000 },
         };
         public static readonly TypeBudget Fibroblast = new TypeBudget
         {
             Id = TFibroblast, Name = "Fibroblast", Family = "Structure", Place = new[] { CSkin, 20, CMuscle, 10, CGut, 5, CHeart, 5 },
             Upkeep = 27, ActionAtp = 3, BodyAA = 1000, BodyFA = 300, LifespanTicks = 0, DivisionsPerDayCap = 2,
             MixGlucose = 600, MixFat = 400, TurnoverAAPerDay = 10,
-            VolO2 = 20, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
+            VolO2 = 200, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
             O2Crit = 10, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 80, S.Water, 250000 },
+            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 800, S.Water, 250000 },
         };
         public static readonly TypeBudget KidneyTubule = new TypeBudget
         {
             Id = TKidneyTubule, Name = "KidneyTubule", Family = "Processing", Place = new[] { CKidney, 3 },
             Upkeep = 2000, ActionAtp = 500, BodyAA = 5000, BodyFA = 1500, LifespanTicks = 0,
             MixGlucose = 300, MixFat = 500, MixLactate = 0, MixAmino = 200, TurnoverAAPerDay = 50,
-            VolO2 = 250, VolCO2 = 200, VolWater = 50, VolUrea = 50, VolLactate = 50,
+            VolO2 = 1000, VolCO2 = 300, VolWater = 100, VolUrea = 0, VolLactate = 50, ExRate = 768,
             O2Crit = 120, WaterCrit = 175000, CO2Crit = 10000, LactateCrit = 6000, UreaCrit = 20000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 6000, S.Glucose, 300, S.FattyAcid, 40, S.O2, 1200, S.Water, 250000 },
+            Start = new[] { S.ATP, 8000, S.Glucose, 300, S.FattyAcid, 40, S.O2, 4000, S.Water, 500000 },
         };
         public static readonly TypeBudget BloodStem = new TypeBudget
         {
             Id = TBloodStem, Name = "BloodStem", Family = "Maintenance", Place = new[] { CMarrow, 27 },
             Upkeep = 45, ActionAtp = 5, BodyAA = 1000, BodyFA = 300, LifespanTicks = 0, DivisionsPerDayCap = 1,
             MixGlucose = 800, MixFat = 200, TurnoverAAPerDay = 20,
-            VolO2 = 20, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
+            VolO2 = 200, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
             O2Crit = 10, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 80, S.Water, 250000, S.AminoAcid, 100 },
+            Start = new[] { S.ATP, 300, S.Glucose, 20, S.O2, 800, S.Water, 250000, S.AminoAcid, 100 },
         };
         /// <summary>Progenitor: each differentiation event makes Burst daughters of one blood type (abstraction of the
         /// several amplifying divisions a real progenitor goes through). Lifespan 2 days, replaced by stem cells.</summary>
@@ -59,9 +99,9 @@ namespace Cell.Sim
             Id = TProgenitor, Name = "Progenitor", Family = "Maintenance", Place = new[] { CMarrow, 13 },
             Upkeep = 80, ActionAtp = 20, BodyAA = 1000, BodyFA = 300, LifespanTicks = 2 * TicksPerDay, DivisionsPerDayCap = 8, Burst = 8,
             MixGlucose = 700, MixFat = 300, TurnoverAAPerDay = 20,
-            VolO2 = 20, VolCO2 = 20, VolWater = 50, VolUrea = 20, VolLactate = 20,
-            O2Crit = 10, WaterCrit = 175000, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
-            Start = new[] { S.ATP, 400, S.Glucose, 40, S.O2, 80, S.Water, 250000, S.AminoAcid, 2000, S.FattyAcid, 500 },
+            VolO2 = 200, VolCO2 = 20, VolWater = 5, VolUrea = 20, VolLactate = 20,
+            O2Crit = 10, WaterCrit = 17500, CO2Crit = 2000, LactateCrit = 4000, UreaCrit = 2000, NutCritPermille = 800,
+            Start = new[] { S.ATP, 400, S.Glucose, 40, S.O2, 800, S.Water, 25000, S.AminoAcid, 2000, S.FattyAcid, 500 },
         };
     }
 }
