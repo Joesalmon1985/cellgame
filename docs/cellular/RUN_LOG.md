@@ -34,3 +34,4 @@ One line per merge and per agent start: time, head, merged, running, next step. 
 | 12:13 | da53cb7 | cell/fix-fuel round 4 (verified 108/108; C7b met seed 1 only). REGRESSION found: S01 30 d seed 3 dies day 19 since H merge (gut lining cohort dies out at tick ~1500, 56 births); seeds 1,2,4-10 alive; pre-H 10/10 alive | J (gut lining renewal), until 14:45 | merge J; P5 |
 | 12:33 | 5c0cea1 | cell/fix-gut J1-J2 (verified 108/108; S01 30 d alive seeds 1-10; trial cell-run all 307 s, ablate 18/19, bench 1 body 7.1 s, 32 bodies 23.4 s) | — | start H (B2 ripple, C5), G (C7), E (Em9) until 17:30; P5 from 17:30 |
 | 12:33 | 97f7d9f | — | H (B2 ripple H12, C5 overshoot), G (C7b), E (Em9); until 17:30 | merge; P5 from 17:30 |
+| 13:22 | — | Darwinian phase (owner direction): V1 kernel, E01-E03 + E05 probe; results in EVOLUTION.md; G, H WIP saved unmerged | — (no sub-agents) | E06 mutation |
