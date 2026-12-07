@@ -11,3 +11,4 @@ Owner decisions D1 to D16 are in `MVP_PLAN.md` section 3. This file records the 
 | R5 | P0 | owner | Work moved to new repo `cellgame` (github.com/Joesalmon1985/cellgame); branch `cellular-life` from `main`; amendment note added at the top of `MVP_PLAN.md` | Owner instruction at 08:55 |
 | R6 | P0 | M | `cellgame` was empty, so `main` got one initial commit (README, `.gitignore`) to branch from; guard base is `main` | A branch from `main` needs a commit on `main` |
 | R7 | P0 | M | Kernel agent K, started in logistics-rts-sim worktree `wt-cell-k`, is moved to `cellgame-k` (branch `cell/kernel`) and carries its files over | Keep all cell work in the new repo from P1 on |
+| R8 | P0 | M | Pushing to `cellgame` works; `main` and `cellular-life` pushed at 65f3075. Checkpoints are pushed after verification (D11) | Owner named this remote |
