@@ -38,6 +38,7 @@ namespace Cell.Sim
         long[] delta;              // pool delta buffer
         int[] sigDelta;
         long sysWeightTotal;
+        long[] capRateNow;         // per compartment, this tick: capillary-tissue rate after vessel scaling (A11)
         public long CardiacOutput; // volume per tick, this tick
         public int Substeps;
 
@@ -47,6 +48,7 @@ namespace Cell.Sim
             sysLocal = new int[n]; sysWeight = new long[n]; edgeFlow = new long[n];
             n = 0; for (int c = 0; c < NC; c++) if (Comps[c].Kind == CompKind.Systemic) sysLocal[n++] = c;
             poolOutflow = new long[NP]; delta = new long[NP * PS]; sigDelta = new int[NP * NSig];
+            capRateNow = new long[NC];
         }
 
         bool HasCirculation => PulmonaryLocal >= 0 && ArterialLocal >= 0 && VenousLocal >= 0;
@@ -179,15 +181,21 @@ namespace Cell.Sim
                 var b = Comps[c].B;
                 int pb = 3 * c, pt = pb + 1;
                 long vb = PoolVol[pb], vt = PoolVol[pt];
+                capRateNow[c] = 0;
                 if (vb <= 0 || vt <= 0) continue;
                 long rate = b.CapRate;
                 if (b.DesignVessels > 0) rate = rate * Math.Min(VesselCount[c], 2 * b.DesignVessels) / b.DesignVessels;
                 if (rate > 1024) rate = 1024;
+                if (rate < 0) rate = 0;
+                capRateNow[c] = rate;
                 if (rate <= 0) continue;
                 for (int s = 0; s < PS; s++)
                 {
                     if (s == S.Glycogen || s == S.StoredFat) continue;
-                    long f = Grad(PoolAmt[pt * PS + s], vt, PoolAmt[pb * PS + s], vb, rate);
+                    // A11 (R14, supersedes K4 in part): plasma carries little dissolved O2, so plasma-to-tissue O2 runs at a
+                    // small share of the capillary rate; red cells unload O2 to the tissue directly (RedCellUnload).
+                    long rs = s == S.O2 ? rate * Budget.PlasmaO2CapShare1024 / 1024 : rate;
+                    long f = Grad(PoolAmt[pt * PS + s], vt, PoolAmt[pb * PS + s], vb, rs);
                     PoolAmt[pt * PS + s] += f; PoolAmt[pb * PS + s] -= f;
                     Ledger.CapToTissue[c * S.Count + s] += f;
                 }
@@ -332,6 +340,7 @@ namespace Cell.Sim
         {
             int p = Ride(i);
             Exchange(i, t, p);
+            if (t == Budget.TRedCell) RedCellUnload(i, t, p);
             int act = tActivate[t * 3];
             if (act > 0 && PoolSig[p * NSig + act - 1] >= tActivate[t * 3 + 1])
             {
@@ -363,6 +372,24 @@ namespace Cell.Sim
                 if (f < 0 && -f > Inv[b + s]) f = -Inv[b + s];
                 Inv[b + s] += (int)f; PoolAmt[pb + s] -= f;
             }
+        }
+
+        /// <summary>A11 (R14): a red cell in an organ capillary pool exchanges O2 with that organ's tissue pool by gradient,
+        /// at the compartment's capillary rate this tick (vessel-lining scaled). Conserves exactly; counted in CapToTissue.</summary>
+        void RedCellUnload(int i, int t, int p)
+        {
+            if (p % 3 != 0) return;
+            int c = p / 3, pt = p + 1;
+            long vt = PoolVol[pt], rate = capRateNow[c];
+            int vc = tVol[t * 5];
+            if (vt <= 0 || rate <= 0 || vc == 0) return;
+            int b = i * CS + S.O2, q = pt * PS + S.O2;
+            long f = Grad(Inv[b], vc, PoolAmt[q], vt, rate);      // into the cell
+            if (f == 0) return;
+            if (f > 0 && f > PoolAmt[q]) f = PoolAmt[q];
+            if (f < 0 && -f > Inv[b]) f = -Inv[b];
+            Inv[b] += (int)f; PoolAmt[q] -= f;
+            Ledger.CapToTissue[c * S.Count + S.O2] -= f;
         }
 
         // ---------------- rule engine ----------------
