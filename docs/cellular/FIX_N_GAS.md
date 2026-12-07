@@ -74,3 +74,10 @@ All 18 pass. Measured on seeds 1-3:
 
 - **G (fuel):** brain tissue glucose reads 0 in the S01 mornings (probe, seeds 1 and 3; also before Fix N), so neurons live on blood lactate. The margin is thin: with a lactate burn of 150, one neuron starved on seed 3 at tick 391. If G lowers blood lactate or brain glucose further, B3 can fail. A steadier arterial glucose for the brain would make this robust.
 - **H:** nothing needed. The 3 S05 failures are unchanged.
+
+## Follow-up after merging `cell/integration` 0e80a0d (H's fix)
+
+`VesselLiningRemovedFromBrainBrainCellsStarveWithin3Days` failed: 14 of 15 brain cells died of Energy or Oxygen, and 1 glia died of Waste.
+- **Cause.** The probe `GasVesselRemovalCauseProbe` records per-tick glia state. With brain flow stopped, tissue CO2 climbs to 130 per volume, then to 360 per volume when the neurons die and release their inventory. Glia take Waste damage (CO2 above 60 per volume) alongside Oxygen damage. The dying neurons also release O2, which lifts the last glia back above their O2 need for their final ticks, so the killing cause is Waste.
+- **Change (N8):** glia `CO2Crit` 12000 -> 80000.
+- **Result:** the line now records 10 neuron and 5 glia Oxygen deaths. C4 is unchanged: C4a has no neuron deaths, with breathing +90-110 % and heart +47-62 %; C4b takes 28/28/27 ticks. S01 runs 30 days on seeds 1-3 with no neuron or heart deaths. `cell-check.ps1` passes 104 of 104.

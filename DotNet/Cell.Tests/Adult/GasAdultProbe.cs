@@ -61,8 +61,21 @@ namespace Cell.Tests.Adult
         public void BrainCellDeathCauses()
         {
             var sc = new Cell.Sim.ScenarioBuilder { Days = 3 }; sc.Removal(60, Cell.Sim.Budget.TVesselLining, Cell.Sim.Budget.CBrain);
-            var r = new Cell.Tests.Gas.GasLoopTests.Run(1, sc, 3 * Cell.Sim.Budget.TicksPerDay);
             var sb = new System.Text.StringBuilder();
+            {   // per-tick glia state in Brain tissue after the removal (O2/CO2/lactate/ATP/damage)
+                var r2 = new Cell.Tests.Gas.GasLoopTests.Run(1, sc, 0);
+                var w2 = r2.W; var sim2 = r2.Sim; int pbt = w2.TissuePool(Cell.Sim.Budget.CBrain);
+                for (int t = 1; t <= 4320; t++)
+                {
+                    sim2.StepTick();
+                    if (t < 90 || t % 40 != 0) continue;
+                    sb.Append($"{t} tis O2 {w2.Amount(pbt, Cell.Sim.S.O2) / 600} CO2 {w2.Amount(pbt, Cell.Sim.S.CO2) / 600} lac {w2.Amount(pbt, Cell.Sim.S.Lactate) / 600} glu {w2.Amount(pbt, Cell.Sim.S.Glucose) / 600} |");
+                    for (int i = 0; i < w2.High; i++) if (w2.CAlive[i] != 0 && w2.CType[i] == Cell.Sim.Budget.TGlia && w2.CPool[i] == pbt)
+                    { int b = i * Cell.Sim.World.CS; sb.Append($" {w2.Inv[b + Cell.Sim.S.O2]}/{w2.Inv[b + Cell.Sim.S.CO2]}/{w2.Inv[b + Cell.Sim.S.Lactate]}/{w2.Inv[b + Cell.Sim.S.ATP]}/{w2.Inv[b + Cell.Sim.S.Glucose]}/{w2.CDamage[i]}"); }
+                    sb.AppendLine();
+                }
+            }
+            var r = new Cell.Tests.Gas.GasLoopTests.Run(1, sc, 3 * Cell.Sim.Budget.TicksPerDay);
             foreach (int t in new[] { Cell.Sim.Budget.TNeuron, Cell.Sim.Budget.TGlia })
             {
                 sb.Append(r.W.Reg.TypeById[t].Name + ":");

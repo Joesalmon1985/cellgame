@@ -49,8 +49,10 @@ namespace Cell.Sim
         /// neurons die within 30 ticks at 0 % air (K27); the need (19.5 per volume of tissue) stays below the lowest neuron O2 at 60 % air
         /// (2115-2209 just after a burn, seeds 1-3).</summary>
         public const int NeuronO2Crit = 1950, NeuronVolO2 = 100;
-        /// <summary>N6: glia O2 need (was 300, 1.5 per volume of tissue); 5 per volume, still far below their 60 % air level.</summary>
-        public const int GliaO2Crit = 1000;
+        /// <summary>N6: glia O2 need (was 300, 1.5 per volume of tissue); 5 per volume, still far below their 60 % air level.
+        /// N8: glia CO2 tolerance 12000 -> 80000 (400 per volume; astrocytes buffer the brain's acid). With brain flow stopped, dying
+        /// neurons release their O2 and CO2 into the tissue, so the last glia rose back above their O2 need and died of Waste instead.</summary>
+        public const int GliaO2Crit = 1000, GliaCO2Crit = 80000;
         /// <summary>I3: working muscle burns fat only with at least this much fatty acid in hand (a one-unit burn would block uptake).</summary>
         public const int MuscleFatBurnMin = 30;
         /// <summary>I3: working muscle takes fatty acid only while its pool holds at least this (x1000 per volume); trickle uptake blocked glucose uptake and contraction.</summary>
@@ -111,7 +113,7 @@ namespace Cell.Sim
             Upkeep = 600, ActionAtp = 30, BodyAA = 1500, BodyFA = 600, LifespanTicks = 0,
             MixGlucose = 1000, TurnoverAAPerDay = 20,
             VolO2 = 200, VolCO2 = 200, VolWater = 50, VolUrea = 20, VolLactate = 20, ExRate = 1024,
-            O2Crit = GliaO2Crit, WaterCrit = 175000, CO2Crit = 12000, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
+            O2Crit = GliaO2Crit, WaterCrit = 175000, CO2Crit = GliaCO2Crit, LactateCrit = 6000, UreaCrit = 2000, NutCritPermille = 800,
             Start = new[] { S.ATP, 3000, S.Glucose, 600, S.O2, 200 * 15, S.CO2, 200 * 35, S.Water, 250000 },
         };
         public static readonly TypeBudget VesselLining = new TypeBudget
