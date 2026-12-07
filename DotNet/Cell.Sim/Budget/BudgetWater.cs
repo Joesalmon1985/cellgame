@@ -33,16 +33,17 @@ namespace Cell.Sim
         public const int SmallCellO2Reserve = 300;
         // ---- Epo sensor (H1, master decision R22). Kidney red cells unload O2 to kidney tissue at KidneyRedCellO2Rate1024 of the capillary
         // rate (CompBudget.RedCellO2Rate1024; CO2, fuel and water keep the full CapRate), so kidney tissue O2 is limited by red-cell
-        // delivery and falls when red-cell mass falls. Design: arterial red-cell O2 about 48/vol in the kidney capillary; at 1/8 of the
-        // rate the tissue sits about 13/vol below it: KidneyTissueO2Normal 35/vol. Kidney TissueVol 1000 (was 200) buffers the tissue pool
-        // so the value a tubule reads does not depend on whether red cells unloaded before or after it in the tick.
-        // Measured (BloodAdultProbe.KidneyO2ByFixture, no scenario): adult 35/vol, water fixture 29, defence fixture 28 (fixture red cells
-        // load only from the 45/vol arterial clamp). In S01 the adult swings 28-35/vol with arterial O2 and kidney work, about as much as a
-        // 20 % red-cell loss lowers it, so the Epo bands below sit low (see FIX_H_BLOOD.md).
+        // delivery and falls when red-cell mass falls. Kidney TissueVol 1000 (was 200) buffers the tissue pool so the value a tubule reads
+        // does not depend on whether red cells unloaded before or after it in the tick.
+        // Design (KidneyTissueO2Normal): red cells leave the lung KidneyArterialGap/vol below the air target AirO2Conc (BudgetGas) and, at
+        // 1/8 of the capillary rate, kidney tissue sits KidneyO2Drop/vol below them (about 3,000 O2/tick of kidney use over a conductance
+        // of 120 red cells * 6 vol * 128/1024 plus plasma 230 vol * 64/1024 = 104 vol). After N3 (AirO2Conc 75): 75 - 10 - 13 = 52/vol.
+        // Measured (BloodAdultProbe.KidneyO2ByFixture, no scenario, merged tree): adult red cells 65/vol in the kidney, tissue 53/vol.
         /// <summary>Share of the kidney capillary rate (per 1024) at which red cells unload O2 to kidney tissue.</summary>
-        public const int KidneyRedCellO2Rate1024 = 128;
+        public const int KidneyRedCellO2Rate1024 = 64;
+        public const int KidneyArterialGap = 10, KidneyO2Drop = 23;
         /// <summary>Designed (normal) kidney tissue O2 concentration (amount*1000/volume).</summary>
-        public const int KidneyTissueO2Normal = 35000;
+        public const int KidneyTissueO2Normal = (AirO2Conc - KidneyArterialGap - KidneyO2Drop) * 1000;
         /// <summary>Graded Epo: tubules emit EpoQ* per action while kidney tissue O2 is below these shares of normal (permille); the deepest
         /// band that holds wins (rules ordered deepest first).</summary>
         public const int EpoMildPermille = 650, EpoMidPermille = 550, EpoHighPermille = 400;

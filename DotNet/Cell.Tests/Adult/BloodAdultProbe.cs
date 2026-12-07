@@ -80,5 +80,17 @@ namespace Cell.Tests.Adult
                 sum = 0; n = 0; mn = long.MaxValue; mx = 0;
             }
         }
+
+        /// <summary>Death causes of brain neurons and glia in loop A's brain vessel-lining removal (GasRemovalTests), for checking H1's effect.</summary>
+        [Test, Explicit]
+        public void GasBrainVesselRemovalCauses()
+        {
+            var sc = new ScenarioBuilder { Days = 3 }; sc.Removal(60, Budget.TVesselLining, Budget.CBrain);
+            var r = new Cell.Tests.Gas.GasLoopTests.Run(1, sc, 3 * Budget.TicksPerDay);
+            var sb = new StringBuilder();
+            foreach (int t in new[] { Budget.TNeuron, Budget.TGlia })
+                for (int c = 0; c < CauseInfo.Count; c++) { int k = r.W.Ledger.Deaths[t * CauseInfo.Count + c]; if (k > 0) sb.Append($"{r.W.Reg.TypeById[t].Name} {(Cause)c} {k}; "); }
+            File.WriteAllText(Path.Combine(AdultProbe.OutDir, "blood-gas-brain.txt"), sb.ToString());
+        }
     }
 }
