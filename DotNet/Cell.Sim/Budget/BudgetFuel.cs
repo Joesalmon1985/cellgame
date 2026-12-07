@@ -28,7 +28,7 @@ namespace Cell.Sim
         public const int FuelInsulinPerAction = 4000, FuelInsulinBasalPerAction = 400;
         /// <summary>Insulin in a tissue pool at or above FuelInsulinFed: fed (store glycogen and fat, burn glucose first, no lipolysis).
         /// Below FuelInsulinBasal: glucose is low (liver releases glycogen, exports glucose, makes glucose from amino acids).
-        /// Basal must stay above 15 because integer decay (64/1024 per tick) stops below 16.</summary>
+        /// Since R11 (decay rounds up) Insulin reaches 0 when beta cells stop secreting.</summary>
         public const int FuelInsulinFed = 500, FuelInsulinBasal = 60;
         /// <summary>Liver takes up glucose above this tissue glucose (fed).</summary>
         public const int FuelGlucoseTake = 10500;
