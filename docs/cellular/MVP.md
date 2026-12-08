@@ -40,11 +40,11 @@ The definition of done is brief §35: a Windows build in which the player starts
 - [ ] Specialist activity animations; organ personalities driven by state
 - [ ] Resource particle vocabulary; slow playback (5-20 s per tick)
 
-### Phase 3 Unity: game
-- [ ] Main menu: Guardian, Guardian (adult crisis), Sandbox, Observer
-- [ ] HUD: age, stage, condition, miracle meter, challenges, alerts, playback
-- [ ] Miracle toolbar and targeting; possession panel
-- [ ] Auto-slow and pause at events; end-of-life report; new game
+### Phase 3 Unity: game (branch `cell/game-ui`, `GAME_UI.md`)
+- [x] Main menu: Guardian, Guardian (adult crisis), Sandbox, Observer
+- [x] HUD: age, stage, condition, miracle meter, challenges, alerts, playback
+- [x] Miracle toolbar and targeting; possession panel
+- [x] Auto-slow and pause at events; end-of-life report; new game (natural-death presentation built but not seen in a real run)
 
 ### Phase 4: release
 - [ ] Windows build tested as a built exe; screenshots

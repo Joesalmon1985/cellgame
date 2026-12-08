@@ -530,7 +530,7 @@ namespace CellView
                 var t = Feed.Toasts[i];
                 float a = Mathf.Clamp01((t.Life - t.Age) / 1.5f);
                 var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * a);
-                GUILayout.Label((t.Level == AlertLevel.Critical ? "<b>! </b>" : "") + GameSession.TickText(t.Tick) + "  " + t.Text + (t.Repeats > 0 ? "  <size=12>(x" + (t.Repeats + 1) + ")</size>" : ""), LevelStyle(t.Level));
+                GUILayout.Label((t.Level == AlertLevel.Critical ? "<b>! </b>" : "") + GameSession.TickText(t.AtTick) + "  " + t.Text + (t.Repeats > 0 ? "  <size=12>(x" + (t.Repeats + 1) + ")</size>" : ""), LevelStyle(t.Level));
                 GUI.color = old;
             }
             if (Feed.Toasts.Count == 0) GUILayout.Label("No new messages.", gSmall);

@@ -169,7 +169,7 @@ namespace CellView
     /// <summary>Toasts and cast bursts shown over the world. Animation runs on real time; nothing here touches the kernel.</summary>
     public sealed class GameFeed
     {
-        public sealed class Toast { public string Text; public AlertLevel Level; public float Age, Life; public int Tick, Repeats; public bool Pause; }
+        public sealed class Toast { public string Text; public AlertLevel Level; public float Age, Life; public int AtTick, Repeats; public bool Pause; }
         public sealed class Burst { public Vector3 Pos; public int Slot = -1; public float Age, Life = 1.6f; public Color Color; public bool Waiting; public Command Cmd; }
 
         public readonly List<Toast> Toasts = new List<Toast>();
@@ -183,10 +183,10 @@ namespace CellView
             for (int i = 0; i < Toasts.Count; i++)
                 if (Toasts[i].Text == text && Toasts[i].Level == level)
                 {
-                    var r = Toasts[i]; r.Repeats++; r.Age = 0f; r.Tick = tick; Toasts.RemoveAt(i); Toasts.Add(r);
+                    var r = Toasts[i]; r.Repeats++; r.Age = 0f; r.AtTick = tick; Toasts.RemoveAt(i); Toasts.Add(r);
                     return;
                 }
-            var t = new Toast { Text = text, Level = level, Tick = tick, Pause = pause, Life = level == AlertLevel.Critical ? 14f : level == AlertLevel.Warning ? 10f : 6f };
+            var t = new Toast { Text = text, Level = level, AtTick = tick, Pause = pause, Life = level == AlertLevel.Critical ? 14f : level == AlertLevel.Warning ? 10f : 6f };
             Toasts.Add(t); History.Add(t);
             if (Toasts.Count > MaxToasts) Toasts.RemoveAt(0);
             if (History.Count > MaxHistory) History.RemoveAt(0);
