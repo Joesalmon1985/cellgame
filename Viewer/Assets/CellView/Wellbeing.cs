@@ -88,7 +88,7 @@ namespace CellView
             var t = w.Reg.TypeById[w.CType[i]];
             v.BodyPermille = t != null && t.B != null && t.B.BodyAA > 0 && t.B.BodyFA > 0 ? w.BodyPermille(i) : 1000;
             v.DamageSignal = w.PoolSig[w.CPool[i] * World.NSig + Sig.Damage];
-            v.Damage = w.CDamage[i];
+            v.Damage = w.CDamage[i] - w.WearOf(i);   // LC21: wear is age, not injury (shown by AgeLook)
         }
 
         /// <summary>Comfort of a need with a lower critical level (more is better).</summary>
