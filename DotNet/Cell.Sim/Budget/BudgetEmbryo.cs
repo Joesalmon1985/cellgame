@@ -102,6 +102,13 @@ namespace Cell.Sim
         public const int LifeRedO2Conc = 14000;
         /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
         /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
+        /// <summary>LC21 ageing (Life world). Every living cell gains LifeWearStep of irreversible wear with chance 1 in
+        /// LifeWearOddsTicks per tick (on average one step per 250 days; ten steps reach Budget.DamageMax), plus
+        /// LifeWearFromDamagePermille of every damage it takes. Damage never recovers below the wear; wear alone at DamageMax is
+        /// death by Age. Daughters inherit the parent's wear; at LifeSenescentWear a cell no longer divides or buds. No death age
+        /// is set anywhere: when a cell dies depends on chance, on the stresses it met and on its lineage.</summary>
+        public const int LifeWearStep = 100, LifeWearOddsTicks = 360000, LifeWearFromDamagePermille = 50, LifeSenescentWear = 700;
+        public const ulong LifeAgeSeedOffset = 7777;
         /// <summary>LC19: the pool fatty-acid concentration below which a Life kidney tubule does not take fatty acid (as FatTakeFatty).</summary>
         public const int LifeFattyUptakeFloorConc = 1000;
         /// <summary>LC19: stored fat a Life fat cell keeps for itself when unfed (its upkeep is 35 ATP a tick).</summary>

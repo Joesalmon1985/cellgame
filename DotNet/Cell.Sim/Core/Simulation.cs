@@ -115,7 +115,7 @@ namespace Cell.Sim
             W(b, L.Stock0); W(b, L.Ext); W(b, L.RecipeNet); W(b, L.RecipeNetComp); W(b, L.CapToTissue);
             b.Write(L.AtpMade); b.Write(L.AtpUpkeep); b.Write(L.AtpAction); b.Write(L.AtpDeathHeat);
             W(b, L.Count0); W(b, L.Births); W(b, L.BurstBirths); W(b, L.DiffIn); W(b, L.DiffOut); W(b, L.Deaths);
-            if (Graph == Graph.Life) { W(b, CMature); b.Write(CordOpen); W(b, CapBlocked); W(b, SpaceBlocked); W(b, PoolVol); }   // LC17: Life-only state, incl. fixture-set volumes (other formats unchanged)
+            if (Graph == Graph.Life) { W(b, CMature); b.Write(CordOpen); W(b, CapBlocked); W(b, SpaceBlocked); W(b, PoolVol); W(b, CWear); b.Write(AgeRng.S0); b.Write(AgeRng.S1); b.Write(AgeRng.S2); b.Write(AgeRng.S3); }   // LC17: Life-only state, incl. fixture-set volumes (other formats unchanged)
         }
 
         internal void ReadState(BinaryReader b)
@@ -131,7 +131,7 @@ namespace Cell.Sim
             R(b, L.Stock0); R(b, L.Ext); R(b, L.RecipeNet); R(b, L.RecipeNetComp); R(b, L.CapToTissue);
             L.AtpMade = b.ReadInt64(); L.AtpUpkeep = b.ReadInt64(); L.AtpAction = b.ReadInt64(); L.AtpDeathHeat = b.ReadInt64();
             R(b, L.Count0); R(b, L.Births); R(b, L.BurstBirths); R(b, L.DiffIn); R(b, L.DiffOut); R(b, L.Deaths);
-            if (Graph == Graph.Life) { R(b, CMature); CordOpen = b.ReadBoolean(); R(b, CapBlocked); R(b, SpaceBlocked); R(b, PoolVol); }
+            if (Graph == Graph.Life) { R(b, CMature); CordOpen = b.ReadBoolean(); R(b, CapBlocked); R(b, SpaceBlocked); R(b, PoolVol); R(b, CWear); AgeRng.S0 = b.ReadUInt64(); AgeRng.S1 = b.ReadUInt64(); AgeRng.S2 = b.ReadUInt64(); AgeRng.S3 = b.ReadUInt64(); }
         }
     }
 }

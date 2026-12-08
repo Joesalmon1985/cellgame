@@ -370,9 +370,17 @@ namespace Cell.Sim
                 if (tCrit[cb + 7] > 0 && PoolSig[p * NSig + Sig.Damage] > tCrit[cb + 7]) { if (first == 0) first = Cause.Integrity; dmg += Budget.DamagePerTick[(int)Cause.Integrity]; }
                 if (first != Cause.None) { CDamage[i] += dmg; CLastCause[i] = (byte)first; }
                 else if (CDamage[i] > 0) CDamage[i] = Math.Max(0, CDamage[i] - Budget.RecoveryPerTick);
+                if (CWear != null)
+                {
+                    // LC21 ageing: a share of every injury to the cell stays, and wear arrives in random steps (on average one
+                    // per LifeWearOddsTicks); damage never recovers below the wear, so a worn cell dies of a smaller stress
+                    CWear[i] += dmg * Budget.LifeWearFromDamagePermille / 1000;
+                    if (AgeRng.NextInt(Budget.LifeWearOddsTicks) == 0) CWear[i] += Budget.LifeWearStep;
+                    if (CDamage[i] < CWear[i]) CDamage[i] = CWear[i];
+                }
 
                 CAge[i]++;
-                if (CDamage[i] >= Budget.DamageMax) { Kill(i, first != Cause.None ? first : (Cause)CLastCause[i]); continue; }
+                if (CDamage[i] >= Budget.DamageMax) { Kill(i, first != Cause.None ? first : CWear != null && CWear[i] >= Budget.DamageMax ? Cause.Age : (Cause)CLastCause[i]); continue; }
                 if (CDeathAge[i] > 0 && CAge[i] >= CDeathAge[i]) { Kill(i, Cause.Age); continue; }
                 Count(i, t, role);
             }
@@ -623,6 +631,7 @@ namespace Cell.Sim
 
         bool Divide(int i, int t, int b, int cost)
         {
+            if (CWear != null && CWear[i] >= Budget.LifeSenescentWear) return false;   // LC21: a worn cell no longer divides
             if (Inv[b + S.BodyAA] < 2 * tBodyAA[t] || Inv[b + S.BodyFA] < 2 * tBodyFA[t] || Inv[b + S.ATP] < cost) return false;
             if (FreeSlots == 0) { if (CapBlocked != null) CapBlocked[t]++; return false; }   // V1: computational cap, counted apart
             PayAtp(b, cost);
@@ -631,6 +640,7 @@ namespace Cell.Sim
             int db = d * CS;
             for (int s = 0; s < CS; s++) { int half = Inv[b + s] / 2; Inv[db + s] = half; Inv[b + s] -= half; }
             if (EvoOn) Inherit(i, d, true);
+            if (CWear != null) CWear[d] = CWear[i];   // LC21: the daughter carries the lineage's wear
             Ledger.Births[t]++;
             return true;
         }
@@ -650,6 +660,7 @@ namespace Cell.Sim
                 return true;
             }
             int n = r.Burst;
+            if (CWear != null && CWear[i] >= Budget.LifeSenescentWear) return false;   // LC21: a worn stem or progenitor no longer makes cells
             // LC3/LC10: in the Life world a germ-layer primordium buds a juvenile (small) daughter that grows into its organ; adult
             // stem and progenitor lineages make cells at their design size, as in the adult fixture.
             bool juvenile = Graph == Graph.Life && Reg.TypeById[t].B.Family == "Embryo";
@@ -666,6 +677,7 @@ namespace Cell.Sim
                 if (Obs != null) Obs.Born(i, d, true);
                 int db = d * CS;
                 if (juvenile) CMature[d] = 0;
+                if (CWear != null) CWear[d] = CWear[i];   // LC21
                 Inv[db + S.BodyAA] = dAA; Inv[b + S.BodyAA] -= dAA;
                 Inv[db + S.BodyFA] = dFA; Inv[b + S.BodyFA] -= dFA;
                 for (int s = 0; s < S.Count; s++) { int share = Inv[b + s] / (n + 1 - k); Inv[db + s] = share; Inv[b + s] -= share; }
