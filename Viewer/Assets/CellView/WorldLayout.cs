@@ -95,7 +95,33 @@ namespace CellView
         public readonly float[] FluidLevel;          // fluid surface height (only meaningful where FluidKind != 0)
         public readonly byte[] FluidKind;            // 0 none, see Fluid* constants
         public readonly float[] Groove;              // 0..1 channel strength
+        public readonly float[] Uncut;               // the ground before the channels and pockets are cut (an unformed channel fills back to it)
+        public readonly float[] Plain;               // plain tissue height: the body base with no organ mound and no channel (embryo growth flattens to it)
+        public readonly float[] CapGroove;           // 0..1 strength of an organ's capillary loop, and that organ (CapRegion): it forms with the organ
+        public readonly short[] CapRegion;
+        public readonly float[] TrunkGroove;         // 0..1 strength of the arterial and venous trunk channels only (embryo growth)
         public const byte FluidArterial = 1, FluidVenous = 2, FluidCapillary = 3, FluidLumen = 4, FluidPocket = 5;
+
+        /// <summary>Per grid vertex: (local region index, weight) of the two strongest organ regions, the weights scaled so that
+        /// they saturate inside an organ (as the terrain mesh UVs carry them to the flesh shader).</summary>
+        public readonly Vector2[] Reg1, Reg2;
+        /// <summary>Embryo growth (EmbryoGrowth): how formed each organ region is, 0 (not yet: flat plain tissue) .. 1 (its
+        /// mound, pattern and face). All 1 outside gestation. The flesh shader mirrors <see cref="FlatAt(int)"/> through _CV_RegE.</summary>
+        public readonly float[] Formed;
+        /// <summary>True while some region or the vessels are not fully formed (HeightAt and FluidAt then flatten).</summary>
+        public bool Growing;
+        /// <summary>How unformed the trunk vessels are (0 = formed): their channels sink to plain tissue (embryo growth).</summary>
+        public float VesselUnformed;
+        /// <summary>Embryo growth: the body so far is a disc of GrowReach around GrowCenter (unscaled world); beyond it there
+        /// is no body yet (the flesh shader melts it into the background, faces are hidden). Unbounded outside gestation.</summary>
+        public Vector2 GrowCenter;
+        public float GrowReach = float.MaxValue;
+        /// <summary>Largest body outline radius (from BodyCenter).</summary>
+        public float BodyExtent { get { float m = 0f; foreach (var r in OutlineR) m = Mathf.Max(m, r); return m; } }
+        /// <summary>How far below the plain tissue (Plain) flattened fluid sinks.</summary>
+        public const float FlatFluidBelow = 0.4f;
+        /// <summary>Channel strength is scaled by this (then saturated) when an unformed vessel or capillary loop flattens.</summary>
+        public const float ChannelFlat = 4f;
 
         public int PoolCount => Regions.Length * 3;
 
@@ -127,8 +153,48 @@ namespace CellView
             GridW = Mathf.CeilToInt(Bounds.width / GridStep) + 1;
             GridH = Mathf.CeilToInt(Bounds.height / GridStep) + 1;
             Height = new float[GridW * GridH]; FluidLevel = new float[GridW * GridH]; FluidKind = new byte[GridW * GridH]; Groove = new float[GridW * GridH];
+            TrunkGroove = new float[GridW * GridH]; Plain = new float[GridW * GridH]; Uncut = new float[GridW * GridH]; CapGroove = new float[GridW * GridH]; CapRegion = new short[GridW * GridH];
             BakeFields();
+            Formed = new float[Regions.Length];
+            for (int l = 0; l < Formed.Length; l++) Formed[l] = 1f;
+            Reg1 = new Vector2[GridW * GridH]; Reg2 = new Vector2[GridW * GridH];
+            var weights = new float[Regions.Length];
+            for (int j = 0; j < GridH; j++)
+                for (int i = 0; i < GridW; i++)
+                {
+                    int k = j * GridW + i;
+                    float sum = RegionWeights(GridMin + new Vector2(i, j) * GridStep, weights);
+                    int i1 = -1, i2 = -1;
+                    for (int l = 0; l < weights.Length; l++)
+                    {
+                        if (weights[l] <= 0f) continue;
+                        if (i1 < 0 || weights[l] > weights[i1]) { i2 = i1; i1 = l; }
+                        else if (i2 < 0 || weights[l] > weights[i2]) i2 = l;
+                    }
+                    float infl = Mathf.Clamp01(sum * 1.6f) / Mathf.Max(sum, 1e-4f);
+                    Reg1[k] = i1 >= 0 ? new Vector2(i1, weights[i1] * infl) : Vector2.zero;
+                    Reg2[k] = i2 >= 0 ? new Vector2(i2, weights[i2] * infl) : Vector2.zero;
+                }
         }
+
+        /// <summary>How unformed grid vertex k is, 0 when everything is formed (the larger of OrganFlatAt and ChannelFlatAt).
+        /// Mirrored in CellViewFlesh.shader.</summary>
+        public float FlatAt(int k) => Mathf.Max(OrganFlatAt(k), ChannelFlatAt(k));
+
+        /// <summary>Unformed organs: saturate(w1 + w2) x (1 - weighted Formed). The ground sinks to plain tissue (Plain).</summary>
+        public float OrganFlatAt(int k)
+        {
+            var a = Reg1[k]; var b = Reg2[k];
+            float ws = a.y + b.y;
+            if (ws <= 0.001f) return 0f;
+            float f = (Formed[(int)(a.x + 0.5f)] * a.y + Formed[(int)(b.x + 0.5f)] * b.y) / ws;
+            return Mathf.Clamp01(ws) * (1f - f);
+        }
+
+        /// <summary>A trunk channel before the blood, or a capillary loop of an unformed organ: the groove fills back to the ground
+        /// around it (Uncut). Walls count too (x ChannelFlat, saturated), so no half-filled groove outlines the vessel.</summary>
+        public float ChannelFlatAt(int k) =>
+            Mathf.Max(Mathf.Clamp01(TrunkGroove[k] * ChannelFlat) * VesselUnformed, Mathf.Clamp01(CapGroove[k] * ChannelFlat) * (1f - Formed[CapRegion[k]]));
 
         // ---------------------------------------------------------------- regions
 
@@ -419,7 +485,7 @@ namespace CellView
 
         // ---------------------------------------------------------------- baked fields
 
-        struct Seg { public Vector2 A, B; public float Width, Depth; public byte Kind; }
+        struct Seg { public Vector2 A, B; public float Width, Depth; public byte Kind; public short Region; }
 
         void BakeFields()
         {
@@ -436,6 +502,7 @@ namespace CellView
                     else h = 1.0f - 16f * Mathf.SmoothStep(0f, 1f, (q - 1f) / 0.35f) + 1.6f * Noise.Fbm(p.x * 0.06f, p.y * 0.06f, Seed + 22U, 3);
                     float rq = (q - 0.975f) / 0.045f;
                     h += 2.8f * Mathf.Exp(-rq * rq) * (1f + 0.25f * Noise.Ring(ang, 9f, Seed + 23U));
+                    Plain[j * GridW + i] = h + 0.25f * Noise.Fbm(p.x * 0.33f, p.y * 0.33f, Seed + 24U, 3) * (q < 1.05f ? 1f : 0.4f);   // no organ, no channel
                     float wsum = 0f;
                     foreach (var r in Regions)
                     {
@@ -454,12 +521,12 @@ namespace CellView
 
             // 2. channel and capillary grooves, pockets
             var segs = new List<Seg>();
-            void AddPath(Path2 path, float w0, float w1, float depth, byte kind)
+            void AddPath(Path2 path, float w0, float w1, float depth, byte kind, short region = -1)
             {
                 for (int k = 1; k < path.P.Length; k++)
                 {
                     float t = path.Cum[k] / path.Length;
-                    segs.Add(new Seg { A = path.P[k - 1], B = path.P[k], Width = Mathf.Lerp(w0, w1, t), Depth = depth, Kind = kind });
+                    segs.Add(new Seg { A = path.P[k - 1], B = path.P[k], Width = Mathf.Lerp(w0, w1, t), Depth = depth, Kind = kind, Region = region });
                 }
             }
             foreach (var ch in new[] { ArterialChannel, VenousChannel })
@@ -467,14 +534,14 @@ namespace CellView
                 if (ch == null) continue;
                 foreach (var b in ch.Branches) AddPath(b, 3.6f, 2.4f, 3.2f, ch.Arterial ? FluidArterial : FluidVenous);
             }
-            foreach (var r in Regions)
-                if (!r.IsTrunk && r.CapLoop != null) AddPath(r.CapLoop, 2.2f, 2.2f, 2.0f, FluidCapillary);
+            for (int l = 0; l < Regions.Length; l++)
+                if (!Regions[l].IsTrunk && Regions[l].CapLoop != null) AddPath(Regions[l].CapLoop, 2.2f, 2.2f, 2.0f, FluidCapillary, (short)l);
             // V6: the heart chamber joining the venous and arterial trunks at their heart ends (the way blood passes from the
             // venous trunk to the lung branch and from the lung to the arterial trunk)
             if (ArterialChannel != null && VenousChannel != null && ArterialChannel.Branches.Count > 0 && VenousChannel.Branches.Count > 0)
-                segs.Add(new Seg { A = VenousChannel.Branches[0].P[0], B = ArterialChannel.Branches[0].P[0], Width = 3.4f, Depth = 3.2f, Kind = FluidVenous });
+                segs.Add(new Seg { A = VenousChannel.Branches[0].P[0], B = ArterialChannel.Branches[0].P[0], Width = 3.4f, Depth = 3.2f, Kind = FluidVenous, Region = -1 });
 
-            for (int k = 0; k < n; k++) { Height[k] = pre[k]; FluidKind[k] = 0; Groove[k] = 0f; FluidLevel[k] = pre[k]; }
+            for (int k = 0; k < n; k++) { Uncut[k] = pre[k]; Height[k] = pre[k]; FluidKind[k] = 0; Groove[k] = 0f; FluidLevel[k] = pre[k]; }
             var depthAt = new float[n];
             foreach (var s in segs)
             {
@@ -499,6 +566,8 @@ namespace CellView
                             if (g > Groove[idx] || FluidKind[idx] == 0) FluidKind[idx] = s.Kind;
                         }
                         if (g > Groove[idx]) Groove[idx] = g;
+                        if ((s.Kind == FluidArterial || s.Kind == FluidVenous) && g > TrunkGroove[idx]) TrunkGroove[idx] = g;
+                        if (s.Region >= 0 && g > CapGroove[idx]) { CapGroove[idx] = g; CapRegion[idx] = s.Region; }
                     }
             }
             // pockets: gut lumen and interface pockets
@@ -554,7 +623,28 @@ namespace CellView
             return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
         }
 
-        public float HeightAt(float x, float z) => Sample(Height, x, z);
+        public float HeightAt(float x, float z) => Growing ? SampleFlat(Height, 0f, x, z) : Sample(Height, x, z);
+
+        // Sample with unformed organs pulled towards a floor level (embryo growth), as the shader does per vertex.
+        /// <summary>Plain tissue height (no organ, no channel) at a world point.</summary>
+        public float PlainAt(float x, float z) => Sample(Plain, x, z);
+
+        /// <summary>Field value at vertex k after embryo flattening: channels fill to Uncut, then unformed organs sink to Plain.</summary>
+        float Flat(float[] f, int k, float below)
+        {
+            float v = Mathf.Lerp(f[k], Uncut[k] - below, ChannelFlatAt(k));
+            return Mathf.Lerp(v, Plain[k] - below, OrganFlatAt(k));
+        }
+
+        float SampleFlat(float[] f, float below, float x, float z)
+        {
+            float gx = (x - GridMin.x) / GridStep, gz = (z - GridMin.y) / GridStep;
+            gx = Mathf.Clamp(gx, 0f, GridW - 1.001f); gz = Mathf.Clamp(gz, 0f, GridH - 1.001f);
+            int i = (int)gx, j = (int)gz; float u = gx - i, v = gz - j;
+            int k = j * GridW + i;
+            float a = Flat(f, k, below), b = Flat(f, k + 1, below), c = Flat(f, k + GridW, below), d = Flat(f, k + GridW + 1, below);
+            return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
+        }
 
         /// <summary>Fluid kind of the nearest grid cell (0 = dry ground).</summary>
         public byte FluidKindAt(float x, float z)
@@ -564,7 +654,9 @@ namespace CellView
         }
 
         /// <summary>Fluid surface height where there is fluid, else the terrain height.</summary>
-        public float FluidAt(float x, float z) => Mathf.Max(Sample(FluidLevel, x, z), Sample(Height, x, z));
+        public float FluidAt(float x, float z) => Growing
+            ? Mathf.Max(SampleFlat(FluidLevel, FlatFluidBelow, x, z), SampleFlat(Height, 0f, x, z))
+            : Mathf.Max(Sample(FluidLevel, x, z), Sample(Height, x, z));
 
         /// <summary>Organ weights at a point (for colouring), into w (length Regions.Length). Returns the sum.</summary>
         public float RegionWeights(Vector2 p, float[] w)

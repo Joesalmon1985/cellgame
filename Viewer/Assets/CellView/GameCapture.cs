@@ -24,6 +24,8 @@ namespace CellView
             if (captureDir != null) StartCoroutine(CaptureRun(captureDir));
         }
 
+        int CountFormed() { int c = 0; foreach (var f in App.Layout.Formed) if (f >= 0.99f) c++; return c; }
+
         static IEnumerator Frames(int n) { for (int i = 0; i < n; i++) yield return null; }
 
         IEnumerator Shot(string dir, string name, StringBuilder log, StringBuilder fails)
@@ -65,8 +67,18 @@ namespace CellView
             // 2 gestation HUD: Guardian seed 1, grown flat out to day 4, then x4 with the heart selected
             NewGame(GameMode.Guardian, 1);
             h = App.Host; h.Paused = true;
+            // embryo growth (Growth.cs): the speck at conception, then as the cells multiply and the organs form
+            foreach (int at in new[] { 0, 120, 480, 1440, 2 * Budget.TicksPerDay })
+            {
+                if (at > h.Tick) App.AdvanceTicks(at - (int)h.Tick);
+                yield return Frames(150);
+                yield return Shot(dir, "02g_growth_t" + at.ToString("0000", inv), log, fails);
+                log.AppendLine(string.Format(inv, "  growth: live {0}, size {1:0.000}, view {2:0.00}, reach {3}, formed organs {4}/{5}, vessels unformed {6:0.00}",
+                    h.W.Live, App.Growth.Size, App.Growth.View, App.Layout.GrowReach == float.MaxValue ? "whole body" : App.Layout.GrowReach.ToString("0.0", inv),
+                    CountFormed(), App.Layout.Formed.Length, App.Layout.VesselUnformed));
+            }
             var sw = Stopwatch.StartNew();
-            App.AdvanceTicks(4 * Budget.TicksPerDay + 600);
+            App.AdvanceTicks(4 * Budget.TicksPerDay + 600 - (int)h.Tick);
             sw.Stop();
             log.AppendLine(string.Format(inv, "gestation flat out (viewer AdvanceTicks, no rendering): {0} ticks in {1:0.0} s = {2:0} ticks/s, live {3}", h.Tick, sw.Elapsed.TotalSeconds, h.Tick / sw.Elapsed.TotalSeconds, h.W.Live));
             int heart = h.W.LocalOfCompSafe(Budget.CHeart);

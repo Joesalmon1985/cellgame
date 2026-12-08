@@ -23,6 +23,7 @@ namespace CellView
             FleshMat.SetFloat("_Wet", 0.55f); FleshMat.SetFloat("_Emit", 0.9f); FleshMat.SetFloat("_Wave", 0f); FleshMat.SetFloat("_Veins", 1f);
             FluidMat = Looks.MakeMaterial("CellView/Flesh", "CellView fluid");
             FluidMat.SetFloat("_Wet", 1.2f); FluidMat.SetFloat("_Emit", 0.8f); FluidMat.SetFloat("_Wave", 0.12f); FluidMat.SetFloat("_Veins", 0f);
+            FluidMat.SetFloat("_FlatOnly", 1f);   // the fluid only follows embryo flattening, not the living-landscape conditions
             Terrain = BuildTerrain(L);
             Fluid = BuildFluid(L);
         }
@@ -32,6 +33,9 @@ namespace CellView
             int w = L.GridW, h = L.GridH, n = w * h;
             var verts = new Vector3[n]; var cols = new Color[n];
             var reg1 = new Vector2[n]; var reg2 = new Vector2[n];   // (region local index, weight) of the two strongest regions: living-landscape condition
+            var reg5 = new Vector2[n];                              // (plain tissue height, uncut ground height): what embryo flattening sinks / fills to
+            var reg4 = new Vector2[n];                              // (capillary loop organ, its strength): the loop forms with that organ
+            var reg3 = new Vector2[n];                              // (trunk channel strength, outside the body 0..1): embryo growth and background blend
             var weights = new float[L.Regions.Length];
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++)
@@ -60,6 +64,9 @@ namespace CellView
                     float q = L.BodyQ(p, out _);
                     c = Color.Lerp(c, Void, Mathf.SmoothStep(0f, 1f, (q - 1.02f) / 0.2f));
                     float edge = Mathf.Min(Mathf.Min(i, w - 1 - i), Mathf.Min(j, h - 1 - j)) / 12f;
+                    reg4[k] = new Vector2(L.CapRegion[k], L.CapGroove[k]);
+                    reg5[k] = new Vector2(L.Plain[k], L.Uncut[k]);
+                    reg3[k] = new Vector2(L.TrunkGroove[k], Mathf.Max(Mathf.SmoothStep(0f, 1f, (q - 1.02f) / 0.2f), 1f - Mathf.Clamp01(edge)));
                     if (edge < 1f) { c = Color.Lerp(Void, c, edge); verts[k].y -= (1f - edge) * 6f; reg1[k].y *= edge; reg2[k].y *= edge; }
                     // groove walls darker and redder
                     float g = L.Groove[k];
@@ -85,7 +92,7 @@ namespace CellView
                 }
             var mesh = new Mesh { name = "CellView terrain", indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
             mesh.vertices = verts; mesh.colors = cols; mesh.triangles = idx;
-            mesh.SetUVs(0, reg1); mesh.SetUVs(1, reg2);
+            mesh.SetUVs(0, reg1); mesh.SetUVs(1, reg2); mesh.SetUVs(2, reg3); mesh.SetUVs(3, reg4); mesh.SetUVs(4, reg5);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
         }
@@ -109,6 +116,7 @@ namespace CellView
             var map = new int[w * h];
             for (int k = 0; k < map.Length; k++) map[k] = -1;
             var verts = new List<Vector3>(); var cols = new List<Color>(); var idx = new List<int>();
+            var uv1 = new List<Vector2>(); var uv2 = new List<Vector2>(); var uv3 = new List<Vector2>(); var uv4 = new List<Vector2>(); var uv5 = new List<Vector2>();   // the organ regions under the fluid: it sinks with them while they are unformed
             int V(int i, int j, byte kindHint)
             {
                 int k = j * w + i;
@@ -121,6 +129,7 @@ namespace CellView
                 var c = FluidColor(kind);
                 float f = 0.85f + 0.3f * Noise.Fbm(p.x * 0.12f, p.y * 0.12f, L.Seed + 41U, 2);
                 cols.Add(new Color(c.r * f, c.g * f, c.b * f, c.a));
+                uv1.Add(L.Reg1[k]); uv2.Add(L.Reg2[k]); uv3.Add(new Vector2(L.TrunkGroove[k], 0f)); uv4.Add(new Vector2(L.CapRegion[k], L.CapGroove[k])); uv5.Add(new Vector2(L.Plain[k] - WorldLayout.FlatFluidBelow, L.Uncut[k] - WorldLayout.FlatFluidBelow));
                 return map[k];
             }
             for (int j = 0; j < h - 1; j++)
@@ -135,6 +144,7 @@ namespace CellView
                 }
             var mesh = new Mesh { name = "CellView fluid", indexFormat = IndexFormat.UInt32, hideFlags = HideFlags.DontSave };
             mesh.SetVertices(verts); mesh.SetColors(cols); mesh.SetTriangles(idx, 0);
+            mesh.SetUVs(0, uv1); mesh.SetUVs(1, uv2); mesh.SetUVs(2, uv3); mesh.SetUVs(3, uv4); mesh.SetUVs(4, uv5);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
         }

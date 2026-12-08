@@ -174,6 +174,8 @@ namespace CellView
         public int Culled, FaceSkipped;
         /// <summary>World size of a Size-1 creature relative to the kit's unit (cosmetic: readable against the landscape).</summary>
         public float CreatureScale = 1.4f;
+        /// <summary>Embryo growth size boost (EmbryoGrowth.Boost: 1 / body size during gestation, else 1).</summary>
+        public float Boost = 1f;
         public int SelectedSlot = -1;
         public ICreatureOverlay Overlay;
 
@@ -212,7 +214,7 @@ namespace CellView
         public void Rebind(World w) { W = w; SelectedSlot = -1; }
 
         public NeedLevels LevelsOf(int type) => type >= 0 && type < levels.Length ? levels[type] : default;
-        public float HeightOf(int type) => (type >= 0 && type < Rows.Length ? Infos[type].Height * Rows[type].Size : 1f) * CreatureScale;
+        public float HeightOf(int type) => (type >= 0 && type < Rows.Length ? Infos[type].Height * Rows[type].Size : 1f) * CreatureScale * Boost;
 
         // ---- frame assembly ----
         public void BeginFrame()
@@ -336,7 +338,7 @@ namespace CellView
                 look.P4 = new Vector4(p.WorkStrength(s), p.BudDir[s].x, p.BudDir[s].y, p.Generous[s]);   // w: CreaturePopulation.Generous (-1 none)
                 if (overlay) look.Overlay = Overlay.ColorFor(w, s);
                 if (pattern != null) look.P2.w = pattern.PatternFor(w, s);   // lineage skin pattern (World.CLineage)
-                float sz = Rows[drawType].Size * scale * CreatureScale;
+                float sz = Rows[drawType].Size * scale * CreatureScale * Boost;
                 var pos = p.Pos[s];
                 var rot = Quaternion.Euler(p.Pitch[s], p.Yaw[s], 0f);
                 var m = Matrix4x4.TRS(pos, rot, new Vector3(sz, sz, sz));
@@ -346,7 +348,7 @@ namespace CellView
                 if (oldType >= 0)
                 {
                     var ol = look; ol.P2.y = oldDissolve;
-                    float so = Rows[oldType].Size * scale * CreatureScale;
+                    float so = Rows[oldType].Size * scale * CreatureScale * Boost;
                     Add(oldType, lod, Matrix4x4.TRS(pos, rot, new Vector3(so, so, so)), ol);
                 }
                 living++;
@@ -364,7 +366,7 @@ namespace CellView
                 if (c.Type < 0 || c.Type >= Rows.Length || types[c.Type] == null) continue;
                 var row = Rows[c.Type];
                 DeathLook(c.Cause, c.Plug, age, (float)row.Gait, ref dead, out float sink, out float roll);
-                float sz = row.Size * Mathf.Max(0.3f, c.Scale) * CreatureScale;
+                float sz = row.Size * Mathf.Max(0.3f, c.Scale) * CreatureScale * Boost;
                 var pos = c.Pos; pos.y -= sink * sz;
                 var sc = c.Plug ? new Vector3(sz * 1.25f, sz * 0.4f, sz * 1.25f) : new Vector3(sz, sz, sz);
                 Add(c.Type, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0f, c.Yaw, roll), sc), dead);

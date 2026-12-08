@@ -101,3 +101,4 @@ Seen, not fixed:
 - 8 Dec: balance pass (4a2eea3): water condition by same-hour daily comparison, injury excludes wear, Smite halves an infection, DeathKind distinguishes natural, old-age and premature deaths.
 - 8 Dec: merged both agent branches (7bfc18c) and integrated FX hooks, `L2-birth` preset, readable action labels, itemised score and wear-free Wellbeing (29eaef3).
 - 8 Dec: hand play of the built exe; water condition fix and stage chip fix; viewer-check -Build passed again (566 s, EditMode 54/54, GAME CAPTURE PASS).
+- 8 Dec: owner asked for the start to build up slowly: embryo growth from a speck (`GAME_UI.md`, Embryo growth). Viewer only, no kernel change. viewer-check -Build passed (611 s, EditMode 58/58 including 4 new GrowthTests, GAME CAPTURE PASS with five new growth frames, checked by eye). Hand-checked in the built exe at the start and at x60/max speed up to day 9. Not hand-checked: a save loaded mid-gestation.

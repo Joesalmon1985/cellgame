@@ -116,6 +116,17 @@ How a power meets a target:
 | U | organ faces (H in the experiment view) |
 | L | names |
 
+## Embryo growth (`Growth.cs`, owner request 8 Dec: "grow from a speck")
+
+During gestation the body is drawn as it really is so far. Everything here is cosmetic and read-only on the kernel; after birth, and in worlds with no womb, it is all off and the adult game is unchanged.
+
+- **Size.** s = sqrt(live cells / adult design count), from 0.05 to 1. It never shrinks in the womb.
+- **The speck.** Only a disc around the founding cells exists. The disc holds 75 % of the cells and widens with s until it passes the whole outline. Beyond it, the flesh melts into the background and organ faces are hidden. A few early wandering cells can lie outside it.
+- **Camera.** The drawn world is scaled through the camera's view matrix, so the disc is drawn at 0.4 + 0.6 s of the adult body's radius. The camera starts close on the speck and widens as it grows. Creatures are drawn 1 / s larger. Picking and screen positions stay exact.
+- **Organs.** An organ forms as its residents reach 60 % of its design count. Until then it is flat plain tissue with no pattern, glow, face or capillary loop. Embryo regions (placenta, germ layers) are formed from the start.
+- **Vessels.** The trunk channels and their regions form as red cells reach 80; gestation blood levels off near 90. Until then the channels are filled in, and the vessel lining cells show where they will run.
+- **Tests.** `GrowthTests` (4 EditMode tests): the adult world is drawn unchanged, conception is a speck, growth never goes back, and after birth everything is full size.
+
 ## Checks that were run
 
 - **EditMode tests (Unity 6, `viewer-check.ps1`).** 46 of 46 pass. 9 of them are new, in `Tests/GameHostTests.cs`:
@@ -145,6 +156,7 @@ This is a windowed player run, because batchmode cannot draw IMGUI. It scripts a
 |---|---|
 | 01_menu.png | main menu with version line |
 | 02_help.png | two-column controls overlay |
+| 02g_growth_t0000..t2880.png | embryo growth, Guardian seed 1 at ticks 0, 120, 480, 1440 and 2880: the speck, the widening disc, organs forming; `game_capture.txt` logs live cells, size, view, reach and formed organs for each |
 | 03_gestation_hud.png | Guardian seed 1 in gestation, stage card, HUD |
 | 04_adult_hud.png | adult-crisis save loaded at day 290 (age 25), about 1,460 creatures |
 | 05_pause_menu.png | pause menu (Esc) |

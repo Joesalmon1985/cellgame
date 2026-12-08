@@ -92,6 +92,8 @@ namespace CellView
 
         /// <summary>Body height and foot offset per type (set by ViewerApp from the creature meshes); defaults 1 and 0.</summary>
         public float[] BodyHeight, FootOffset;
+        /// <summary>Embryo growth size boost (EmbryoGrowth.Boost), applied to body height and foot offset.</summary>
+        public float Boost = 1f;
 
         public readonly Corpse[] Corpses = new Corpse[1024];
         int corpseHead;
@@ -169,8 +171,8 @@ namespace CellView
             foreach (var r in layout.Regions) compLocal[r.CompId] = r.Local;
         }
 
-        float HeightOf(int t) => BodyHeight != null && t >= 0 && t < BodyHeight.Length ? BodyHeight[t] : 1f;
-        float FootOf(int t) => FootOffset != null && t >= 0 && t < FootOffset.Length ? FootOffset[t] : 0f;
+        float HeightOf(int t) => (BodyHeight != null && t >= 0 && t < BodyHeight.Length ? BodyHeight[t] : 1f) * Boost;
+        float FootOf(int t) => (FootOffset != null && t >= 0 && t < FootOffset.Length ? FootOffset[t] : 0f) * Boost;
 
         /// <summary>Progress 0..1 of the slot's current action animation, or -1 if none is running.</summary>
         public float ActProgress(int s)

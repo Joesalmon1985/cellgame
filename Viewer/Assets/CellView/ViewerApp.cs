@@ -22,6 +22,8 @@ namespace CellView
         public Terms Terms { get; } = new Terms();
         public Selection Selection { get; } = new Selection();
         public LivingLandscape Living { get; private set; }
+        /// <summary>Embryo growth: the body drawn as a speck that grows with its cells during gestation (Growth.cs).</summary>
+        public EmbryoGrowth Growth { get; private set; }
         public CreatureOverlay Overlay { get; private set; }
         public Charts Charts { get; private set; }
         public Chronicle Chron => Host.Chron;
@@ -37,6 +39,7 @@ namespace CellView
         public const uint LayoutSeed = 1;
 
         readonly CommandBuffer cb = new CommandBuffer { name = "CellView" };
+        static readonly int BgId = Shader.PropertyToID("_CV_Bg"), GrowId = Shader.PropertyToID("_CV_Grow");
         Camera attached;
         readonly Stopwatch sw = new Stopwatch();
 
@@ -55,6 +58,7 @@ namespace CellView
             app.Layout = new WorldLayout(w.Comps, w.Reg, LayoutSeed);
             app.Land = new Landscape(app.Layout);
             app.Living = new LivingLandscape(app.Layout);
+            app.Growth = new EmbryoGrowth(app.Layout);
             app.Charts = new Charts();
             app.Routes = new RouteGraph(app.Layout);
             app.Renderer = new CreatureRenderer(w);
@@ -63,8 +67,9 @@ namespace CellView
             app.Renderer.Overlay = app.Overlay;
             app.View = new ObserverCamera(app.Layout.Bounds);
             app.Pop.Sync();
-            app.Renderer.Fill(app.Pop, app.View.Eye);
             app.Living.Snap(app.Chron);
+            app.Grow(0f);
+            app.Renderer.Fill(app.Pop, app.View.Eye);
             app.Living.Update(app.Chron, 0f, false);
             return app;
         }
@@ -97,8 +102,10 @@ namespace CellView
             Renderer.Overlay = Overlay;
             Selection.Clear(); SelectedRegion = -1; RegionLines.Clear();
             Pop.Sync();
-            Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
             Living.Snap(Chron);
+            Growth.Reset();
+            Grow(0f);
+            Renderer.Fill(Pop, View.Eye, View.Forward, Growth.Active ? 0f : View.FieldOfView);   // F: culls what is off screen
             Living.Update(Chron, 0f, false);
             RefreshPanel();
         }
@@ -142,15 +149,23 @@ namespace CellView
             UpdateVisuals(dt, tps);
         }
 
+        /// <summary>Embryo growth for this frame: body scale, organ formation, creature size boost (cosmetic).</summary>
+        void Grow(float dt)
+        {
+            Growth.Update(Host.W, Chron, Living.Organs, Pop, dt);
+            Renderer.Boost = Growth.Boost; Pop.Boost = Growth.Boost;
+        }
+
         /// <summary>Visual update only (cosmetic motion and instance buffers) for a given frame time and playback speed.</summary>
         public void UpdateVisuals(float dt, float ticksPerSecond)
         {
             sw.Restart();
+            Grow(dt);
             Pop.Animate(dt, ticksPerSecond);
             if (Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
                 View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
             Renderer.SelectedSlot = Selection.Has && !Selection.Dead ? Selection.Slot : -1;
-            Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
+            Renderer.Fill(Pop, View.Eye, View.Forward, Growth.Active ? 0f : View.FieldOfView);   // F: culls what is off screen (not while the world is drawn scaled)
             Living.Update(Chron, dt, ticksPerSecond > 0f);
             sw.Stop();
             LastVisualMs = sw.Elapsed.TotalMilliseconds;
@@ -245,6 +260,10 @@ namespace CellView
         {
             AttachTo(cam);
             View.Apply(cam, Layout);
+            Growth.ApplyTo(cam);
+            var bg = cam.backgroundColor;
+            Shader.SetGlobalVector(BgId, new Vector4(bg.r, bg.g, bg.b, 1f));   // the ground outside the body melts into the background
+            Shader.SetGlobalVector(GrowId, Growth.ShaderGrow);                  // and so does the body not grown yet
             cb.Clear();
             Land.Draw(cb);
             Living.Draw(cb);
