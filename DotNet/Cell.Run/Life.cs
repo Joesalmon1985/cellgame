@@ -49,6 +49,7 @@ namespace Cell.Run
             }
             // LC21 somatic mutation (Life world, mutation-enabled mode): from conception, every division of an adult-tissue cell has
             // a chance (permille) of a daughter mutation in its growth-inhibition sensitivity (crowd_sense, step up to 100 permille).
+            if (o.ContainsKey("wear-odds")) w.WearOddsTicks = Program.OptI(o, "wear-odds", Budget.LifeWearOddsTicks);   // LC21 ageing rate (timescale)
             int somatic = Program.OptI(o, "somatic", 0);
             if (somatic > 0 && evo == "none" && loadPath.Length == 0)
             {

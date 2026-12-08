@@ -10,7 +10,7 @@ namespace Cell.Tests
     /// by Divide, Differentiate or the labelled fixture builder at tick 0; no Cell.Sim fixture contains a clamp.</summary>
     public class StaticTests
     {
-        static readonly string[] NamedInterfaces = { "Air", "GutLumen", "Urine", "BodySurface", "Maternal" };
+        static readonly string[] NamedInterfaces = { "Air", "GutLumen", "Urine", "BodySurface", "Maternal", "Divine" };
 
         [Test]
         public void EveryRecipeBalancesMatterUnits()
@@ -30,7 +30,7 @@ namespace Cell.Tests
         public void InterfaceEnumIsTheNamedSetPlusLabelledTestInterfaces()
         {
             var names = System.Enum.GetNames(typeof(Iface)).OrderBy(n => n).ToArray();
-            CollectionAssert.AreEquivalent(new[] { "None", "Air", "GutLumen", "Urine", "BodySurface", "Maternal", "TestDish", "Clamp" }, names);
+            CollectionAssert.AreEquivalent(new[] { "None", "Air", "GutLumen", "Urine", "BodySurface", "Maternal", "TestDish", "Clamp", "Divine" }, names);
         }
 
         [Test]

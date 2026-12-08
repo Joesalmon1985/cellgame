@@ -339,6 +339,22 @@ namespace Cell.Sim
 
                 // one active action: the first rule whose condition holds and whose cost can be paid
                 var rules = tRules[t];
+                // G3 possession: an ordered rule of the cell's own type is tried first, without its trigger conditions (the
+                // cell's own decision) but with every check of Act (ATP, stock, niche, space); refused, the cell acts autonomously
+                bool ordered = false;
+                if (i == PossessedCell && PossessOrder >= 0)
+                {
+                    PossessResult = PossessNotOwnRule;
+                    for (int r = 0; r < rules.Length; r++)
+                    {
+                        if (rules[r].Id != PossessOrder) continue;
+                        if (Act(i, t, p, ref rules[r])) { ordered = true; PossessResult = PossessAccepted; if (Obs != null) Obs.Acted(i, rules[r].Id, rules[r].Fn, Tick); }
+                        else PossessResult = PossessRefused;
+                        break;
+                    }
+                    PossessOrder = -1;
+                }
+                if (!ordered)
                 for (int r = 0; r < rules.Length; r++)
                 {
                     if (!Holds(i, p, ref rules[r])) continue;
@@ -375,7 +391,7 @@ namespace Cell.Sim
                     // LC21 ageing: a share of every injury to the cell stays, and wear arrives in random steps (on average one
                     // per LifeWearOddsTicks); damage never recovers below the wear, so a worn cell dies of a smaller stress
                     CWear[i] += dmg * Budget.LifeWearFromDamagePermille / 1000;
-                    if (AgeRng.NextInt(Budget.LifeWearOddsTicks) == 0) CWear[i] += Budget.LifeWearStep;
+                    if (AgeRng.NextInt(WearOddsTicks) == 0) CWear[i] += Budget.LifeWearStep;
                     if (CDamage[i] < CWear[i]) CDamage[i] = CWear[i];
                 }
 

@@ -85,6 +85,40 @@ namespace Cell.Sim
                 for (int r = 0; r < tRules[t].Length; r++) tRules[t][r].Spec = cfg.SpecialistRules.Contains(tRules[t][r].Id);
         }
 
+        /// <summary>G2 (Life checkpoints): the evolution configuration and state, so a game with somatic evolution saves and loads.</summary>
+        internal void WriteEvo(System.IO.BinaryWriter b)
+        {
+            b.Write(Evo != null);
+            if (Evo == null) return;
+            b.Write((int)Evo.Mode); b.Write(Evo.MutPermille); b.Write(Evo.MutStep); b.Write(Evo.Seed);
+            void Set(SortedSet<int> x) { b.Write(x.Count); foreach (var v in x) b.Write(v); }
+            Set(Evo.SpecialistRules); Set(Evo.MutableTypes); Set(Evo.MutableGenes);
+            if (!EvoOn) return;
+            b.Write(evoRng.S0); b.Write(evoRng.S1); b.Write(evoRng.S2); b.Write(evoRng.S3);
+            W(b, CLineage); W(b, CClone); W(b, CGene); W(b, LinBirths); W(b, LinSpecDone); W(b, LinSpecSkipped); W(b, LinDeaths);
+            b.Write(Clones.Count);
+            foreach (var c in Clones) { b.Write(c.Id); b.Write(c.Parent); b.Write(c.Lineage); b.Write(c.BornTick); b.Write(c.FounderType); W(b, c.Genes); }
+        }
+
+        internal void ReadEvo(System.IO.BinaryReader b)
+        {
+            if (!b.ReadBoolean()) return;
+            var cfg = new EvoConfig { Mode = (EvoMode)b.ReadInt32(), MutPermille = b.ReadInt32(), MutStep = b.ReadInt32(), Seed = b.ReadUInt64() };
+            void Set(SortedSet<int> x) { int n = b.ReadInt32(); for (int k = 0; k < n; k++) x.Add(b.ReadInt32()); }
+            Set(cfg.SpecialistRules); Set(cfg.MutableTypes); Set(cfg.MutableGenes);
+            int tick = Tick; Tick = 0; EnableEvo(cfg); Tick = tick;
+            if (!EvoOn) return;
+            evoRng.S0 = b.ReadUInt64(); evoRng.S1 = b.ReadUInt64(); evoRng.S2 = b.ReadUInt64(); evoRng.S3 = b.ReadUInt64();
+            R(b, CLineage); R(b, CClone); R(b, CGene); R(b, LinBirths); R(b, LinSpecDone); R(b, LinSpecSkipped); R(b, LinDeaths);
+            Clones.Clear();
+            int nc = b.ReadInt32();
+            for (int k = 0; k < nc; k++)
+            {
+                var c = new Clone { Id = b.ReadInt32(), Parent = b.ReadInt32(), Lineage = b.ReadInt32(), BornTick = b.ReadInt32(), FounderType = b.ReadInt32(), Genes = new int[Gene.Count] };
+                R(b, c.Genes); Clones.Add(c);
+            }
+        }
+
         static int Bound(int v, int lo, int hi) => v < lo ? lo : v > hi ? hi : v;
         static int[] Ref() { var g = new int[Gene.Count]; for (int k = 0; k < g.Length; k++) g[k] = 1000; return g; }
 

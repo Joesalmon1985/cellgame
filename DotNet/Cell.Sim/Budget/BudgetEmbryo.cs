@@ -100,10 +100,8 @@ namespace Cell.Sim
         /// this. The cord delivers about 11,000 to 14,000 there (adult marrow: about 32,000), so in the womb red cells are made when
         /// delivery falls short; once the cord is cut, the lungs and red cells must take over and the shortfall drives production.</summary>
         public const int LifeRedO2Conc = 14000;
-        /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
-        /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
         /// <summary>LC21 ageing (Life world). Every living cell gains LifeWearStep of irreversible wear with chance 1 in
-        /// LifeWearOddsTicks per tick (on average one step per 250 days; ten steps reach Budget.DamageMax), plus
+        /// World.WearOddsTicks per tick (default LifeWearOddsTicks, one step per 250 days; the game campaign sets its own rate, MVP.md G1; ten steps reach Budget.DamageMax), plus
         /// LifeWearFromDamagePermille of every damage it takes. Damage never recovers below the wear; wear alone at DamageMax is
         /// death by Age. Daughters inherit the parent's wear; at LifeSenescentWear a cell no longer divides or buds. No death age
         /// is set anywhere: when a cell dies depends on chance, on the stresses it met and on its lineage.</summary>
@@ -123,6 +121,8 @@ namespace Cell.Sim
         public const int LifeDietPermille = 1000;
         /// <summary>LC19: the adult challenge day of S10-S15 (the body reached its design cells and bodies by about day 45).</summary>
         public const int LifeChallengeDay = 200;
+        /// <summary>LC17 (S09 birth): gestation length in days. Organs are complete by about day 12 and the fetus is stable to day 60
+        /// (LC16); birth on day 40 leaves the juveniles time to mature. Scenario timing, not a biological rule.</summary>
         public const int LifeBirthDay = 40;
         /// <summary>LC17 (Life world): fat-cell Fed level of the Insulin signal in fat tissue. Measured (adult fixture, S01): fat tissue
         /// insulin peaks at 330-430 after meals and falls to 10-40 between them, so the adult Fed level (FuelInsulinFed, 500) is never

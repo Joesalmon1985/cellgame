@@ -1,0 +1,104 @@
+using System.Collections.Generic;
+
+namespace Cell.Sim.Game
+{
+    /// <summary>Guardian: the campaign with limited, rechargeable power. Sandbox: free powers. Observer: no intervention.</summary>
+    public enum GameMode : byte { Guardian = 0, Sandbox = 1, Observer = 2 }
+
+    /// <summary>Player commands (G2). Possess takes a creature; Order gives it one action; Release lets it go.</summary>
+    public enum Power : byte { Nourish = 0, Hydrate = 1, Oxygenate = 2, Heal = 3, Cleanse = 4, Energise = 5, Inspire = 6, Smite = 7, Bless = 8, Possess = 9, Order = 10, Release = 11 }
+
+    public enum CmdStatus : byte { Pending = 0, Done = 1, Rejected = 2 }
+
+    /// <summary>One player command. The session sets Tick (applied before that tick's step), Cost, Status and Result.</summary>
+    public sealed class Command
+    {
+        public Power Power;
+        /// <summary>Target compartment id (an organ), or -1.</summary>
+        public int Comp = -1;
+        /// <summary>Target cell slot, or -1. CellBorn is the cell's born tick when it was picked (identity check: slots are reused).</summary>
+        public int Cell = -1, CellBorn = int.MinValue;
+        /// <summary>Substance (Nourish), signal channel (Inspire), gene (Bless), rule id (Order); 1 = pathogens for Smite on a compartment.</summary>
+        public int Param;
+        /// <summary>Bless: the new gene value.</summary>
+        public int Value;
+        public int Tick = -1;
+        public int Cost;
+        public CmdStatus Status;
+        public string Result = "";
+
+        public Command Clone() => new Command { Power = Power, Comp = Comp, Cell = Cell, CellBorn = CellBorn, Param = Param, Value = Value, Tick = Tick };
+        public override string ToString() => $"t{Tick} {Power} comp {Comp} cell {Cell} p {Param} v {Value}: {Status} cost {Cost} {Result}";
+    }
+
+    /// <summary>What a command would do now: validity, cost and a short description (shown before the player casts it).</summary>
+    public struct Preview
+    {
+        public bool Valid; public int Cost; public string Reason, Effect;
+    }
+
+    public enum Stage : byte { Genesis = 0, Independence = 1, Growth = 2, Prosperity = 3, Adversity = 4, Decline = 5 }
+
+    public enum AlertLevel : byte { Info = 0, Warning = 1, Critical = 2 }
+
+    public sealed class Alert
+    {
+        public int Tick; public AlertLevel Level; public string Key, Text;
+        /// <summary>True when the viewer should slow down or pause for it (an opportunity to intervene).</summary>
+        public bool Pause;
+        public override string ToString() => $"t{Tick} [{Level}] {Text}";
+    }
+
+    /// <summary>The session's settings. Everything that shapes the run is here, so a save stores it and rebuilds the same run.</summary>
+    public sealed class GameConfig
+    {
+        public GameMode Mode = GameMode.Guardian;
+        public ulong Seed = 1;
+        /// <summary>LC21 ageing rate (G1 campaign timescale).</summary>
+        public int WearOddsTicks = GameTime.CampaignWearOddsTicks;
+        /// <summary>Somatic mutation per division, permille (0 = off); the gene is crowd_sense, as `cell-run life --somatic`.</summary>
+        public int SomaticPermille = GameTime.CampaignSomaticPermille;
+        /// <summary>Challenges on (Guardian and Sandbox) or off.</summary>
+        public bool Challenges = true;
+        public int MaxPowerMilli = 100000, StartPowerMilli = 100000;
+        /// <summary>Power regained per simulated day (milli-power). 10 days are one campaign year.</summary>
+        public int RechargeMilliPerDay = 4000;
+        public int PossessCost = 5, OrderCost = 1;
+
+        public void Write(System.IO.BinaryWriter b)
+        {
+            b.Write((byte)Mode); b.Write(Seed); b.Write(WearOddsTicks); b.Write(SomaticPermille); b.Write(Challenges);
+            b.Write(MaxPowerMilli); b.Write(StartPowerMilli); b.Write(RechargeMilliPerDay); b.Write(PossessCost); b.Write(OrderCost);
+        }
+        public static GameConfig Read(System.IO.BinaryReader b) => new GameConfig
+        {
+            Mode = (GameMode)b.ReadByte(), Seed = b.ReadUInt64(), WearOddsTicks = b.ReadInt32(), SomaticPermille = b.ReadInt32(), Challenges = b.ReadBoolean(),
+            MaxPowerMilli = b.ReadInt32(), StartPowerMilli = b.ReadInt32(), RechargeMilliPerDay = b.ReadInt32(), PossessCost = b.ReadInt32(), OrderCost = b.ReadInt32(),
+        };
+    }
+
+    /// <summary>G1 campaign timescale: one life-year is 10 simulated days (MVP.md). Biology is unchanged; only the calendar
+    /// label and the ageing rate (wear) belong to the campaign.</summary>
+    public static class GameTime
+    {
+        public const int YearDays = 10;
+        public const int TicksPerYear = YearDays * Budget.TicksPerDay;
+        public const int TargetYears = 80;
+        /// <summary>Set by the LC21 sweep (MVP.md, G1).</summary>
+        public const int CampaignWearOddsTicks = 216000;
+        public const int CampaignSomaticPermille = 0;
+        /// <summary>Reference timescale: one year is 365 days, so wear is 36.5 times slower than in the campaign.</summary>
+        public const int ReferenceWearOddsTicks = CampaignWearOddsTicks * 73 / 2;
+
+        public static int BirthTick => Scenarios.LifePlan.BirthTick;
+        /// <summary>Age since birth in whole ticks (negative before birth).</summary>
+        public static int AgeTicks(World w) => w.Tick - BirthTick;
+        /// <summary>Age in tenths of a year (integer).</summary>
+        public static int AgeTenths(World w) => (int)((long)AgeTicks(w) * 10 / TicksPerYear);
+        public static string AgeText(World w)
+        {
+            if (w.Tick < BirthTick) return "gestation day " + (w.Tick / Budget.TicksPerDay);
+            int t = AgeTenths(w); return (t / 10) + "." + (t % 10) + " years";
+        }
+    }
+}

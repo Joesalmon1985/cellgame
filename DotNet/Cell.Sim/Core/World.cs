@@ -18,6 +18,8 @@ namespace Cell.Sim
         public Rng Rng;
         /// <summary>LC21 ageing (Life world only): irreversible wear per cell (a floor under CDamage) and its own generator.</summary>
         public int[] CWear; public Rng AgeRng;
+        /// <summary>LC21: mean ticks between random wear steps (the ageing rate; set by the timescale, Budget.LifeWearOddsTicks by default).</summary>
+        public int WearOddsTicks = Budget.LifeWearOddsTicks;
 
         // ---- compartments ----
         public readonly CompartmentDef[] Comps;   // local index -> def (sorted by id)
@@ -183,6 +185,13 @@ namespace Cell.Sim
             return amount;
         }
 
+        /// <summary>G2: matter enters a cell slot directly through a named interface (a miracle delivered to one cell).</summary>
+        public void ExternalInToCell(Iface iface, int cell, int slot, int amount)
+        {
+            if (amount < 0 || slot == S.ATP || slot >= S.Count || iface == Iface.None || CAlive[cell] == 0) throw new ArgumentException("bad external inflow to a cell");
+            Inv[cell * CS + slot] += amount; Ledger.Ext[(int)iface * S.Count + slot] += amount;
+        }
+
         // ---------------- cell slots: allocation only via fixture spawn, Divide and Differentiate ----------------
         int AllocCell(int type, int pool)
         {
@@ -283,7 +292,7 @@ namespace Cell.Sim
             for (int s = 0; s < PS; s++) c.MatterResidual[s] = stock[s] - (Ledger.Stock0[s] + Ledger.ExtNet(s) + Ledger.RecipeNet[s]);
             long mass = 0; for (int s = 0; s < S.Count; s++) mass += Ledger.RecipeNet[s] * Budget.MatterUnit[s];
             c.MassResidual = mass;
-            c.AtpResidual = stock[S.ATP] - (Ledger.Stock0[S.ATP] + Ledger.AtpMade - Ledger.AtpUpkeep - Ledger.AtpAction - Ledger.AtpDeathHeat);
+            c.AtpResidual = stock[S.ATP] - (Ledger.Stock0[S.ATP] + Ledger.AtpMade + Ledger.AtpDivine - Ledger.AtpUpkeep - Ledger.AtpAction - Ledger.AtpDeathHeat);
             int cells = 0;
             for (int t = 0; t < nTypes; t++)
             {
@@ -312,8 +321,10 @@ namespace Cell.Sim
                 int b = i * CS; for (int s = 0; s < CS; s++) Mix((ulong)(uint)Inv[b + s]);
             }
             Mix((ulong)PumpWorkPrev); Mix((ulong)BreathWorkPrev); foreach (var v in PumpRing) Mix((ulong)v); foreach (var v in BreathRing) Mix((ulong)v); Mix((ulong)AirO2Percent); if (Graph == Graph.Life) Mix(CordOpen ? 1UL : 0UL);
-            for (int k = 0; k < Ledger.Ext.Length; k++) Mix((ulong)Ledger.Ext[k]);
-            Mix((ulong)Ledger.AtpMade); Mix((ulong)Ledger.AtpUpkeep); Mix((ulong)Ledger.AtpAction); Mix((ulong)Ledger.AtpDeathHeat);
+            int divRow = (int)Iface.Divine * S.Count;   // G2: the Divine row is hashed only once a miracle has used it (controls unchanged)
+            bool divine = false; for (int k = divRow; k < divRow + S.Count; k++) divine |= Ledger.Ext[k] != 0;
+            for (int k = 0; k < (divine ? Ledger.Ext.Length : divRow); k++) Mix((ulong)Ledger.Ext[k]);
+            Mix((ulong)Ledger.AtpMade); Mix((ulong)Ledger.AtpUpkeep); Mix((ulong)Ledger.AtpAction); Mix((ulong)Ledger.AtpDeathHeat); if (Ledger.AtpDivine != 0) Mix((ulong)Ledger.AtpDivine);
             for (int k = 0; k < Ledger.RecipeNet.Length; k++) Mix((ulong)Ledger.RecipeNet[k]);
             for (int k = 0; k < Ledger.Births.Length; k++) { Mix((ulong)Ledger.Births[k]); Mix((ulong)Ledger.BurstBirths[k]); Mix((ulong)Ledger.DiffIn[k]); Mix((ulong)Ledger.DiffOut[k]); }
             for (int k = 0; k < Ledger.Deaths.Length; k++) Mix((ulong)Ledger.Deaths[k]);

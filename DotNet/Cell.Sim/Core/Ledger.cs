@@ -18,6 +18,8 @@ namespace Cell.Sim
         /// <summary>Per local compartment, net delivery capillary -> tissue per substance (for budget --compare).</summary>
         public long[] CapToTissue;
         public long AtpMade, AtpUpkeep, AtpAction, AtpDeathHeat;
+        /// <summary>G2: ATP a player miracle (Energise) put into cells.</summary>
+        public long AtpDivine;
         public int[] Count0, Births, BurstBirths, DiffIn, DiffOut;
         /// <summary>Deaths: [type * CauseInfo.Count + cause].</summary>
         public int[] Deaths;
@@ -38,7 +40,7 @@ namespace Cell.Sim
         {
             Array.Copy(Stock0, o.Stock0, Stock0.Length); Array.Copy(Ext, o.Ext, Ext.Length); Array.Copy(RecipeNet, o.RecipeNet, RecipeNet.Length);
             Array.Copy(RecipeNetComp, o.RecipeNetComp, RecipeNetComp.Length); Array.Copy(CapToTissue, o.CapToTissue, CapToTissue.Length);
-            o.AtpMade = AtpMade; o.AtpUpkeep = AtpUpkeep; o.AtpAction = AtpAction; o.AtpDeathHeat = AtpDeathHeat;
+            o.AtpMade = AtpMade; o.AtpUpkeep = AtpUpkeep; o.AtpAction = AtpAction; o.AtpDeathHeat = AtpDeathHeat; o.AtpDivine = AtpDivine;
             Array.Copy(Count0, o.Count0, Count0.Length); Array.Copy(Births, o.Births, Births.Length); Array.Copy(BurstBirths, o.BurstBirths, BurstBirths.Length);
             Array.Copy(DiffIn, o.DiffIn, DiffIn.Length); Array.Copy(DiffOut, o.DiffOut, DiffOut.Length); Array.Copy(Deaths, o.Deaths, Deaths.Length);
         }

@@ -43,10 +43,11 @@ namespace Cell.Sim
 
     /// <summary>The only places matter may enter or leave the accounted world. Every external flow goes through
     /// <see cref="World.ExternalIn"/>/<see cref="World.ExternalOut"/> with one of these. TestDish and Clamp exist only
-    /// for labelled test fixtures; static tests forbid them in Cell.Sim sources outside this file.</summary>
-    public enum Iface : byte { None = 0, Air = 1, GutLumen = 2, Urine = 3, BodySurface = 4, Maternal = 5, TestDish = 6, Clamp = 7 }
+    /// for labelled test fixtures; static tests forbid them in Cell.Sim sources outside this file. Divine (G2, MVP.md) carries
+    /// matter a player miracle creates or removes (Game commands only).</summary>
+    public enum Iface : byte { None = 0, Air = 1, GutLumen = 2, Urine = 3, BodySurface = 4, Maternal = 5, TestDish = 6, Clamp = 7, Divine = 8 }
 
-    public static class IfaceInfo { public const int Count = 8; }
+    public static class IfaceInfo { public const int Count = 9; }
 
     /// <summary>The twelve active functions.</summary>
     public enum Fn : byte
