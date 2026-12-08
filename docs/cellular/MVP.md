@@ -55,6 +55,11 @@ The definition of done is brief §35: a Windows build in which the player starts
 - **Campaign without intervention** (`cell-run game`, seeds 1-4, with the first challenge loads): deaths at ages 52-73, all by sepsis from a late infection. Every earlier challenge was survived (14-21 per life). The game is therefore lost without miracles, as intended.
 - **Reactive bot** (`--bot`, Smite at 25k per cast): it could not stop a 130k infection, because pathogens regrew faster than the meter recharged. Smite on an organ now destroys half the load (at least 25k). Infection loads are now 50k, 90k and 130k.
 
+- **Final balance (4a2eea3):** wear 300,000, recharge 5 a day, infection 50k/70k/100k, Smite halving.
+  - **Reactive bot, seeds 1-8:** 6 of 8 reach the 80-year target and die naturally at 83-115 (sepsis, kidney or neurons in old age). The other two die of kidney failure in old age at 69 and 73. Miracles per life: 13-154; power spent: 130-1,540.
+  - **No intervention, seeds 1-4:** none reaches 80. Deaths at 58-79: three by sepsis, one by kidney failure at 73. Each life survives 16-22 challenges first.
+  - Ledgers were balanced on every day of every run. One lifetime takes 4-6 minutes headless.
+
 ## Progress log
 
 - 8 Dec: merged LC21 ageing WIP (3aa110f); the wear rate is now a world parameter.
