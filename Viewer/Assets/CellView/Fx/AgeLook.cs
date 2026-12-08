@@ -12,10 +12,10 @@ namespace CellView
         /// <summary>Wear as 0..1 of the lethal level.</summary>
         public static float Of(int wear) => Mathf.Clamp01(wear / (float)Budget.DamageMax);
 
-        /// <summary>Share added to pallor (greying of the skin): up to 0.5 at lethal wear.</summary>
-        public static float Pallor(int wear) { float a = Of(wear); return 0.5f * a * (0.5f + 0.5f * a); }
+        /// <summary>Share added to pallor (greying of the skin): up to 0.65 at lethal wear.</summary>
+        public static float Pallor(int wear) { float a = Of(wear); return 0.65f * a * (0.5f + 0.5f * a); }
         /// <summary>Added to the posture slump: stoop and slower animation (the shader's lively = 1 - 0.6 slump).</summary>
-        public static float Stoop(int wear) { float a = Of(wear); return 0.38f * a; }
+        public static float Stoop(int wear) { float a = Of(wear); return 0.5f * a; }
         /// <summary>Multiplier of the glow (organ glow and eyes).</summary>
         public static float Glow(int wear) => 1f - 0.5f * Of(wear);
         /// <summary>Multiplier of the walking and swimming motion amplitude (an old creature moves less).</summary>

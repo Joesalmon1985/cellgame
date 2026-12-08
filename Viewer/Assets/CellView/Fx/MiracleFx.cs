@@ -74,7 +74,7 @@ namespace CellView
         static float R(uint seed, int k, uint salt) => Noise.U01(Noise.Hash((uint)k, seed + salt));
 
         static void Emit(float delay, Vector3 a, Vector3 b, Vector4 col, float dur, float size, float arc, byte kind)
-            => Pool.Emit(Now + delay, a, b, col, dur, size, arc, kind);
+            => Pool.Emit(Now + delay, a, b, col, dur, kind == ParticleVocab.Glow ? size : size * 1.45f, arc, kind);
 
         static Vector3 InDisc(Vector3 at, float radius, uint seed, int k)
         {

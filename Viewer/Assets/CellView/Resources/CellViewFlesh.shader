@@ -91,7 +91,7 @@ Shader "CellView/Flesh"
                     m = saturate((0.5 + 0.5 * sin(u.x * 9.0 + 0.4) * sin(u.y * 9.0)) * 2.8 - 1.3);
                 } else if (kind < 13.5) {  // placenta: villous tree; it sags and slackens as it withers after the cord is cut (C.w)
                     m = villi(r, a);
-                    h = -body * 1.5 * C.w * (0.4 + 0.6 * m);
+                    h = -body * 0.5 * C.w * m * (1.0 - exp(-r * r * 14.0));   // the branches slump; the central plate and its pocket stay put
                 } else {                   // nursery: round buds
                     m = saturate((0.5 + 0.5 * sin(u.x * 8.5 + 0.3) * sin(u.y * 8.5 + 1.1)) * 2.2 - 0.9);
                     h = body * 0.12 * m * sin(ph * 1.3 + u.x * 6.0);   // the buds swell gently
@@ -221,7 +221,7 @@ Shader "CellView/Flesh"
                         // placenta: nourishment runs inward along the branches, brighter with the exchange surface; greying and slack once withered
                         float flow = 0.35 + 0.65 * pow(saturate(sin(length((p.xz - D.xy) / D.z) * 14.0 - D.w * 3.0)), 4.0);
                         orgEm = float3(1.0, 0.62, 0.38) * m * C.y * (0.3 + 0.7 * saturate(C.y)) * flow * 0.9 * (1.0 - C.w);
-                        albedo = lerp(albedo, float3(dot(albedo, float3(0.33, 0.33, 0.34))) * float3(0.8, 0.74, 0.68), C.w * 0.85);
+                        albedo = lerp(albedo, dot(albedo, float3(0.33, 0.33, 0.34)).xxx * float3(0.8, 0.74, 0.68), C.w * 0.85);
                     }
                     else orgEm = float3(0.85, 1.0, 0.7) * m * (0.1 + 0.9 * C.y) * (0.5 + 0.5 * sin(D.w * 2.0 + p.x * 0.7 + p.z * 0.5)) * 0.7;   // nursery: buds shimmer, flare with births
                 }

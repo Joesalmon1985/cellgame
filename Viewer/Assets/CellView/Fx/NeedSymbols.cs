@@ -23,7 +23,7 @@ namespace CellView
     /// always for the selected creature and the possessed creature. Read only.</summary>
     public static class NeedSymbols
     {
-        public const float AtpLow = 0.45f, O2Low = 0.55f, BodyLow = 0.9f, FoodLow = 0.3f, FoodRich = 1.4f, DamageMin = 0.06f;
+        public const float AtpLow = 0.45f, O2Low = 0.55f, BodyLow = 0.9f, FoodLow = 0.3f, FoodRich = 2f, DamageMin = 0.06f;
         public const float NearRange = 20f;      // camera distance for the ordinary (unselected) creatures
         public const int MaxShown = 40;          // ordinary creatures with a bubble at once (selected and possessed come on top)
 

@@ -169,6 +169,8 @@ namespace CellView
         public float LodDistance = 55f;
         /// <summary>F: skip creatures outside the view (Fill with a view direction). Counts of the last fill: culled, far-detail (no face).</summary>
         public bool CullOffscreen = true;
+        /// <summary>V7: draw need symbols (thought bubbles) at all (a view option; the game UI may turn them off).</summary>
+        public bool ShowNeedSymbols = true;
         public int Culled, FaceSkipped;
         /// <summary>World size of a Size-1 creature relative to the kit's unit (cosmetic: readable against the landscape).</summary>
         public float CreatureScale = 1.4f;
@@ -290,7 +292,7 @@ namespace CellView
                 var look = CreatureLook.FromKernel(w, s, row, levels[t], types[t]);
                 int wear = w.WearOf(s);
                 AgeLook.Apply(wear, ref look);      // V7: old age (World.WearOf): greyer, stooped, slower, dimmer
-                if (symCount < NeedSymbols.MaxShown && ed2 <= NeedSymbols.NearRange * NeedSymbols.NearRange && s != SelectedSlot && s != possessed) AddNeedSymbol(p, s, t, ed2, levels[t], types[t]);
+                if (ShowNeedSymbols && symCount < NeedSymbols.MaxShown && ed2 <= NeedSymbols.NearRange * NeedSymbols.NearRange && s != SelectedSlot && s != possessed) AddNeedSymbol(p, s, t, ed2, levels[t], types[t]);
                 MoodCounts[(int)look.Wb.Mood]++; WorstNeedCounts[look.Wb.WorstComfort < 1f ? (int)look.Wb.Worst : 0]++;
                 // action and gait (Observer.LastFn / events via CreaturePopulation)
                 float prog = p.ActProgress(s);
@@ -372,8 +374,8 @@ namespace CellView
             // the ordinary near bubbles, divine bursts, then the creatures' activity particles
             Fx.Cap = FxCap;
             MiracleFx.Tick(p.Time);
-            if (possessed >= 0 && possessed < p.Cap && p.Active[possessed] != 0) { DrawHalo(p, possessed, eye); AddNeedSymbol(p, possessed, p.SlotType[possessed], (p.Pos[possessed] - eye).sqrMagnitude, LevelsOf(p.SlotType[possessed]), types[p.SlotType[possessed]], true); }
-            if (SelectedSlot >= 0 && SelectedSlot < p.Cap && p.Active[SelectedSlot] != 0 && SelectedSlot != possessed) { int st = p.SlotType[SelectedSlot]; AddNeedSymbol(p, SelectedSlot, st, (p.Pos[SelectedSlot] - eye).sqrMagnitude, LevelsOf(st), types[st], true); }
+            if (possessed >= 0 && possessed < p.Cap && p.Active[possessed] != 0) { DrawHalo(p, possessed, eye); if (ShowNeedSymbols) AddNeedSymbol(p, possessed, p.SlotType[possessed], (p.Pos[possessed] - eye).sqrMagnitude, LevelsOf(p.SlotType[possessed]), types[p.SlotType[possessed]], true); }
+            if (ShowNeedSymbols && SelectedSlot >= 0 && SelectedSlot < p.Cap && p.Active[SelectedSlot] != 0 && SelectedSlot != possessed) { int st = p.SlotType[SelectedSlot]; AddNeedSymbol(p, SelectedSlot, st, (p.Pos[SelectedSlot] - eye).sqrMagnitude, LevelsOf(st), types[st], true); }
             FlushSymbols(p, eye);
             AddEffects(MiracleFx.Pool, p.Time, Fx, eye, MiracleFx.DrawRange);
             AddEffects(p.Fx, p.Time, Fx, eye, p.FxRange);
@@ -474,7 +476,7 @@ namespace CellView
                 int s = symSlot[k];
                 var pos = p.Pos[s];
                 float h = HeightOf(p.SlotType[s]) * Mathf.Max(p.Grow[s], 0.4f);
-                float u = 0.5f * Mathf.Clamp(symDist[k] / 9f, 1f, 3f);
+                float u = 0.3f * Mathf.Clamp(symDist[k] / 9f, 1f, 3f);
                 float bob = 0.12f * Mathf.Sin(p.Time * 2f + s);
                 var at = pos + Vector3.up * (h + 1.05f * u + bob);
                 var toEye = eye - at; toEye = toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back;
@@ -496,12 +498,12 @@ namespace CellView
             float far = Mathf.Clamp((c - eye).magnitude / 14f, 1f, 4f);
             float r = (0.55f * h + 0.4f) * (1f + 0.06f * Mathf.Sin(p.Time * 2.2f));
             float t = p.Time;
-            Fx.Add(c + Vector3.up * 0.08f, Quaternion.identity, new Vector3(r * 2.1f, 0.04f * far, r * 2.1f), new Vector4(1f, 0.92f, 0.6f, -0.28f));
+            Fx.Add(c + Vector3.up * 0.08f, Quaternion.identity, new Vector3(r * 2.1f, 0.04f * far, r * 2.1f), new Vector4(1f, 0.92f, 0.6f, -0.5f));
             for (int k = 0; k < 18; k++)
             {
                 float an = k / 18f * 6.2832f + t * 0.7f;
                 float lift = 0.12f + 0.07f * Mathf.Sin(t * 2.5f + k * 1.3f);
-                Fx.Add(c + new Vector3(Mathf.Cos(an) * r, lift, Mathf.Sin(an) * r), Quaternion.identity, Vector3.one * (0.075f * far), new Vector4(1f, 0.93f, 0.65f, 1.7f));
+                Fx.Add(c + new Vector3(Mathf.Cos(an) * r, lift, Mathf.Sin(an) * r), Quaternion.identity, Vector3.one * (0.1f * far), new Vector4(1f, 0.93f, 0.65f, 1.9f));
             }
         }
 
@@ -539,7 +541,7 @@ namespace CellView
             }
         }
 
-        /// <summary>A small round particle: an octahedron split once and pushed out to a sphere (42 vertices).</summary>
+        /// <summary>A small round particle: an octahedron split twice and pushed out to a sphere (162 vertices).</summary>
         static Mesh MakeMote()
         {
             var verts = new List<Vector3> { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
@@ -551,11 +553,16 @@ namespace CellView
                 if (mid.TryGetValue(key, out int m)) return m;
                 verts.Add(((verts[a] + verts[b]) * 0.5f).normalized); mid[key] = verts.Count - 1; return verts.Count - 1;
             }
-            var t2 = new List<int>();
-            for (int i = 0; i < tris.Count; i += 3)
+            var t2 = tris;
+            for (int pass = 0; pass < 2; pass++)
             {
-                int a = tris[i], b = tris[i + 1], c = tris[i + 2], ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
-                t2.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                var nt = new List<int>();
+                for (int i = 0; i < t2.Count; i += 3)
+                {
+                    int a = t2[i], b = t2[i + 1], c = t2[i + 2], ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                    nt.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                }
+                t2 = nt;
             }
             return new Mesh { name = "CellView mote", hideFlags = HideFlags.DontSave, vertices = verts.ToArray(), triangles = t2.ToArray(), normals = verts.ToArray() };
         }
