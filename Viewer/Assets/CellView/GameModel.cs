@@ -198,7 +198,8 @@ namespace CellView
             for (int i = Bursts.Count - 1; i >= 0; i--)
             {
                 var b = Bursts[i];
-                if (b.Waiting && b.Cmd != null && b.Cmd.Status != CmdStatus.Pending) { b.Waiting = false; b.Age = 0f; b.Color = b.Cmd.Status == CmdStatus.Done ? new Color(1f, 0.9f, 0.55f) : new Color(0.75f, 0.45f, 0.5f); }
+                if (b.Waiting && b.Cmd != null && b.Cmd.Status != CmdStatus.Pending) { b.Waiting = false; b.Age = 0f; b.Color = b.Cmd.Status == CmdStatus.Done ? new Color(1f, 0.9f, 0.55f) : new Color(0.75f, 0.45f, 0.5f);
+                    if (b.Cmd.Status == CmdStatus.Done) { if (b.Cmd.Power == Power.Possess) MiracleFx.Possessed(b.Pos); else MiracleFx.Cast(b.Cmd.Power, b.Pos, b.Slot >= 0 ? 1.5f : 6f); } }   // Phase 7 organic miracle effects
                 b.Age += dt;
                 if (!b.Waiting && b.Age > b.Life) Bursts.RemoveAt(i);
                 else if (b.Waiting && b.Age > 600f) Bursts.RemoveAt(i);

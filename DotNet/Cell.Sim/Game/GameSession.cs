@@ -334,7 +334,16 @@ namespace Cell.Sim.Game
         }
 
         public string CompName(int comp) { int l = W.LocalOfCompSafe(comp); return l >= 0 ? W.Comps[l].Name : "?"; }
-        public static string RuleName(int id) => Registry.Default.Rules.Has(id) ? Registry.Default.Rules.Get(id).Name : "rule " + id;
+        /// <summary>Player-facing action label: the primitive (Absorb, Transport, Divide, ...) and the rule name in words.</summary>
+        public static string RuleName(int id)
+        {
+            if (!Registry.Default.Rules.Has(id)) return "rule " + id;
+            var r = Registry.Default.Rules.Get(id);
+            var sb = new System.Text.StringBuilder();
+            string n = r.Name.StartsWith("Life") ? r.Name.Substring(4) : r.Name;
+            for (int k = 0; k < n.Length; k++) { if (k > 0 && char.IsUpper(n[k]) && !char.IsUpper(n[k - 1])) sb.Append(' '); sb.Append(k == 0 ? n[k] : char.ToLowerInvariant(n[k])); }
+            return r.Fn + ": " + sb;
+        }
 
         void ReleaseNow(string why)
         {
@@ -615,7 +624,9 @@ namespace Cell.Sim.Game
             r.Add($"Ageing at the end: mean wear {V.AgeingPermille / 10} %, senescent marrow stem cells {V.SenescentStemPermille / 10} %");
             r.Add("Milestones:");
             foreach (var a in Log) if (a.Key.StartsWith("formed") || a.Key == "birth" || a.Key == "target" || a.Key == "decline" || a.Key == "death") r.Add($"  {TickText(a.Tick)}: {a.Text}");
-            r.Add($"SCORE {Score()} = 10 x years + 25 x challenges survived + 5 x autonomous years + 500 for reaching {GameTime.TargetYears} - power spent / 10");
+            int yrs = Math.Max(0, GameTime.AgeTenths(W)) / 10;
+            r.Add($"SCORE {Score()} = {10 * yrs} for {yrs} years + {25 * Stats.ChallengesSurvived} for challenges + {5 * Stats.AutonomousYears} for years without miracles"
+                + (Stats.ReachedTargetTick >= 0 ? $" + 500 for reaching {GameTime.TargetYears}" : "") + $" - {Stats.PowerSpentMilli / 10000} for power spent");
             return r;
         }
 

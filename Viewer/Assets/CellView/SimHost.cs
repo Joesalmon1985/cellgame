@@ -159,6 +159,7 @@ namespace CellView
         public static readonly EvoPreset[] ScenarioPresets =
         {
             new EvoPreset { Name = "S05-bleeding", Description = "Healthy adult, scenario 5: a skin wound at tick 120 (blood loss, platelet plug, repair).", Scenario = "5", Days = 11 },
+            new EvoPreset { Name = "L2-birth", Fixture = "life", Scenario = "9", Description = "Life from one founding cell through gestation and birth on day 40 (S09), then independent life.", Days = 60 },
             new EvoPreset { Name = "S06-infection", Description = "Healthy adult, scenario 6: a pathogen load in the skin at tick 120 (phagocytes, lymphocytes, repair).", Scenario = "6", Days = 4 },
         };
 
