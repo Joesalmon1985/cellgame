@@ -497,8 +497,16 @@ namespace Cell.Sim.Game
             Stage = StageNow();
         }
 
-        /// <summary>Mean body water at the previous midnights (0 until a few exist): the hydration reference.</summary>
-        long WaterRef() { long sum = 0; int n = 0; foreach (var x in waterRing) if (x > 0) { sum += x; n++; } return n >= 3 ? sum / n : 0; }
+        /// <summary>Median body water at earlier midnights (0 until three exist): the hydration reference. A median, so that a
+        /// day flooded by Hydrate miracles or drained by a challenge does not move it.</summary>
+        long WaterRef()
+        {
+            int n = 0; foreach (var x in waterRing) if (x > 0) n++;
+            if (n < 3) return 0;
+            var a = new long[n]; int k = 0; foreach (var x in waterRing) if (x > 0) a[k++] = x;
+            Array.Sort(a);
+            return (n & 1) == 1 ? a[n / 2] : (a[n / 2 - 1] + a[n / 2]) / 2;
+        }
         int waterScore = 100;
 
         /// <summary>Types whose loss is an organ failure, with a player-facing title.</summary>
@@ -541,10 +549,12 @@ namespace Cell.Sim.Game
             if (tick % Budget.TicksPerDay == 0 && tick > GameTime.BirthTick + Budget.TicksPerDay)
             {
                 // hydration is judged once a day at the same hour, against the mean of earlier days (after the placenta has gone)
-                waterScore = reff > 0 ? (int)Math.Max(0, Math.Min(100, 100 - (reff - v.BodyWater) * 2500 / reff)) : 100;
+                // 100 down to 99 % of the median reference (normal days stay within about 0.6 % of it), 0 at 93 %
+                waterScore = reff > 0 ? (int)Math.Max(0, Math.Min(100, (v.BodyWater * 100 - reff * 93) * 100 / (reff * 6))) : 100;
                 if (reff > 0 && v.BodyWater * 100 < reff * 94) Raise(AlertLevel.Critical, "water", "Severe dehydration", true, 720);
                 else if (reff > 0 && v.BodyWater * 100 < reff * 97) Raise(AlertLevel.Warning, "waterw", "The body is drying out", false, 720);
-                if (reff == 0 || v.BodyWater * 100 >= reff * 97) { waterRing[waterRefIdx] = v.BodyWater; waterRefIdx = (waterRefIdx + 1) % waterRing.Length; }   // the reference learns only from normal days
+                // the reference learns from days that are not dry; a flooded day counts as at most 3 % above it, so it can follow a lasting rise slowly
+                if (reff == 0 || v.BodyWater * 100 >= reff * 97) { waterRing[waterRefIdx] = reff == 0 ? v.BodyWater : Math.Min(v.BodyWater, reff * 103 / 100); waterRefIdx = (waterRefIdx + 1) % waterRing.Length; }
             }
             if (v.ArtO2 < 15000) Raise(AlertLevel.Critical, "o2", "Suffocation: arterial oxygen is critically low", true, 720);
             else if (v.ArtO2 < 30000) Raise(AlertLevel.Warning, "o2w", "Oxygen is running low in the blood", false, 720);

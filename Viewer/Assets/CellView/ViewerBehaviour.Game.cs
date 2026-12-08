@@ -359,7 +359,7 @@ namespace CellView
             gCrit = new GUIStyle(gText) { fontStyle = FontStyle.Bold, normal = { textColor = Crimson } };
             gGood = new GUIStyle(gText) { normal = { textColor = Leaf } };
             gField = new GUIStyle(GUI.skin.textField) { fontSize = 17, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(8, 8, 4, 4) };
-            gChip = new GUIStyle(gBtn) { fontSize = 13, padding = new RectOffset(10, 10, 2, 3), margin = new RectOffset(6, 0, 4, 0) };
+            gChip = new GUIStyle(gBtn) { fontSize = 13, padding = new RectOffset(10, 10, 2, 3), margin = new RectOffset(6, 0, 4, 0), wordWrap = false, stretchWidth = false };
         }
 
         // ------------------------------------------------------------------ drawing helpers
@@ -492,7 +492,8 @@ namespace CellView
             GUILayout.Label(age, gTitle);
             GUILayout.FlexibleSpace();
             var oc = GUI.backgroundColor; GUI.backgroundColor = Stages.Tint(g.Stage);
-            GUILayout.Label(Stages.Name(g.Stage), gChip);
+            string stageName = Stages.Name(g.Stage);
+            GUILayout.Label(stageName, gChip, GUILayout.Width(gChip.CalcSize(new GUIContent(stageName)).x));   // never wraps, even in a narrow window
             GUI.backgroundColor = oc;
             GUILayout.EndHorizontal();
             int min = w.Tick % Budget.TicksPerDay;
