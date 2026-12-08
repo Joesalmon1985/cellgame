@@ -42,9 +42,13 @@ namespace CellView
 
         ViewerApp(int regions) { weightBuf = new float[regions]; }
 
-        public static ViewerApp Create(string preset = "M0-reference", ulong seed = 1)
+        public static ViewerApp Create(string preset = "M0-reference", ulong seed = 1) => Create(new SimHost(preset, seed));
+
+        /// <summary>A viewer on a game session (GAME_UI.md): the host steps it through GameSession.Step().</summary>
+        public static ViewerApp CreateGame(Cell.Sim.Game.GameSession game) => Create(new SimHost(game));
+
+        static ViewerApp Create(SimHost host)
         {
-            var host = new SimHost(preset, seed);
             var w = host.W;
             var app = new ViewerApp(w.Comps.Length);
             app.Host = host;
@@ -67,10 +71,14 @@ namespace CellView
 
         /// <summary>Restart with a preset and seed: a fresh kernel world; layout, landscape and creature meshes are kept (they
         /// depend only on the adult compartments and the type registry, the same for every preset).</summary>
-        public void Restart(string preset, ulong seed)
+        public void Restart(string preset, ulong seed) { Host.Build(preset, seed); Rebuild(); }
+
+        /// <summary>Restart on a game session (new game, loaded save); same kept layout as <see cref="Restart"/>.</summary>
+        public void RestartGame(Cell.Sim.Game.GameSession game) { Host.BuildGame(game); Rebuild(); }
+
+        void Rebuild()
         {
             var mode = Overlay.Mode;
-            Host.Build(preset, seed);
             var w = Host.W;
             Renderer.Rebind(w);
             Pop = NewPopulation(w);
@@ -87,7 +95,7 @@ namespace CellView
         CreaturePopulation NewPopulation(Cell.Sim.World w)
         {
             var p = new CreaturePopulation(Layout, w, Host.Obs, Routes);
-            var pre = SimHost.PresetOf(Host.Preset);
+            var pre = Host.PresetInfo;
             if (pre != null && pre.Evo != null) p.SpecRules = pre.Evo.SpecialistRules;     // EvoPreset.Evo.SpecialistRules
             Renderer.BodyMetrics(out p.BodyHeight, out p.FootOffset);
             return p;

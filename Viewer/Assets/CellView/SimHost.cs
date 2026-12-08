@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Diagnostics;
 using Cell.Sim;
+using Cell.Sim.Game;
 using Cell.Sim.Scenarios;
 using UnityEngine;
 
@@ -24,7 +25,7 @@ namespace CellView
         public Chronicle Chron { get; private set; }
 
         /// <summary>Fast-forward: step at the time-boxed maximum until the next day starts or the next timeline event, then pause.</summary>
-        public enum Forward { None = 0, NextDay = 1, NextEvent = 2 }
+        public enum Forward { None = 0, NextDay = 1, NextEvent = 2, NextAlert = 3, NextYear = 4 }
         public Forward FastForward { get; private set; }
         int forwardTarget;
 
@@ -49,18 +50,108 @@ namespace CellView
         double tickDebt;
 
         public SimHost(string preset, ulong seed) { Build(preset, seed); }
+        public SimHost(GameSession game) { BuildGame(game); }
+
+        /// <summary>The scientific preset this run was built from, or null for a game session.</summary>
+        public EvoPreset PresetInfo { get; private set; }
 
         public void Build(string preset, ulong seed)
         {
             Preset = preset; Seed = seed;
             var pre = PresetOf(preset);
-            Sim = EvoSetup.Build(pre, seed);
+            PresetInfo = pre;
+            Game = null;
+            Attach(EvoSetup.Build(pre, seed), pre);
+        }
+
+        /// <summary>Hosts a game session (Guardian, Sandbox or Observer mode): stepping goes through GameSession.Step(), so
+        /// submitted commands are applied at the start of the next tick and alerts are drained after every tick.</summary>
+        public void BuildGame(GameSession game)
+        {
+            Game = game;
+            PresetInfo = null;
+            Preset = "Game: " + game.Cfg.Mode; Seed = game.Cfg.Seed;
+            game.NewAlerts.Clear();   // alerts raised before hosting (New, Load) are already in Log
+            Attach(game.Sim, null);
+        }
+
+        void Attach(Simulation sim, EvoPreset pre)
+        {
+            Sim = sim;
             W = Sim.W;
             Obs = Observer.Attach(W);
             Obs.ClearEvents();
             FrameEvents.Clear();
             Chron = new Chronicle(W, Obs, pre);
             tickDebt = 0; TotalTicksStepped = 0; FastForward = Forward.None; StepPending = false; SinceTick = 0f;
+            Alerts.Clear(); Results.Clear(); tracked.Clear(); AlertStop = null; lastPause.Clear(); SuppressedPauses = 0;
+        }
+
+        // ------------------------------------------------------------------ game session (GAME_UI.md)
+
+        /// <summary>The hosted game, or null for a scientific preset run.</summary>
+        public GameSession Game { get; private set; }
+        public bool IsGame => Game != null;
+
+        /// <summary>What a pausing alert (Alert.Pause) does to playback: nothing, drop to x1 and end fast-forward, or pause.</summary>
+        public enum AlertPolicy { Off = 0, Slow = 1, Pause = 2 }
+        public AlertPolicy OnAlert = AlertPolicy.Pause;
+        /// <summary>Wall-clock step budget per frame when running at max speed or fast-forwarding a game (ms).</summary>
+        public float TurboStepMs = 33f;
+        /// <summary>Every alert drained from the session since the consumer last cleared it (never dropped, also at max speed).</summary>
+        public readonly List<Alert> Alerts = new List<Alert>();
+        /// <summary>Submitted commands whose outcome (Done or Rejected) became known since the consumer last cleared it.</summary>
+        public readonly List<Command> Results = new List<Command>();
+        readonly List<Command> tracked = new List<Command>();
+        readonly Dictionary<string, int> lastPause = new Dictionary<string, int>();
+        /// <summary>A pausing alert whose key already stopped playback within this many ticks only goes to the feed (the kernel's
+        /// chronic alerts, e.g. dehydration, repeat every half day). Default: one campaign year.</summary>
+        public int RepeatPauseTicks = GameTime.TicksPerYear;
+        public int SuppressedPauses { get; private set; }
+        /// <summary>The alert that last stopped playback (pause or slow), null if none since the last resume.</summary>
+        public Alert AlertStop { get; private set; }
+        public void ClearAlertStop() { AlertStop = null; }
+
+        /// <summary>Queues a player command for the start of the next tick (GameSession.Submit); its outcome arrives in
+        /// <see cref="Results"/> after that tick. Returns the preview at submission.</summary>
+        public Preview Submit(Command c)
+        {
+            if (Game == null) return new Preview { Valid = false, Reason = "not a game", Effect = "" };
+            var p = Game.Submit(c);
+            tracked.Add(c);
+            return p;
+        }
+
+        public Preview PreviewOf(Command c) => Game != null ? Game.PreviewOf(c) : new Preview { Valid = false, Reason = "not a game", Effect = "" };
+        public int PendingCommands => tracked.Count;
+
+        /// <summary>Drains the session's new alerts and resolved commands after a tick. Returns true if an alert asks for a pause.</summary>
+        bool DrainGame()
+        {
+            bool stop = false;
+            var na = Game.NewAlerts;
+            for (int i = 0; i < na.Count; i++)
+            {
+                var a = na[i];
+                Alerts.Add(a);
+                if (a.Pause)
+                {
+                    // the same alert key stops playback at most once per RepeatPauseTicks (chronic alerts still reach the feed)
+                    bool repeat = lastPause.TryGetValue(a.Key, out int at) && a.Tick - at < RepeatPauseTicks;
+                    if (!repeat || a.Level == AlertLevel.Critical && a.Key == "death") { lastPause[a.Key] = a.Tick; stop = true; AlertStop = a; }
+                    else SuppressedPauses++;
+                }
+                else if (FastForward == Forward.NextAlert && na[i].Level != AlertLevel.Info) { stop = true; AlertStop = na[i]; }
+            }
+            na.Clear();
+            int k = 0;
+            for (int i = 0; i < tracked.Count; i++)
+            {
+                if (tracked[i].Status != CmdStatus.Pending) Results.Add(tracked[i]);
+                else tracked[k++] = tracked[i];
+            }
+            tracked.RemoveRange(k, tracked.Count - k);
+            return stop;
         }
 
         /// <summary>Viewer scenario presets on the adult body (kernel scenarios through EvoSetup, no evolution): they make the
@@ -101,16 +192,23 @@ namespace CellView
             return "day " + Day + "  " + (m / 60).ToString("00") + ":" + (m % 60).ToString("00");
         }
 
-        void StepOne()
+        /// <summary>One tick. Returns true when a game alert asks for a pause (Alert.Pause).</summary>
+        bool StepOne()
         {
-            Sim.StepTick();
+            bool stop = false;
+            if (Game != null) { Game.Step(); stop = DrainGame(); }
+            else Sim.StepTick();
             var ev = Obs.Events;
             for (int i = 0; i < ev.Count; i++) FrameEvents.Add(ev[i]);
             Chron.OnTick(ev);
             Obs.ClearEvents();
             TotalTicksStepped++;
             SinceTick = 0f;
+            return stop;
         }
+
+        /// <summary>The game has ended (organism death) or, for presets, the organism is dead.</summary>
+        public bool Over => Game != null ? Game.Ended : W.OrganismDead;
 
         /// <summary>Steps exactly n ticks (ignores pause and the time box). Returns ticks stepped.</summary>
         public int Advance(int n)
@@ -129,24 +227,35 @@ namespace CellView
         public void StartForward(Forward f)
         {
             FastForward = f;
-            forwardTarget = f == Forward.NextDay ? (Day + 1) * TicksPerDay : Chron.Events.Count;
-            if (f != Forward.None) Paused = false;
+            forwardTarget = f == Forward.NextDay ? (Day + 1) * TicksPerDay : f == Forward.NextYear ? W.Tick + GameTime.TicksPerYear : Chron.Events.Count;
+            if (f != Forward.None) { Paused = false; AlertStop = null; }
         }
 
         bool ForwardReached()
         {
-            if (FastForward == Forward.NextDay) return W.Tick >= forwardTarget;
+            if (FastForward == Forward.NextDay || FastForward == Forward.NextYear) return W.Tick >= forwardTarget;
             if (FastForward == Forward.NextEvent) return Chron.Events.Count > forwardTarget;
-            return false;
+            return false;   // NextAlert: ends in DrainGame
+        }
+
+        /// <summary>Applies the alert policy to a pausing alert: pause, or slow to x1 (both end a fast-forward).</summary>
+        void OnPauseAlert()
+        {
+            bool toAlert = FastForward == Forward.NextAlert;
+            if (OnAlert == AlertPolicy.Off && !toAlert) return;
+            FastForward = Forward.None;
+            if (OnAlert == AlertPolicy.Slow && !toAlert) { int x1 = System.Array.IndexOf(Speeds, 1f); if (SpeedIndex > x1 && x1 >= 0) SpeedIndex = x1; }
+            else Paused = true;
         }
 
         /// <summary>Per-frame stepping at the current speed, limited to MaxStepMs of wall time. Returns ticks stepped.</summary>
         public int Update(float dt)
         {
             SinceTick += dt;
-            if (Paused || (PauseOnDeath && Dead)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Dead) FastForward = Forward.None; return 0; }
+            if (Paused || (PauseOnDeath && Over)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Over) FastForward = Forward.None; return 0; }
             int want;
-            if (IsMaxSpeed || FastForward != Forward.None) want = int.MaxValue;
+            bool turbo = IsMaxSpeed || FastForward != Forward.None;
+            if (turbo) want = int.MaxValue;
             else
             {
                 // fractional speeds: x0.25 accumulates a quarter tick per real second and steps when a whole tick is due
@@ -158,11 +267,12 @@ namespace CellView
             }
             sw.Restart();
             int n = 0;
-            double budgetTicks = MaxStepMs * Stopwatch.Frequency / 1000.0;
+            double budgetTicks = (turbo && Game != null ? TurboStepMs : MaxStepMs) * Stopwatch.Frequency / 1000.0;
             while (n < want)
             {
-                StepOne(); n++;
-                if (PauseOnDeath && Dead) break;
+                bool alert = StepOne(); n++;
+                if (PauseOnDeath && Over) { FastForward = Forward.None; break; }
+                if (alert) { OnPauseAlert(); if (Paused || !IsMaxSpeed && FastForward == Forward.None && turbo) break; }
                 if (FastForward != Forward.None && ForwardReached()) { FastForward = Forward.None; Paused = true; break; }
                 if (sw.ElapsedTicks >= budgetTicks) { tickDebt = 0; break; }   // time box: drop the rest, run slower
             }

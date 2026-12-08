@@ -11,7 +11,7 @@ namespace CellView
     /// Home or O overview; left click (no drag) selects a creature, or the organ region under the cursor when no creature is
     /// there; C follows the selected creature, Escape clears the selection, L toggles biological / alien-world names,
     /// V / B next / previous overlay, H organ faces on/off, G organism panel and timeline on/off, M experiment menu.</summary>
-    public sealed class ViewerBehaviour : MonoBehaviour
+    public sealed partial class ViewerBehaviour : MonoBehaviour
     {
         public string Preset = Experiments.DefaultPreset;
         public int Seed = Experiments.DefaultSeed;
@@ -40,9 +40,11 @@ namespace CellView
             App = ViewerApp.Create(Preset, (ulong)Mathf.Max(Seed, 0));
             App.Overlay.Mode = App.Host.W.EvoOn ? OverlayMode.Lineage : OverlayMode.Off;
             if (App.Host.W.EvoOn && App.Chron.TargetComp >= 0) App.LookAtRegion(App.Chron.TargetComp);
-            menuOpen = ShowMenuAtStart && !Application.isBatchMode;
+            // the game shell (GAME_UI.md) opens on the main menu; the experiment menu is one of its entries (Observer)
+            menuOpen = false;
+            screen = ShowMenuAtStart && !Application.isBatchMode ? GameScreen.MainMenu : GameScreen.None;
             menuPreset = Preset; seedText = Seed.ToString();
-            App.Host.Paused = menuOpen;
+            App.Host.Paused = screen != GameScreen.None;
             cam = GetComponentInChildren<Camera>();
             if (cam == null)
             {
@@ -127,6 +129,7 @@ namespace CellView
             HandleInput();
             App.Frame(Time.deltaTime);
             App.Render(cam);
+            GameAfterFrame();
             panelRefresh -= Time.unscaledDeltaTime;
             if (panelRefresh <= 0f) { panelRefresh = 0.25f; App.RefreshPanel(); }
         }
@@ -139,6 +142,7 @@ namespace CellView
             if (App.Host.W.EvoOn && App.Chron.TargetComp >= 0) App.LookAtRegion(App.Chron.TargetComp); else App.View.Overview();
             App.Host.Paused = false;
             timelineCount = -1;
+            screen = GameScreen.None; menuFromMain = false;
         }
 
         void CycleOverlay(int d)
@@ -150,7 +154,8 @@ namespace CellView
         void HandleInput()
         {
             var h = App.Host; var v = App.View;
-            if (Input.GetKeyDown(KeyCode.M)) menuOpen = !menuOpen;
+            if (GameKeys()) { lastMouse = Input.mousePosition; pressed = false; return; }   // game shell screens and keys (ViewerBehaviour.Game.cs)
+            if (!IsGameView && Input.GetKeyDown(KeyCode.M)) menuOpen = !menuOpen;
             if (menuOpen && GUIUtility.keyboardControl != 0) return;   // typing a seed
             if (Input.GetKeyDown(KeyCode.Space)) h.Paused = !h.Paused;
             if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) h.RequestStep();   // waits for the last step's transitions
@@ -159,15 +164,15 @@ namespace CellView
             if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) h.SpeedIndex = Mathf.Max(0, h.SpeedIndex - 1);
             if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) h.SpeedIndex = Mathf.Min(SimHost.Speeds.Length - 1, h.SpeedIndex + 1);
             if (Input.GetKeyDown(KeyCode.J)) h.StartForward(SimHost.Forward.NextDay);
-            if (Input.GetKeyDown(KeyCode.K)) h.StartForward(SimHost.Forward.NextEvent);
+            if (Input.GetKeyDown(KeyCode.K)) h.StartForward(IsGameView ? SimHost.Forward.NextAlert : SimHost.Forward.NextEvent);
             if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.O)) v.Overview();
             if (Input.GetKeyDown(KeyCode.C) && App.Selection.Has) App.Selection.Follow = !App.Selection.Follow;
-            if (Input.GetKeyDown(KeyCode.Escape)) { App.Selection.Clear(); App.SelectedRegion = -1; menuOpen = false; }
+            if (!IsGameView && Input.GetKeyDown(KeyCode.Escape)) { App.Selection.Clear(); App.SelectedRegion = -1; menuOpen = false; }
             if (Input.GetKeyDown(KeyCode.L)) { App.Terms.Alien = !App.Terms.Alien; App.RefreshPanel(); }
             if (Input.GetKeyDown(KeyCode.V)) CycleOverlay(1);
             if (Input.GetKeyDown(KeyCode.B)) CycleOverlay(-1);
-            if (Input.GetKeyDown(KeyCode.H)) App.Living.ShowFaces = !App.Living.ShowFaces;
-            if (Input.GetKeyDown(KeyCode.G)) leftOpen = !leftOpen;
+            if (Input.GetKeyDown(IsGameView ? KeyCode.U : KeyCode.H)) App.Living.ShowFaces = !App.Living.ShowFaces;
+            if (!IsGameView && Input.GetKeyDown(KeyCode.G)) leftOpen = !leftOpen;
 
             float dt = Time.unscaledDeltaTime;
             float px = 0f, pz = 0f;
@@ -182,7 +187,7 @@ namespace CellView
             if (Input.GetKey(KeyCode.F)) v.Rotate(0f, -40f * dt);
             if (Input.GetKey(KeyCode.Z)) v.Zoom(1f - dt);
             if (Input.GetKey(KeyCode.X)) v.Zoom(1f + dt);
-            bool overUi = OverBar() || OverPanel() || OverLeft() || menuOpen;
+            bool overUi = IsGameView ? OverGameUi() : (OverBar() || OverPanel() || OverLeft() || menuOpen);
             float wheel = Input.mouseScrollDelta.y;
             if (wheel != 0f && !overUi) v.Zoom(Mathf.Pow(0.88f, wheel));
 
@@ -193,7 +198,7 @@ namespace CellView
             if (Input.GetMouseButtonUp(0) && pressed)
             {
                 pressed = false;
-                if ((m - pressMouse).magnitude < 5f) App.SelectAt(cam.ScreenPointToRay(m));
+                if ((m - pressMouse).magnitude < 5f) { App.SelectAt(cam.ScreenPointToRay(m)); OnWorldClick(); }
             }
             if (!overUi)
             {
@@ -231,6 +236,7 @@ namespace CellView
         {
             if (App == null) return;
             Styles();
+            if (GameOnGUI()) return;   // game HUD, menus and overlays (ViewerBehaviour.Game.cs)
             var h = App.Host; bool alien = App.Terms.Alien;
             GUILayout.BeginArea(new Rect(0, 0, Screen.width, 72), bar);
             GUILayout.BeginHorizontal();
@@ -255,6 +261,7 @@ namespace CellView
             if (GUILayout.Button("Overlay: " + (alien ? CreatureOverlay.ModeNamesAlien : CreatureOverlay.ModeNames)[(int)App.Overlay.Mode] + " (V)", button, GUILayout.Width(210), GUILayout.Height(28))) CycleOverlay(1);
             if (GUILayout.Button(App.Living.ShowFaces ? "Faces on (H)" : "Faces off (H)", button, GUILayout.Width(100), GUILayout.Height(28))) App.Living.ShowFaces = !App.Living.ShowFaces;
             if (GUILayout.Button("Experiments (M)", button, GUILayout.Width(124), GUILayout.Height(28))) menuOpen = !menuOpen;
+            if (GUILayout.Button("Main menu", button, GUILayout.Width(90), GUILayout.Height(28))) OpenMainMenu();
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
             GUILayout.Space(10);
@@ -306,7 +313,8 @@ namespace CellView
                 int.TryParse(seedText, out int sd);
                 StartRun(menuPreset, Mathf.Max(0, sd)); menuOpen = false; GUIUtility.keyboardControl = 0;
             }
-            if (GUILayout.Button(alien ? "Back to the world" : "Close (M)", button, GUILayout.Height(34))) { menuOpen = false; GUIUtility.keyboardControl = 0; }
+            if (GUILayout.Button(alien ? "Back to the world" : "Close (M)", button, GUILayout.Height(34))) { menuOpen = false; GUIUtility.keyboardControl = 0; if (menuFromMain) OpenMainMenu(); }
+            if (GUILayout.Button("Main menu", button, GUILayout.Height(34))) { menuOpen = false; GUIUtility.keyboardControl = 0; OpenMainMenu(); }
             GUILayout.EndHorizontal();
             GUILayout.EndVertical();
             GUILayout.EndHorizontal();
