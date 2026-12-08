@@ -34,11 +34,11 @@ The definition of done is brief §35: a Windows build in which the player starts
 - [x] G4 challenge director, warnings, stages, alerts, scoring, end report, tests
 - [x] GameSession save/load (power, possession, director, history)
 
-### Phase 2: viewer
-- [ ] Grounded walking and route-following; no unexplained teleports
-- [ ] Division, differentiation, death and decay transitions
-- [ ] Specialist activity animations; organ personalities driven by state
-- [ ] Resource particle vocabulary; slow playback (5-20 s per tick)
+### Phase 2: viewer (V6 in `VIEWER_V6.md` sections 1-6, Phase 7 in section 7)
+- [x] Grounded walking and route-following along the vessel graph; teleports and floating removed (V6)
+- [x] Division, differentiation, death and decay transitions from observer events (V6); placenta withers at birth (P7)
+- [x] Specialist activity animations; organ faces and personalities driven by kernel state, including placenta, nursery and ageing (V6, P7)
+- [x] Resource particle vocabulary, need symbols, miracle and possession effects (P7); slow playback down to x0.05 (20 s per tick) with transitions completing (V6)
 
 ### Phase 3 Unity: game (branch `cell/game-ui`, `GAME_UI.md`)
 - [x] Main menu: Guardian, Guardian (adult crisis), Sandbox, Observer
@@ -47,8 +47,10 @@ The definition of done is brief §35: a Windows build in which the player starts
 - [x] Auto-slow and pause at events; end-of-life report; new game (natural-death presentation built but not seen in a real run)
 
 ### Phase 4: release
-- [ ] Windows build tested as a built exe; screenshots
-- [ ] Final report
+- [x] Integrated on `cellular-life` (29eaef3); `viewer-check.ps1 -Build` passed (kernel 139/139, EditMode, Windows build, GAME CAPTURE PASS)
+- [x] Built exe driven by its scripted play-through (`CellularLife.exe -cellgame-capture`, D3D12 window 1600x900): menu, help, gestation, adult crisis, pause, miracle preview and cast, possession and order, omen auto-pause, end of life; 10 screenshots in `out/viewer/game/`
+- [ ] Hand play of the built exe through a real window (computer-use access was not granted during the run)
+- [ ] Natural-death end screen seen in the viewer (natural deaths reached headless by the bot only)
 
 ## Balance notes
 
@@ -67,3 +69,5 @@ The definition of done is brief §35: a Windows build in which the player starts
 - 8 Dec: two Unity agents started:
   - Opus, game UI: worktree `cellgame-game`, branch `cell/game-ui`.
   - Sonnet, visuals: worktree `cellgame-fx`, branch `cell/viewer-p7`.
+- 8 Dec: balance pass (4a2eea3): water condition by same-hour daily comparison, injury excludes wear, Smite halves an infection, DeathKind distinguishes natural, old-age and premature deaths.
+- 8 Dec: merged both agent branches (7bfc18c) and integrated FX hooks, `L2-birth` preset, readable action labels, itemised score and wear-free Wellbeing (29eaef3).
