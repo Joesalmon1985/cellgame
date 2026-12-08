@@ -30,6 +30,7 @@ namespace Cell.Run
                     case "evo": return Evo.Cmd(o);
                     case "life": return Life.Cmd(o);
                     case "game": return GameCmd.Cmd(o);
+                    case "probe": return GameCmd.Probe(o);
                     default: return Usage();
                 }
             }

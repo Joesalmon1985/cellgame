@@ -62,7 +62,7 @@ namespace Cell.Sim.Game
         public bool Challenges = true;
         public int MaxPowerMilli = 100000, StartPowerMilli = 100000;
         /// <summary>Power regained per simulated day (milli-power). 10 days are one campaign year.</summary>
-        public int RechargeMilliPerDay = 4000;
+        public int RechargeMilliPerDay = 5000;
         public int PossessCost = 5, OrderCost = 1;
 
         public void Write(System.IO.BinaryWriter b)
@@ -85,7 +85,7 @@ namespace Cell.Sim.Game
         public const int TicksPerYear = YearDays * Budget.TicksPerDay;
         public const int TargetYears = 80;
         /// <summary>Set by the LC21 sweep (MVP.md, G1).</summary>
-        public const int CampaignWearOddsTicks = 216000;
+        public const int CampaignWearOddsTicks = 300000;
         public const int CampaignSomaticPermille = 0;
         /// <summary>Reference timescale: one year is 365 days, so wear is 36.5 times slower than in the campaign.</summary>
         public const int ReferenceWearOddsTicks = CampaignWearOddsTicks * 73 / 2;

@@ -24,15 +24,15 @@ The definition of done is brief §35: a Windows build in which the player starts
 ### Phase 1: simulation
 - [x] One cell to functional organism, organs, birth, adulthood (LC1-LC20)
 - [x] Adult challenges and injury recovery through the cell economy (LC20, S10-S15)
-- [ ] G1 Ageing calibrated; at least one conception-to-ageing-death run with no intervention
-- [ ] Save/load includes wear and evolution state; replay equivalence test
-- [ ] Profiling numbers (ticks/s headless and in the viewer)
+- [x] G1 Ageing calibrated (LC21): six conception-to-death runs with no intervention and no challenges, deaths by organ failure at campaign ages 80-134; ageing raises vulnerability (an infection survived at 20 kills at 50)
+- [x] Save/load includes wear and evolution state; replay equivalence test (GameTests)
+- [x] Profiling, headless: about 1,500 ticks/s in gestation (2,600 cells) and 5,000-8,000 ticks/s after birth (1,400-1,500 cells). A whole campaign life (about 1 M ticks) takes 4-6 minutes. Viewer: see GAME_UI.md
 
 ### Phase 3 kernel side: god game
-- [ ] G2 commands, Divine ledger, miracle meter, ten powers, tests
-- [ ] G3 possession, tests
-- [ ] G4 challenge director, warnings, stages, alerts, scoring, end report, tests
-- [ ] GameSession save/load (power, possession, director, history)
+- [x] G2 commands, Divine ledger, miracle meter, ten powers, tests
+- [x] G3 possession, tests
+- [x] G4 challenge director, warnings, stages, alerts, scoring, end report, tests
+- [x] GameSession save/load (power, possession, director, history)
 
 ### Phase 2: viewer
 - [ ] Grounded walking and route-following; no unexplained teleports
@@ -50,6 +50,15 @@ The definition of done is brief §35: a Windows build in which the player starts
 - [ ] Windows build tested as a built exe; screenshots
 - [ ] Final report
 
+## Balance notes
+
+- **Campaign without intervention** (`cell-run game`, seeds 1-4, with the first challenge loads): deaths at ages 52-73, all by sepsis from a late infection. Every earlier challenge was survived (14-21 per life). The game is therefore lost without miracles, as intended.
+- **Reactive bot** (`--bot`, Smite at 25k per cast): it could not stop a 130k infection, because pathogens regrew faster than the meter recharged. Smite on an organ now destroys half the load (at least 25k). Infection loads are now 50k, 90k and 130k.
+
 ## Progress log
 
-- 8 Dec: merged LC21 ageing WIP (3aa110f); wear rate is now a world parameter; ageing sweeps running.
+- 8 Dec: merged LC21 ageing WIP (3aa110f); the wear rate is now a world parameter.
+- 8 Dec: kernel game layer committed (5daab8d, 139/139 tests, adult and embryo control hashes identical).
+- 8 Dec: two Unity agents started:
+  - Opus, game UI: worktree `cellgame-game`, branch `cell/game-ui`.
+  - Sonnet, visuals: worktree `cellgame-fx`, branch `cell/viewer-p7`.

@@ -275,8 +275,9 @@ namespace Cell.Sim.Game
                         int bp = w.BloodPool(c.Comp), tp = w.TissuePool(c.Comp);
                         long load = w.Pathogen[bp] + w.Pathogen[tp];
                         if (load <= 0) return Bad("no pathogens there");
-                        effect = $"destroys up to 25000 pathogens (load {load})";
-                        if (execute) { long r = w.SmitePathogen(tp, 25000); w.SmitePathogen(bp, 25000 - r); }
+                        long kill = Math.Max(25000, load / 2);
+                        effect = $"destroys {Math.Min(kill, load)} of {load} pathogens there";
+                        if (execute) { long r = w.SmitePathogen(tp, kill); w.SmitePathogen(bp, kill - r); }
                     }
                     break;
                 }
@@ -455,7 +456,7 @@ namespace Cell.Sim.Game
                 int t = w.TypeIdOf(i);
                 if (t == Budget.TFatCell) { v.StoredFat += w.SlotOf(i, S.StoredFat); fatCells++; }
                 if (t == Budget.TRedCell || t == Budget.TPlatelet) continue;
-                n++; dmg += w.DamageOf(i); wear += w.WearOf(i);
+                n++; dmg += w.DamageOf(i) - w.WearOf(i); wear += w.WearOf(i);   // damage above the irreversible wear (injury now), and the wear (age)
                 if (t == Budget.TBloodStem) { stems++; if (w.WearOf(i) >= Budget.LifeSenescentWear) senescent++; }
             }
             v.Live = w.Live;
@@ -472,7 +473,7 @@ namespace Cell.Sim.Game
                 Part((int)(v.ArtO2 * 100 / 55000), "oxygen");
                 Part((int)(v.ArtGlucose * 100 / 12000), "blood sugar");
                 Part(v.FatFullPermille * 100 / 300 + 20, "fat reserves");
-                long reff = WaterRef(); if (reff > 0) Part((int)(100 - (reff - v.BodyWater) * 2000 / reff), "water");
+                if (waterScore < 100) Part(waterScore, "water");
                 Part(100 - v.MeanDamagePermille / 4, "injury");
                 Part(100 - (int)Math.Min(100, v.Pathogen / 1000), "infection");
                 foreach (var t in Essential) if (everSeen[t] == 1) Part(Math.Min(100, w.CountByType[t] * 100 / Math.Max(1, DesignOf(t))), TypeTitle(t));
@@ -487,7 +488,9 @@ namespace Cell.Sim.Game
             Stage = StageNow();
         }
 
-        long WaterRef() { long m = 0; foreach (var x in waterRing) if (x > m) m = x; return m; }
+        /// <summary>Mean body water at the previous midnights (0 until a few exist): the hydration reference.</summary>
+        long WaterRef() { long sum = 0; int n = 0; foreach (var x in waterRing) if (x > 0) { sum += x; n++; } return n >= 3 ? sum / n : 0; }
+        int waterScore = 100;
 
         /// <summary>Types whose loss is an organ failure, with a player-facing title.</summary>
         public static readonly int[] Essential = { Budget.TNeuron, Budget.THeartMuscle, Budget.TAlveolar, Budget.TKidneyTubule, Budget.TLiverCell, Budget.TGutLining, Budget.TSkin, Budget.TRedCell, Budget.TBloodStem, Budget.TFatCell, Budget.TBetaCell, Budget.TSkeletalMuscle };
@@ -525,19 +528,24 @@ namespace Cell.Sim.Game
                 present[t] = now ? 1 : 0;
             }
             if (tick < GameTime.BirthTick) return;
-            if (tick % Budget.TicksPerDay == 0 && tick > GameTime.BirthTick + Budget.TicksPerDay) { waterRing[waterRefIdx] = v.BodyWater; waterRefIdx = (waterRefIdx + 1) % waterRing.Length; }   // after the placenta has gone
+            long reff = WaterRef();
+            if (tick % Budget.TicksPerDay == 0 && tick > GameTime.BirthTick + Budget.TicksPerDay)
+            {
+                // hydration is judged once a day at the same hour, against the mean of earlier days (after the placenta has gone)
+                waterScore = reff > 0 ? (int)Math.Max(0, Math.Min(100, 100 - (reff - v.BodyWater) * 2500 / reff)) : 100;
+                if (reff > 0 && v.BodyWater * 100 < reff * 94) Raise(AlertLevel.Critical, "water", "Severe dehydration", true, 720);
+                else if (reff > 0 && v.BodyWater * 100 < reff * 97) Raise(AlertLevel.Warning, "waterw", "The body is drying out", false, 720);
+                if (reff == 0 || v.BodyWater * 100 >= reff * 97) { waterRing[waterRefIdx] = v.BodyWater; waterRefIdx = (waterRefIdx + 1) % waterRing.Length; }   // the reference learns only from normal days
+            }
             if (v.ArtO2 < 15000) Raise(AlertLevel.Critical, "o2", "Suffocation: arterial oxygen is critically low", true, 720);
             else if (v.ArtO2 < 30000) Raise(AlertLevel.Warning, "o2w", "Oxygen is running low in the blood", false, 720);
             if (v.ArtGlucose < 2000) Raise(AlertLevel.Critical, "glc", "Starvation: blood sugar is critically low", true, 720);
             else if (v.ArtGlucose < 5000) Raise(AlertLevel.Warning, "glcw", "Blood sugar is low", false, 720);
             if (v.FatFullPermille < 100 && tick > GameTime.BirthTick + GameTime.TicksPerYear) Raise(AlertLevel.Warning, "fat", "Fat reserves are nearly gone", true, Budget.TicksPerDay * 2);
-            long reff = WaterRef();
-            if (reff > 0 && v.BodyWater * 100 < reff * 95) Raise(AlertLevel.Critical, "water", "Severe dehydration", true, 720);
-            else if (reff > 0 && v.BodyWater * 100 < reff * 98) Raise(AlertLevel.Warning, "waterw", "The body is drying out", false, 720);
             if (v.Pathogen > 20000) Raise(AlertLevel.Warning, "infect", $"Infection: {v.Pathogen / 1000}k pathogens in the body", true, 720);
             if (tick % Budget.TicksPerDay == 0)
             {
-                if (liveDayAgo > 0 && v.Live * 10 < liveDayAgo * 8) Raise(AlertLevel.Critical, "crash", $"Population crash: {liveDayAgo} -> {v.Live} creatures in a day", true, Budget.TicksPerDay);
+                if (liveDayAgo > 0 && v.Live * 10 < liveDayAgo * 8 && tick > GameTime.BirthTick + Budget.TicksPerDay) Raise(AlertLevel.Critical, "crash", $"Population crash: {liveDayAgo} -> {v.Live} creatures in a day", true, Budget.TicksPerDay);
                 liveDayAgo = v.Live;
             }
             if (v.Condition < 25) Raise(AlertLevel.Critical, "cond", $"Critical condition ({v.Condition}%): {v.Weakest}", true, Budget.TicksPerDay);
@@ -573,8 +581,19 @@ namespace Cell.Sim.Game
         {
             if (!W.OrganismDead) return "alive";
             if (W.Tick < GameTime.BirthTick + 2 * GameTime.TicksPerYear) return "premature: failed development";
-            foreach (var c in Plan) if (c.Start <= W.DeathTick && W.DeathTick < c.End + 2 * Budget.TicksPerDay) return "premature: " + c.Name.ToLowerInvariant();
-            if (Stats.ReachedTargetTick >= 0 || V.AgeingPermille >= 400) return "natural: old age";
+            string cause = (W.DeathCause ?? "").ToLowerInvariant();
+            if (Stats.ReachedTargetTick >= 0) return "natural: old age";
+            Challenge near = null;
+            foreach (var c in Plan)
+            {
+                if (c.Start > W.DeathTick || W.DeathTick >= c.End + 2 * Budget.TicksPerDay) continue;
+                bool match = (c.Kind == ChallengeKind.Infection && (cause.Contains("infection") || cause.Contains("sepsis"))) || ((c.Kind == ChallengeKind.Injury || c.Kind == ChallengeKind.BloodLoss) && (cause.Contains("blood") || cause.Contains("injur")));
+                if (match || near == null) near = c;
+                if (match) break;
+            }
+            bool organ = !(cause.Contains("infection") || cause.Contains("sepsis") || cause.Contains("blood"));
+            if (organ && Stage == Stage.Decline) return "old age, before the target";
+            if (near != null) return "premature: " + near.Name.ToLowerInvariant();
             return "premature: organ failure";
         }
 
@@ -622,7 +641,7 @@ namespace Cell.Sim.Game
                 b.Write(PowerMilli); b.Write(PossessedBorn); b.Write(Ended);
                 Stats.Write(b);
                 foreach (var x in present) b.Write(x); foreach (var x in everSeen) b.Write(x);
-                b.Write(liveDayAgo); b.Write(nextChallenge); b.Write(waterRefIdx); foreach (var x in waterRing) b.Write(x);
+                b.Write(liveDayAgo); b.Write(nextChallenge); b.Write(waterRefIdx); b.Write(waterScore); foreach (var x in waterRing) b.Write(x);
                 b.Write(cooldown.Count); foreach (var kv in cooldown) { b.Write(kv.Key); b.Write(kv.Value); }
                 b.Write(History.Count);
                 foreach (var c in History) WriteCmd(b, c);
@@ -646,7 +665,7 @@ namespace Cell.Sim.Game
                 g.Stats.Read(b);
                 for (int k = 0; k < g.present.Length; k++) g.present[k] = b.ReadInt32();
                 for (int k = 0; k < g.everSeen.Length; k++) g.everSeen[k] = b.ReadInt32();
-                g.liveDayAgo = b.ReadInt32(); g.nextChallenge = b.ReadInt32(); g.waterRefIdx = b.ReadInt32();
+                g.liveDayAgo = b.ReadInt32(); g.nextChallenge = b.ReadInt32(); g.waterRefIdx = b.ReadInt32(); g.waterScore = b.ReadInt32();
                 for (int k = 0; k < g.waterRing.Length; k++) g.waterRing[k] = b.ReadInt64();
                 int nc = b.ReadInt32(); for (int k = 0; k < nc; k++) { string key = b.ReadString(); g.cooldown[key] = b.ReadInt32(); }
                 int nh = b.ReadInt32(); for (int k = 0; k < nh; k++) g.History.Add(ReadCmd(b));

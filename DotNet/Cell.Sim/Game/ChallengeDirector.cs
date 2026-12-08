@@ -41,7 +41,7 @@ namespace Cell.Sim.Game
 
         public static int MalnutritionPermille(int sev) => sev == 1 ? 500 : sev == 2 ? 400 : 350;
         public static int AirPercent(int sev) => sev == 1 ? 75 : sev == 2 ? 65 : 55;
-        public static long InfectionLoad(int sev) => 50000L * sev;
+        public static long InfectionLoad(int sev) => sev == 1 ? 50000 : sev == 2 ? 70000 : 100000;   // probes (MVP.md): 100k kills at age 50 but not at 20; 150k kills at any age
         public static int InjuryBlood(int sev) => 50 * sev;
         public static int BleedBlood(int sev) => 150 + 50 * sev;
 
@@ -93,7 +93,7 @@ namespace Cell.Sim.Game
                 case ChallengeKind.Dehydration: c.Start = t0; c.End = t0 + sev * Budget.TicksPerDay; break;
                 case ChallengeKind.LowOxygen: c.Start = t0 + 480; c.End = c.Start + 720 * sev; break;
                 case ChallengeKind.Exertion: c.Start = t0 + 480; c.End = c.Start + 360 * sev; break;
-                default: c.Start = t0 + 600; c.End = c.Start + 60; break;   // infection, injury, haemorrhage: one event
+                default: c.Start = t0 + 600; c.End = c.Start + Budget.TicksPerDay; break;   // infection, injury, haemorrhage: one event, then a day to fight it off
             }
             c.Warn = c.Start - WarnTicks;
             return c;

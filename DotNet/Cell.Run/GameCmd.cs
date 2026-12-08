@@ -15,6 +15,58 @@ namespace Cell.Run
     /// Writes alerts.txt, vitals.csv (daily), report.txt and history.txt.</summary>
     public static class GameCmd
     {
+        /// <summary>`cell-run probe --load CKPT --day D --kind hunger|injury|infection|bleed|combined [--sev S] [--after DAYS]`: an
+        /// S09 Life checkpoint continued with one challenge at day D (vulnerability with age, MVP.md). Prints the day of death or
+        /// the lowest live count, fat and arterial glucose, and the recovery.</summary>
+        public static int Probe(Dictionary<string, string> o)
+        {
+            var w = Checkpoint.Load(Registry.Default, File.ReadAllBytes(Program.Opt(o, "load", "")));
+            int day = Program.OptI(o, "day", w.Tick / Budget.TicksPerDay + 1), sev = Program.OptI(o, "sev", 3), after = Program.OptI(o, "after", 30);
+            string kind = Program.Opt(o, "kind", "hunger");
+            var plan = new List<Challenge>();
+            void Add(ChallengeKind k, int start, int end) => plan.Add(new Challenge { Kind = k, Severity = sev, Start = start, End = end, Warn = start - 1440 });
+            int t0 = day * Budget.TicksPerDay;
+            if (kind == "hunger" || kind == "combined") Add(ChallengeKind.Hunger, t0, t0 + (1 + sev) * Budget.TicksPerDay);
+            if (kind == "injury" || kind == "combined") Add(ChallengeKind.Injury, t0 + 600, t0 + 660);
+            if (kind == "infection" || kind == "combined") Add(ChallengeKind.Infection, t0 + 600, t0 + 660);
+            if (kind == "bleed") Add(ChallengeKind.BloodLoss, t0 + 600, t0 + 660);
+            var sim = new Simulation(w, ChallengeDirector.Build(plan, "probe"));
+            long minLive = long.MaxValue, minGlc = long.MaxValue; int art = w.BloodPool(Budget.CArterial);
+            int baseLive = w.Live, back = -1;
+            while (w.Tick < (day + after) * Budget.TicksPerDay && !w.OrganismDead)
+            {
+                sim.StepTick();
+                if (w.Tick < t0) continue;
+                if (w.Tick % 60 == 0)
+                {
+                    minLive = Math.Min(minLive, w.Live); minGlc = Math.Min(minGlc, w.PoolAmt[art * World.PS + S.Glucose] * 1000 / Math.Max(1, w.PoolVol[art]));
+                    if (back < 0 && w.Tick > t0 + 2 * Budget.TicksPerDay && w.Live * 100 >= baseLive * 95) back = w.Tick;
+                }
+            }
+            Console.WriteLine($"probe {kind} sev {sev} at day {day}: {(w.OrganismDead ? $"DEAD day {w.DeathTick / 1440.0:F2} ({w.DeathCause})" : "survived")}  live {baseLive} min {minLive}  min art glucose {minGlc}  recovered to 95% live at day {(back < 0 ? "-" : (back / 1440.0).ToString("F1"))}");
+            return 0;
+        }
+
+
+        /// <summary>--bot: a simple guardian that answers the measured crises with the matching miracle (balance check: can a
+        /// player who reacts carry the body to old age?). It reads only what the HUD shows.</summary>
+        static void Bot(GameSession g)
+        {
+            var v = g.V; var w = g.W;
+            void Cast(Command c) { if (g.PreviewOf(c).Valid) g.Submit(c); }
+            if (v.Pathogen > 40000)
+            {
+                // smite where the load is highest
+                int best = -1; long most = 0;
+                for (int l = 0; l < w.NC; l++) { long x = w.Pathogen[3 * l] + w.Pathogen[3 * l + 1]; if (x > most) { most = x; best = w.Comps[l].Id; } }
+                if (best >= 0) Cast(new Command { Power = Power.Smite, Comp = best, Param = 1 });
+            }
+            else if (v.ArtO2 < 25000) Cast(new Command { Power = Power.Oxygenate, Comp = Budget.CLung });
+            else if (v.ArtGlucose < 4000) Cast(new Command { Power = Power.Nourish, Comp = Budget.CGut, Param = S.Glucose });
+            else if (v.Condition < 40 && v.Weakest == "water") Cast(new Command { Power = Power.Hydrate, Comp = Budget.CGut });
+            else if (v.MeanDamagePermille > 150) Cast(new Command { Power = Power.Heal, Comp = Budget.CSkin });
+        }
+
         public static int Cmd(Dictionary<string, string> o)
         {
             var cfg = new GameConfig
@@ -42,6 +94,7 @@ namespace Cell.Run
                     script.Add((int.Parse(f[0]), new Command { Power = (Power)Enum.Parse(typeof(Power), f[1], true), Comp = int.Parse(f[2]), Cell = int.Parse(f[3]), Param = int.Parse(f[4]), Value = int.Parse(f[5]) }));
                 }
             script.Sort((a, b) => a.tick.CompareTo(b.tick));
+            bool bot = o.ContainsKey("bot");
             var alerts = new StreamWriter(Path.Combine(outDir, "alerts.txt"));
             var vit = new StreamWriter(Path.Combine(outDir, "vitals.csv"));
             vit.WriteLine("tick,age_tenths,stage,condition,weakest,power,live,art_o2,art_glucose,stored_fat,fat_full_permille,body_water,pathogen,mean_damage_permille,ageing_permille,senescent_stem_permille,clones,ledger_ok");
@@ -51,6 +104,7 @@ namespace Cell.Run
             while (g.W.Tick < endTick && !g.Ended)
             {
                 while (si < script.Count && script[si].tick <= g.W.Tick) g.Submit(script[si++].c);
+                if (bot && g.W.Tick % 60 == 0 && g.W.Tick > GameTime.BirthTick) Bot(g);
                 g.Step();
                 foreach (var a in g.TakeAlerts()) alerts.WriteLine($"{GameSession.TickText(a.Tick),-18} {a}");
                 if (g.W.Tick % Budget.TicksPerDay == 0)
