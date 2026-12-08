@@ -287,3 +287,58 @@ E02 free-rider figures: fat total 19.26 M of 20 M on day 1, 10.87 M on day 8, 1.
 ## 6. Acceptance (owner)
 
 Walkers walk on the terrain. Circulating creatures follow connected channels. Nobody crosses unrelated terrain. Fixed tissue cells stay put. Division reads as reproduction. Death and differentiation have meaningful transitions. Specialist activities can be told apart. Every major organ has its own look and personality, and its activity follows real state. Lineage competition is understandable by watching. Playback can be slowed enough to watch individuals, with natural animation between ticks. Large relocations have understandable transitions; birth and differentiation are not mistaken for teleports; unexplained appearances and disappearances are gone. Pause, step and speed changes work. Animation queues stay bounded at high speed. Responsive at adult populations. The simulation is unchanged by the viewer. The Unity scene is actually opened and tested, with screenshots and, if practical, a short video of walking, division, specialist activities and organ animations.
+
+
+## 7. Phase 7 (game polish, 8 Dec)
+
+Branch `cell/viewer-p7` (worktree `cellgame-fx`), cut from `cellular-life` at 5daab8d. One viewer agent. Nothing in `DotNet/` or the game UI files was edited.
+
+### Findings (Life world)
+
+- `L1-life` is scenario 8 (gestation only): it never fires the birth event. Birth (World.Birth: the cord is cut, every placental cell leaves as `Cause.Removed`) belongs to scenario 9 (S09 Birth, day 40 = tick 57,600). The captures use a preset named `L2-birth` (fixture `life`, scenario `9`), slotted in by `V7Capture.UseBirthPreset()`. **Hook for the lead: add the same preset to `SimHost.ScenarioPresets`** (`new EvoPreset { Name = "L2-birth", Fixture = "life", Scenario = "9", Days = 60 }`).
+- The kernel steps the Life world fast: 57,600 ticks in about 2 minutes inside Unity batch mode, so gestation was run in full (no shortcut).
+- Census (`out/viewer/v7/life/life_log.txt`): day 2: 277 cells (EmbryoOuter 48, Ectoderm 16, Mesoderm 56, Endoderm 18, already Lung/Gut/Heart/Brain); day 12: 2601; day 39: 2516 (EmbryoOuter 495); day 41: 1966 and no cell left in EmbryoOuter. The germ layers hold 16 / 56 / 18 cells until about day 20, and are empty by day 39.
+- Looked at overview and close-ups of every embryo region at days 2, 12, 39, 41. No creatures off the ground, no pops. The defects: the placenta and germ-layer regions were generic mounds (no personality, no face), and at birth 482 placental cells collapsed at once with the abrupt "removed" sequence.
+- A viewer bug found on the way: `Mathf.SmoothStep` is not GLSL `smoothstep`; the villi mask used it and came out flat (caught by the new test).
+- The wear of a cell is part of `World.CDamage` (damage never recovers below wear). `CreatureLook.FromKernel` and the need symbols therefore now use `CDamage - WearOf` as injury, so old age is shown by the ageing look and not as an ill, distressed creature.
+- `Wellbeing.cs` is not mine and still counts wear as damage for `Wellbeing.OfCell` (inspector, organ wellbeing): see "not done".
+
+### What changed
+
+- **Placenta (`OrganKind.Placenta`, region `EmbryoOuter`)**: a mound of three trunks forking twice towards the rim (`OrganShapes.Villi`, mirrored in `CellViewFlesh.shader`), rose-salmon palette, nourishment flowing inward along the branches. Activity from kernel values: x = cord flow `UmbilicalRateNow / UmbilicalRate1024`, y = exchange surface `CountByType[Trophoblast] x PlacentaConductance / 1024`, z = withering 1 once `CordOpen` is false. Face: warm and bright while the cord carries, sleepy, slack and smaller as it withers.
+- **Withering at birth**: the shader target z goes to 1 and eases at `OrganLife.WitherRate` (0.1 per second, about 10 s): the branches slump, the mound greys and goes barren, the glow stills. The placental cells (Removed from EmbryoOuter) now get the ageing death sequence (slow collapse, grey, sink) over 7 to 14 s each (`CreaturePopulation.Withered`) instead of the abrupt removal one.
+- **Nursery (`OrganKind.Nursery`, EmbryoInner, Ectoderm, Mesoderm, Endoderm)**: a soft dome blistered with round buds, pearly palette, buds shimmer and flare with births in the layer; a wide-eyed curious face while the layer has residents.
+- **Need symbols** (`Fx/NeedSymbols.cs`): thought bubbles from real state: Energy (World.Inv[ATP] / design), Oxygen (Inv[O2] / the type's design), Hunger (BodyPermille below 0.9 for mature cells, or glucose + amino acids + fatty acids below 0.3 of design), Damage ((DamageOf - WearOf) / 1000 from 0.06), Plenty (food at 2x design and ATP at 0.9), Growth (CMature == 0). Strongest need wins; growth outranks plenty. Within 20 units of the camera, at most 40, plus always the selected and the possessed creature (`CreatureRenderer.ShowNeedSymbols` turns them off).
+- **Ageing** (`Fx/AgeLook.cs`): from `World.WearOf`: pallor up to 0.65, stoop up to 0.5 (the shader slows the animation with it), glow down to half, motion amplitude down to 0.65. Organ faces use the mean wear of the cells resident in their region (`OrganLife.MeanWear`): heavier lids, lower mouth, paler, dimmer, slightly smaller.
+- **Divine FX** (`Fx/MiracleFx.cs`) and the **possession halo**: see hooks. Nourish gold globules rain; Hydrate translucent blue drops; Oxygenate blue bubbles rise; Heal green motes rise with a green glow; Cleanse dark violet specks lifted away; Energise warm glow orbs with light flowing in; Inspire three coloured pulse rings (magenta, cyan, gold); Smite dark specks and dying embers shrivel inwards; Bless iridescent shimmer. One pooled ring (`Effects.Cap` 2046) and one frame buffer (`FxBuffer`, 3069 instances) bound everything.
+- **Resource vocabulary** (`Fx/ParticleVocab.cs`, one table): O2 blue bubbles; glucose gold globules; amino acids three linked beads; fatty acids amber teardrops; water translucent blue (glass pass); signals coloured streaks; urea, CO2 and lactate dark irregular tumbling specks; ATP is not a particle (nothing crosses a membrane): it is the inner glow of the creature. Audit result: before, glucose was orange (same hue family as fatty acid, which was yellow), lactate was bright pink, water was opaque, every particle was an octahedron. All particles are now round meshes (162 vertices) scaled per kind; a second shader `CellViewGlass` draws translucent ones after the creatures with no depth write.
+
+### Hooks for the game UI
+
+- `MiracleFx.Cast(int power, Vector3 worldPoint, float radius)` (also `Cast(Cell.Sim.Game.Power, ...)`) when a power succeeds; `MiracleFx.Possessed(Vector3 worldPoint)` at the moment of possession. The point is a world position (use `Pop.Pos[slot]` or the region centre); radius 1 to 30. Time is the viewer's animation clock, passed by `CreatureRenderer.Fill` each frame.
+- Possession halo: automatic, from `World.PossessedCell` (read only).
+- Selected creature's need symbol: automatic, from `CreatureRenderer.SelectedSlot` (already set by `ViewerApp.UpdateVisuals`).
+- **For the lead at merge**: (1) add the `L2-birth` preset to `SimHost.ScenarioPresets` (above); (2) optionally a toggle for `app.Renderer.ShowNeedSymbols`; (3) call `MiracleFx.Cast` from the UI when the session reports a successful power. No change to `ViewerApp`, `ViewerBehaviour` or `Overlays` was needed.
+
+### Tests (actually run)
+
+EditMode via the project's batch command (steps of `viewer-check.ps1` run by hand: kernel sync, cell-run day 1 for the hash test, then `-runTests -testPlatform EditMode`): 45 of 45 passed (37 existing, 8 new V7), last run on the final code. New `Tests/V7Tests.cs` (8 tests): need-symbol selection from state and from real kernel state with its bounds; ageing monotonic in wear (look, organ face); organ face mean wear equals the mean of `WearOf` over residents; FX pool bounded (400 casts, every power emits, renderer cap, nothing lingers); possession halo follows `World.PossessedCell`; placenta personality reads `UmbilicalRateNow`, `CountByType[Trophoblast]`, `CordOpen` (and withers after `World.Birth()` in the test's own world); resource vocabulary shapes and colours.
+
+### Performance
+
+CPU per frame (visual update + render submission, 120 frames after warm-up, M0-reference, 2,917 creatures, x1, batch mode, no GPU time): before (V6 files at 5daab8d) overview 4.95 ms, close (gut at 26) 4.40 ms; after overview 4.99 ms, close 4.52 ms. The close view draws 19 particles. A crowd of 40 need bubbles adds a few hundred sphere instances.
+
+### Captures (`out/viewer/v7/`, not committed)
+
+`life/` (days 2, 12, 39, 41: overview, each embryo region, heart); `birth/` (placenta at day 20, close, top; nursery layers; day 40 before; `birth_t0_3` to `birth_t18_0`: the placenta withering over 18 s at x1; `placenta_after_overview`); `fx_old/` (wear mean 391, max 900, 77 senescent of 2735, the world run with `WearOddsTicks` 9000 set at set-up, as the game campaign does): `need_*.png` (Energy, Oxygen, Hunger, Growth, Plenty), `need_crowd`, `need_far_none`, `old_creature` and `young_creature`, `face_*` (organ faces); `miracle_<Power>.png` (four frames each), `possess_moment`, `possess_halo`, `possess_halo_far`; `fx_young/` (same world at the default wear rate: the young organ faces and an earlier set); `perf_before.txt`, `perf_after.txt`.
+
+### Not done / uncertain
+
+- The captures set `World.PossessedCell` directly (the viewer itself only reads it): `ViewerApp` cannot host a `GameSession`. Likewise the old body uses `WearOddsTicks` set at world set-up.
+- `Wellbeing.cs` (not mine) still treats wear as damage for the inspector and organ wellbeing: an aged cell reads "distressed" there. Suggest `Read` subtracts `WearOf`.
+- The withered placenta still shows ragged edges where the sagging relief meets the fixed fluid surfaces (the same limit as the fat mound in section 4).
+- The placenta region position comes from the generic ring placement in `WorldLayout` (not mine); the embryo regions sit among the organs and `Chronicle.DesignTotal` is 0 for them, so they cannot be clicked as regions.
+- Need symbols: "Plenty" is common among embryonic and progenitor cells (food stores above 2x design); it is the mildest symbol and loses to any need. At very far zoom no bubbles show except the selected and possessed ones. Symbol thresholds are judgement calls, named as constants in `NeedSymbols`.
+- Ageing is not convincingly shown by the captures: `old_creature` and `young_creature` (blood stem cells, wear 900 and 100) are badly framed and the pallor is hard to see at that skin colour. The organ-face ageing (`face_*` in `fx_old` against `fx_young`) was not compared by eye either. Treat the ageing look as unverified visually; its monotonicity is tested.
+- `V6Tests.SingleStep_WaitsForTheStepsTransitions` is wall-clock sensitive: it failed once (6.57 s against a 6 s bound) and passed on the next two full runs without a code change in between.
+- GPU time was not measured; no Windows player build was made.
