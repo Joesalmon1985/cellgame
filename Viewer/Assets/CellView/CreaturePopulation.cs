@@ -121,6 +121,8 @@ namespace CellView
         public readonly byte[] BurstBorn;           // 1 = born in a burst (BurstBirth event: shed by a progenitor), 0 = division
         public long[] DeathsByCause = new long[CauseInfo.Count];
         public long Plugs;
+        /// <summary>Placental cells shown withering after the birth (V7).</summary>
+        public long Withered;
         int[] compLocal;
 
         public int ActiveCount { get; private set; }
@@ -274,8 +276,12 @@ namespace CellView
                                 && ev.Pool / 3 < W.Comps.Length && W.Comps[ev.Pool / 3].Id == Budget.CSkin;
                             if (plug) Plugs++;
                             if (ev.A >= 0 && ev.A < DeathsByCause.Length) DeathsByCause[ev.A]++;
-                            float secs = (plug ? 9f : CorpseBase(ev.A)) * (Tier == PlayTier.Slow ? 1f : Tier == PlayTier.Medium ? 0.5f : 0.3f);
-                            Corpses[corpseHead] = new Corpse { Type = SlotType[s], Pos = Pos[s], Yaw = Yaw[s], Start = Time, Scale = Grow[s] * BodyScale[s], Cause = (byte)ev.A, Uid = ev.Uid, Used = true, Seconds = secs, Plug = plug };
+                            // the placenta delivered at birth (Cause.Removed from the EmbryoOuter compartment): its cells wither slowly, each at
+                            // its own pace (the ageing sequence: grey, pale, sinking), instead of collapsing at once
+                            bool placental = ev.A == (int)Cause.Removed && ev.Pool >= 0 && ev.Pool / 3 < W.Comps.Length && W.Comps[ev.Pool / 3].Id == Budget.CEmbryoOuter;
+                            float secs = (plug ? 9f : placental ? 7f + 7f * Noise.U01(ev.Uid, 77U) : CorpseBase(ev.A)) * (Tier == PlayTier.Slow ? 1f : Tier == PlayTier.Medium ? 0.5f : 0.3f);
+                            if (placental) Withered++;
+                            Corpses[corpseHead] = new Corpse { Type = SlotType[s], Pos = Pos[s], Yaw = Yaw[s], Start = Time, Scale = Grow[s] * BodyScale[s], Cause = (byte)(placental ? (int)Cause.Age : ev.A), Uid = ev.Uid, Used = true, Seconds = secs, Plug = plug };
                             corpseHead = (corpseHead + 1) % Corpses.Length;
                             Retire(s);
                             Queue.Started[(int)AnimKind.Death]++;
@@ -554,9 +560,9 @@ namespace CellView
         {
             if (!ActivityTable.TryGet(W.Reg, rule, out var row)) return;
             int what; Vector4 col; byte kind;
-            if (row.Substance >= 0 && (row.P == Prim.Absorb || row.P == Prim.Release || row.P == Prim.Exchange)) { what = row.Substance; col = ActivityTable.SubstanceColor(what); kind = 0; }
-            else if (row.Signal >= 0) { what = 12 + row.Signal; col = ActivityTable.SignalColor(row.Signal); kind = 1; }
-            else if (row.P == Prim.Attack && W.Pathogen[DispPool[s]] > 0) { what = PathogenWhat; col = new Vector4(0.25f, 0.2f, 0.22f, 0.35f); kind = 2; }
+            if (row.Substance >= 0 && (row.P == Prim.Absorb || row.P == Prim.Release || row.P == Prim.Exchange)) { what = row.Substance; col = ParticleVocab.ColorOfSubstance(what); kind = ParticleVocab.KindOfSubstance(what); }
+            else if (row.Signal >= 0) { what = 12 + row.Signal; col = ActivityTable.SignalColor(row.Signal); kind = ParticleVocab.Spark; }
+            else if (row.P == Prim.Attack && W.Pathogen[DispPool[s]] > 0) { what = PathogenWhat; col = new Vector4(0.25f, 0.2f, 0.22f, 0.35f); kind = ParticleVocab.Pathogen; }
             else return;
             int t = SlotType[s];
             float h = HeightOf(t) * Mathf.Max(Grow[s], 0.3f);
@@ -565,7 +571,7 @@ namespace CellView
             if (dist > FxRange) return;
             int n;
             if (row.P == Prim.Exchange) n = Mathf.Clamp(Mathf.RoundToInt(8f * Mathf.Abs(amount) / O2Design(t)), 1, 6);
-            else if (kind == 1) n = 4;
+            else if (kind == ParticleVocab.Spark) n = 4;
             else n = Mathf.Clamp(2 + Mathf.RoundToInt(Mathf.Log(Mathf.Max(1, W.Reg.Rules.Get(rule).Quantum), 4f)), 2, 7);
             if (Tier == PlayTier.Medium) n = (n + 1) / 2; else if (Tier == PlayTier.Fast) n = 1;
             if (dist > FxRange * 0.6f) n = Mathf.Max(1, n / 2);
@@ -573,13 +579,13 @@ namespace CellView
             bool outward = row.Outward || (row.P == Prim.Exchange && amount < 0);
             var a = outward ? c : other; var b = outward ? other : c;
             float span = Vector3.Distance(a, b);
-            float dur = kind == 1 ? Mathf.Clamp(span / 16f, 0.6f, 2.4f) : Mathf.Clamp(0.5f + span * 0.25f, 0.8f, 1.8f);
+            float dur = kind == ParticleVocab.Spark ? Mathf.Clamp(span / 16f, 0.6f, 2.4f) : Mathf.Clamp(0.5f + span * 0.25f, 0.8f, 1.8f);
             if (Tier == PlayTier.Slow) dur *= 1.3f;
-            float arc = kind == 1 ? Mathf.Min(7f, 0.6f + span * 0.18f) : Mathf.Min(1.2f, 0.2f + span * 0.15f);
+            float arc = kind == ParticleVocab.Spark ? Mathf.Min(7f, 0.6f + span * 0.18f) : Mathf.Min(1.2f, 0.2f + span * 0.15f);
             // size grows a little with camera distance so a pulse or droplet stays readable from afar
             float far = Mathf.Clamp(dist / 12f, 1f, 3f);
-            float size = far * (kind == 1 ? 0.13f : what == S.O2 ? 0.12f : what == S.AminoAcid ? 0.09f : 0.11f);
-            float gap = kind == 1 ? 0.12f : 0.16f;
+            float size = far * (kind == ParticleVocab.Spark ? 0.13f : what == S.O2 ? 0.12f : what == S.AminoAcid ? 0.08f : what == S.Water ? 0.14f : 0.11f);
+            float gap = kind == ParticleVocab.Spark ? 0.12f : 0.16f;
             for (int k = 0; k < n; k++)
             {
                 var j = new Vector3(Noise.U01(SlotUid[s] + k, 61U) - 0.5f, 0f, Noise.U01(SlotUid[s] + k, 62U) - 0.5f) * 0.5f;

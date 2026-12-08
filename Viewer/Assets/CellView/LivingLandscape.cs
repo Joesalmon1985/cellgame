@@ -113,12 +113,15 @@ namespace CellView
                     case OrganKind.Brain: rate = 0.2f + 1.2f * a.x; break;                     // pulses with Connect / Signal firing
                     case OrganKind.Kidney: rate = 0.1f + 0.8f * a.x; break;                    // filtering flow with transport
                     case OrganKind.Muscle: rate = 0.2f + 0.8f * Mathf.Clamp01(a.x); break;
+                    case OrganKind.Placenta: rate = (0.12f + 0.9f * Mathf.Clamp01(a.x)) * (1f - a.z); break;   // nourishment flows with the cord; it stills as the placenta withers
+                    case OrganKind.Nursery: rate = 0.12f + 0.5f * a.x; break;
                     default: rate = 0.15f; break;
                 }
                 if (kd != OrganKind.Heart && kd != OrganKind.Lung) orgPh[i] = Mathf.Repeat(orgPh[i] + dt * 2f * Mathf.PI * rate, 2f * Mathf.PI * 100f);
                 // heart falter (share of heart muscle short of ATP): its displayed beat strength drops and stutters
                 if (kd == OrganKind.Heart) a.x *= 1f - 0.7f * a.y * (Mathf.Sin(beatPhase * 0.37f) > 0.3f ? 1f : 0.2f);
                 var r = L.Regions[i];
+                if (kd == OrganKind.Placenta) { vit[i] = 1f - 0.85f * a.z; regA[i] = new Vector4(vit[i], crowd[i], dmg[i], act[i]); }   // withering: the mound goes barren and grey
                 regC[i] = new Vector4((float)kd, a.x, a.y, a.z);
                 regD[i] = new Vector4(r.Center.x, r.Center.y, r.IsRim ? 1000f : r.Radius, orgPh[i]);
             }
@@ -143,7 +146,10 @@ namespace CellView
                 else
                 {
                     var r = L.Regions[i];
-                    if (r.IsTrunk || ch.DesignTotal[i] <= 0) continue;
+                    if (r.IsTrunk) continue;
+                    var ok = Organs.Kind[i];
+                    // regions with no design count (embryo): the placenta shows its face until it has withered away, a germ layer while it has residents
+                    if (ch.DesignTotal[i] <= 0 && !(ok == OrganKind.Placenta ? Organs.Shown[i].z < 0.98f || Organs.Last[i].Cells > 0 : ok == OrganKind.Nursery && Organs.Last[i].Cells > 0)) continue;
                     wb = ch.Regions[i].State.Face; v = vit[i]; d = dmg[i]; tint = r.Tint;
                 }
                 var pos = FacePosition(i, out float size);
@@ -167,6 +173,7 @@ namespace CellView
                 {
                     var a = Organs.Shown[i];
                     Character(Organs.Kind[i], a, orgPh[i], ref look, ref size, out twins, out twinGap);
+                    AgeLook.Organ(Organs.MeanWear[i], ref look, ref size);     // V7: the face ages with the mean wear of its residents
                 }
                 for (int tw = 0; tw < twins && faceCount < fm.Length; tw++)
                 {
@@ -215,6 +222,10 @@ namespace CellView
                 case OrganKind.Pancreas: F.w += 0.15f; look.Glow.w = Mathf.Clamp01(look.Glow.w + 0.5f * Mathf.Clamp01(a.x)); break;   // insulin brightens the eyes
                 case OrganKind.Muscle:  F.y -= 0.35f * Mathf.Clamp01(a.x); F.z += 0.1f; break;                                     // strains with Move work
                 case OrganKind.Lymph:   F.x += 0.25f; F.z -= 0.1f; break;                                                          // watchful
+                case OrganKind.Placenta:   // nurturing: a warm smile and bright eyes while the cord carries; sleepy, slack and fading as it withers
+                    F.w += 0.35f * (1f - a.z) - 0.5f * a.z; F.z += 0.15f + 0.7f * a.z; F.x += 0.1f - 0.4f * a.z; look.Glow.w = Mathf.Clamp01(look.Glow.w * (0.5f + 0.5f * a.y) * (1f - 0.8f * a.z) + 0.3f * a.x * (1f - a.z)); size *= 1f - 0.35f * a.z; break;
+                case OrganKind.Nursery:    // primordial: wide-eyed and curious, brows up, eyes flare with births
+                    F.x += 0.45f; F.z -= 0.2f; F.w += 0.2f; look.Glow.w = Mathf.Clamp01(look.Glow.w * 0.7f + 0.5f * a.x); size *= 0.8f; break;
             }
             F.x = Mathf.Clamp(F.x, -1f, 1f); F.y = Mathf.Clamp(F.y, -1f, 1f); F.z = Mathf.Clamp01(F.z); F.w = Mathf.Clamp(F.w, -1f, 1f);
             look.Face = F;

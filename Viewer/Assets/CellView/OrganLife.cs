@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CellView
 {
     /// <summary>Organ personalities (V6 O). Which organ a region is (by its compartment name).</summary>
-    public enum OrganKind { None = 0, Heart, Lung, Gut, Brain, Liver, Kidney, Fat, Marrow, Skin, Pancreas, Muscle, Lymph }
+    public enum OrganKind { None = 0, Heart, Lung, Gut, Brain, Liver, Kidney, Fat, Marrow, Skin, Pancreas, Muscle, Lymph, Placenta, Nursery }
 
     /// <summary>Organ silhouettes (V6 O, cosmetic): the static relief of each organ's mound at u = offset from the region centre /
     /// radius, baked into the terrain by WorldLayout so creatures stand on it. CellViewFlesh.shader (organShape) draws the
@@ -12,6 +12,26 @@ namespace CellView
     public static class OrganShapes
     {
         static float Sat(float x) => Mathf.Clamp01(x);
+
+        /// <summary>Branch mask 0..1 of the placental villous tree at polar (r, a): three trunks from the centre, each forking in two
+        /// at r = 0.4 and again at r = 0.7 (ridge width constant in arc length), so the mound reads as branching and nourishing.</summary>
+        /// <summary>GLSL smoothstep(e0, e1, x) (Mathf.SmoothStep is a different function).</summary>
+        static float Edge(float e0, float e1, float x) { float t = Mathf.Clamp01((x - e0) / (e1 - e0)); return t * t * (3f - 2f * t); }
+
+        public static float Villi(float r, float a)
+        {
+            float m = 0f;
+            for (int level = 0; level < 3; level++)
+            {
+                int n = 3 << level;                                       // branches in this ring
+                float lo = level == 0 ? 0.08f : level == 1 ? 0.36f : 0.66f, hi = level == 0 ? 0.46f : level == 1 ? 0.76f : 1.04f;
+                float band = Edge(lo - 0.04f, lo + 0.04f, r) * (1f - Edge(hi - 0.06f, hi + 0.02f, r));
+                float d = r * Mathf.Abs(Mathf.Sin(a * n * 0.5f)) / (n * 0.5f);   // distance to the nearest branch line
+                float w = 0.075f - 0.02f * level;
+                m = Mathf.Max(m, band * Mathf.Exp(-(d * d) / (w * w)));
+            }
+            return m;
+        }
         public static float Static(OrganKind k, Vector2 u)
         {
             float r = u.magnitude, a = Mathf.Atan2(u.y, u.x), body = Sat(1.2f - r), r2 = r * r;
@@ -53,6 +73,10 @@ namespace CellView
                     return body * (0.4f + 1.1f * (0.5f + 0.5f * Mathf.Sin(u.x * 26f))) - body * 1.5f * Sat(Mathf.Abs(u.y) * 1.6f - 0.4f);
                 case OrganKind.Lymph:      // knotted nodes
                     return body * 2.4f * Sat((0.5f + 0.5f * Mathf.Sin(u.x * 9f + 0.4f) * Mathf.Sin(u.y * 9f)) * 2.8f - 1.3f) - 1.2f * body;
+                case OrganKind.Placenta:   // a branching tree of villi: ridges that fork twice towards the rim, round a low central plate
+                    return body * (0.5f * (1f - r2) + 2.2f * Villi(r, a)) - 0.5f * body;
+                case OrganKind.Nursery:    // a primordial nursery: a soft dome blistered with round buds, no hard edges
+                    return body * (0.9f * (1f - r2) + 0.9f * Sat((0.5f + 0.5f * Mathf.Sin(u.x * 8.5f + 0.3f) * Mathf.Sin(u.y * 8.5f + 1.1f)) * 2.2f - 0.9f));
             }
             return 0f;
         }
@@ -71,6 +95,8 @@ namespace CellView
                 case "Brain": return OrganKind.Brain; case "Liver": return OrganKind.Liver; case "Kidney": return OrganKind.Kidney;
                 case "Fat": return OrganKind.Fat; case "Marrow": return OrganKind.Marrow; case "Skin": return OrganKind.Skin;
                 case "Pancreas": return OrganKind.Pancreas; case "Muscle": return OrganKind.Muscle; case "Lymph": return OrganKind.Lymph;
+                case "EmbryoOuter": return OrganKind.Placenta;
+                case "EmbryoInner": case "EmbryoEctoderm": case "EmbryoMesoderm": case "EmbryoEndoderm": return OrganKind.Nursery;
             }
             return OrganKind.None;
         }
@@ -83,6 +109,9 @@ namespace CellView
             public int FiredA, FiredB, FiredC;   // per organ: acting cells by kind of rule (see Of)
             public long Amount, AmountRef;       // per organ: an amount and its reference (see Of)
             public int Born;           // cells born this tick in the region (World.CBornTick == World.Tick - 1)
+            public long WearSum;       // sum of World.WearOf over the live cells resident in the region (mean wear = WearSum / Cells)
+            public int Trophoblasts;   // placenta: World.CountByType[TTrophoblast]
+            public bool CordOpen;      // placenta: World.CordOpen
         }
 
         /// <summary>Activity values (x main, y second, z third), each 0..1.5, as a pure function of the inputs:
@@ -93,7 +122,11 @@ namespace CellView
         /// Kidney x = share of tubule cells transporting; Fat x = total World.Inv[StoredFat] / design total (Start x design count);
         /// Marrow x = births this tick (any) / 4; Skin x = Sig.Damage in the skin tissue pool / Budget.BreachDamageLevel;
         /// Pancreas x = Sig.Insulin in its blood pool / reference; Muscle x = World.WorkPrev (Move work) / reference;
-        /// Lymph x = residents / design count.</summary>
+        /// Lymph x = residents / design count;
+        /// Placenta x = cord flow (World.UmbilicalRateNow / Budget.UmbilicalRate1024, i.e. the vessel lining that makes the cord),
+        /// y = exchange surface (trophoblast count x Budget.PlacentaConductance / 1024, the share of the villous surface in use, as
+        /// EmbryoPlacenta exchanges O2, CO2, water, urea and lactate), z = withering 1 once the cord is cut (World.CordOpen false);
+        /// Nursery x = births this tick in the layer / 4.</summary>
         public static Vector3 Of(OrganKind k, in Inputs i)
         {
             int cells = i.Cells;
@@ -113,6 +146,8 @@ namespace CellView
                 case OrganKind.Pancreas: return new Vector3(ratio, 0f, 0f);
                 case OrganKind.Muscle: return new Vector3(ratio, 0f, 0f);
                 case OrganKind.Lymph: return new Vector3(ratio, 0f, 0f);
+                case OrganKind.Placenta: return new Vector3(ratio, Mathf.Clamp01(i.Trophoblasts * (float)Budget.PlacentaConductance / 1024f), i.CordOpen ? 0f : 1f);
+                case OrganKind.Nursery: return new Vector3(Mathf.Clamp01(i.Born / 4f), 0f, 0f);
             }
             return Vector3.zero;
         }
@@ -123,11 +158,13 @@ namespace CellView
             float d = Mathf.Clamp(target - shown, -rate * dt, rate * dt);
             return shown + d;
         }
-        public const float RiseRate = 2.5f, FallRate = 0.8f;    // per second: impulses (births, pulses) rise fast and fade slowly
+        public const float RiseRate = 2.5f, FallRate = 0.8f, WitherRate = 0.1f;    // per second: impulses (births, pulses) rise fast and fade slowly
 
         public readonly OrganKind[] Kind;
         public readonly Vector3[] Target, Shown;
         public readonly Inputs[] Last;
+        /// <summary>Mean World.WearOf of the live cells resident in each region at the last sample (0 when empty): the organ faces age with it.</summary>
+        public readonly float[] MeanWear;
         readonly long[] refAmt;
         readonly int n;
         int sampled = -1;
@@ -136,7 +173,7 @@ namespace CellView
         public OrganLife(WorldLayout layout)
         {
             n = layout.Regions.Length;
-            Kind = new OrganKind[n]; Target = new Vector3[n]; Shown = new Vector3[n]; Last = new Inputs[n]; refAmt = new long[n];
+            Kind = new OrganKind[n]; Target = new Vector3[n]; Shown = new Vector3[n]; Last = new Inputs[n]; MeanWear = new float[n]; refAmt = new long[n];
             for (int r = 0; r < n; r++) Kind[r] = KindOf(layout.Regions[r].Name);
         }
 
@@ -149,7 +186,7 @@ namespace CellView
                 var s = Shown[r]; var t = Target[r];
                 s.x = Ease(s.x, t.x, dt, t.x > s.x ? RiseRate : FallRate);
                 s.y = Ease(s.y, t.y, dt, t.y > s.y ? RiseRate : FallRate);
-                s.z = Ease(s.z, t.z, dt, t.z > s.z ? RiseRate : FallRate);
+                s.z = Ease(s.z, t.z, dt, Kind[r] == OrganKind.Placenta ? WitherRate : (t.z > s.z ? RiseRate : FallRate));
                 Shown[r] = s;
             }
         }
@@ -172,6 +209,7 @@ namespace CellView
                 var k = Kind[r];
                 ref var i = ref inp[r];
                 i.Cells++;
+                i.WearSum += w.WearOf(s);
                 bool fired = o != null && o.LastTick[s] == now;
                 if (fired) i.Fired++;
                 if (w.CBornTick[s] == now) i.Born++;
@@ -215,7 +253,12 @@ namespace CellView
                     case OrganKind.Pancreas: { long a = w.Signal(r * 3, Sig.Insulin); i.Amount = a; i.AmountRef = Ref(r, a); break; }
                     case OrganKind.Muscle: { long a = r < w.WorkPrev.Length ? w.WorkPrev[r] : 0; i.Amount = a; i.AmountRef = Ref(r, a); break; }
                     case OrganKind.Lymph: i.Amount = i.Cells; i.AmountRef = Mathf.Max(1, DesignOf(r)); break;
+                    case OrganKind.Placenta:
+                        i.Amount = w.UmbilicalRateNow; i.AmountRef = Budget.UmbilicalRate1024; i.CordOpen = w.CordOpen;
+                        i.Trophoblasts = Budget.TTrophoblast < w.CountByType.Length ? w.CountByType[Budget.TTrophoblast] : 0;
+                        break;
                 }
+                MeanWear[r] = i.Cells > 0 ? i.WearSum / (float)i.Cells : 0f;
                 Last[r] = i;
                 Target[r] = Of(Kind[r], i);
             }
