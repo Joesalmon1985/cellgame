@@ -32,3 +32,7 @@ TestResults/
 /LocalData/
 /LocalAssets/
 *.package
+
+# Build-time StreamingAssets (GAME_UI.md): version.txt and the generated adult-crisis save
+/Viewer/Assets/StreamingAssets/
+/Viewer/Assets/StreamingAssets.meta

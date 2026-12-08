@@ -2,7 +2,8 @@
 # no graphics), a batchmode capture run with graphics that renders screenshots and figures to out/viewer/, and a play-mode smoke run.
 # Prints a PASS/FAIL summary; exit 0 only if every step passes. No Unity editor may have Viewer/ open.
 # Then the Darwinian capture (Agent D) to out/viewer/darwin/. With -Build (slow): also a Windows player build into
-# Viewer/Builds/Windows/ and a windowless player smoke run (-batchmode -cellview-shot) that renders one frame and quits.
+# Viewer/Builds/Windows/ (CellularLife.exe), a windowless player smoke run (-batchmode -cellview-shot) that renders one frame
+# and quits, and the game shell capture (GAME_UI.md): the player runs windowed with -cellgame-capture into out/viewer/game/.
 # Usage: powershell -NoProfile -ExecutionPolicy Bypass -File AgentScripts/viewer-check.ps1 [-Build] [-Unity <path to Unity.exe>]
 param([switch]$Build, [string]$Unity ='C:\Users\joesa\UnityEditors\6000.3.28f1\Editor\Unity.exe')
 $ErrorActionPreference = 'Continue'
@@ -158,7 +159,7 @@ if (Get-Command ffmpeg -ErrorAction SilentlyContinue) {
 if ($Build) {
     Step 'Unity Windows build'
     $p = Start-Process -FilePath $Unity -ArgumentList @('-batchmode', '-projectPath', "`"$proj`"", '-executeMethod', 'CellView.EditorTools.ViewerBuild.BuildBatch', '-logFile', "`"$out\build.log`"") -Wait -PassThru -NoNewWindow
-    $exe = Join-Path $proj 'Builds/Windows/CellViewer.exe'
+    $exe = Join-Path $proj 'Builds/Windows/CellularLife.exe'
     if ($p.ExitCode -ne 0 -or -not (Test-Path $exe)) { $fail += 'build'; $lines += "build: FAIL (exit $($p.ExitCode); see $out\build.log)" }
     else {
         $lines += "build: ok ($(Get-Content (Join-Path $out 'build.txt') -TotalCount 1))"
@@ -168,6 +169,20 @@ if ($Build) {
         if (-not $pp.WaitForExit(300000)) { $pp.Kill(); $fail += 'player'; $lines += 'player smoke: FAIL (timeout, killed)' }
         elseif (-not (Test-Path $shot) -or -not (Test-Path "$shot.txt") -or -not (Select-String -Path "$shot.txt" -Pattern 'PLAYER SHOT PASS' -Quiet)) { $fail += 'player'; $lines += "player smoke: FAIL (exit $($pp.ExitCode); see $out\player.log)" }
         else { Get-Content "$shot.txt" | ForEach-Object { $lines += "  player: $_" } }
+
+        # 8. Game shell capture (GAME_UI.md): the built player, windowed 1600x900 (IMGUI needs a real window; it appears on the
+        # desktop for a few minutes), plays menu, gestation, adult start, miracle, possession, omen and end of life into out/viewer/game/
+        Step 'game capture (built player, windowed)'
+        $gdir = Join-Path $out 'game'
+        New-Item -ItemType Directory -Force $gdir | Out-Null
+        $gp = Start-Process -FilePath $exe -ArgumentList @('-screen-width', '1600', '-screen-height', '900', '-screen-fullscreen', '0', '-cellgame-capture', "`"$gdir`"", '-logFile', "`"$out\game_capture.log`"") -PassThru
+        if (-not $gp.WaitForExit(900000)) { $gp.Kill(); $fail += 'game'; $lines += 'game capture: FAIL (timeout, killed)' }
+        else {
+            $gt = Join-Path $gdir 'game_capture.txt'
+            if (-not (Test-Path $gt) -or -not (Select-String -Path $gt -Pattern 'GAME CAPTURE PASS' -Quiet)) { $fail += 'game'; $lines += "game capture: FAIL (exit $($gp.ExitCode); see $out\game_capture.log)" }
+            else { $lines += 'game capture: ok' }
+            if (Test-Path $gt) { Get-Content $gt | ForEach-Object { $lines += "  $_" } }
+        }
     }
 }
 
