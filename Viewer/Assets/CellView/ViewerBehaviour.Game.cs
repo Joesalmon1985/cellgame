@@ -54,7 +54,8 @@ namespace CellView
         public void StartGame(GameSession g, int speedIndex, string message)
         {
             helpOpen = false; screen = GameScreen.None; menuOpen = false; menuFromMain = false; GUIUtility.keyboardControl = 0;
-            App.RestartGame(g);
+            if (App.SameLayout(g.W)) App.RestartGame(g);
+            else { App.Dispose(); App = ViewerApp.CreateGame(g); App.RefreshPanel(); }   // other compartments: new layout and routes
             App.Overlay.Mode = OverlayMode.Off;
             App.View.Overview();
             App.Host.SpeedIndex = Mathf.Clamp(speedIndex, 0, SimHost.Speeds.Length - 1);
@@ -283,7 +284,7 @@ namespace CellView
 
         // ------------------------------------------------------------------ styles
 
-        GUIStyle gCard, gModal, gBtn, gBtnOn, gBtnBig, gText, gSmall, gTitle, gHuge, gBig, gGold, gWarn, gCrit, gGood, gField, gChip, gCenter;
+        GUIStyle gSpeed, gSpeedOn, gSmallBright, gCard, gModal, gBtn, gBtnOn, gBtnBig, gText, gSmall, gTitle, gHuge, gBig, gGold, gWarn, gCrit, gGood, gField, gChip, gCenter;
         Texture2D tCard, tModal, tBtn, tBtnHover, tBtnOn, tBar, tGlow, tRing, tVignette, tWhite;
         static readonly Color Cream = new Color(1f, 0.93f, 0.87f), Gold = new Color(1f, 0.83f, 0.47f), Rose = new Color(1f, 0.55f, 0.55f),
             Crimson = new Color(1f, 0.38f, 0.36f), Leaf = new Color(0.6f, 0.92f, 0.62f), Muted = new Color(0.86f, 0.74f, 0.72f);
@@ -343,9 +344,12 @@ namespace CellView
                 border = new RectOffset(10, 10, 10, 10), padding = new RectOffset(8, 8, 4, 5), margin = new RectOffset(3, 3, 3, 3), alignment = TextAnchor.MiddleCenter, fontSize = 14, wordWrap = true, richText = true,
             };
             gBtnOn = new GUIStyle(gBtn) { normal = { background = tBtnOn, textColor = Color.white }, hover = { background = tBtnOn, textColor = Color.white } };
+            gSpeed = new GUIStyle(gBtn) { wordWrap = false, fontSize = 13, padding = new RectOffset(2, 2, 4, 5) };
+            gSpeedOn = new GUIStyle(gBtnOn) { wordWrap = false, fontSize = 13, padding = new RectOffset(2, 2, 4, 5) };
             gBtnBig = new GUIStyle(gBtn) { fontSize = 18, alignment = TextAnchor.MiddleLeft, padding = new RectOffset(18, 12, 6, 7) };
             gText = new GUIStyle(GUI.skin.label) { fontSize = 15, wordWrap = true, richText = true, normal = { textColor = Cream } };
             gSmall = new GUIStyle(gText) { fontSize = 13, normal = { textColor = Muted } };
+            gSmallBright = new GUIStyle(gText) { fontSize = 14 };
             gCenter = new GUIStyle(gText) { alignment = TextAnchor.MiddleCenter };
             gTitle = new GUIStyle(gText) { fontSize = 21, fontStyle = FontStyle.Bold, normal = { textColor = Gold } };
             gBig = new GUIStyle(gText) { fontSize = 44, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } };
@@ -480,7 +484,7 @@ namespace CellView
         void DrawHud()
         {
             var h = App.Host; var g = h.Game; var w = h.W;
-            var r = new Rect(14, 14, 384, 176);
+            var r = new Rect(14, 14, 400, 196);
             Card(r);
             GUILayout.BeginArea(Inset(r, 16, 10));
             GUILayout.BeginHorizontal();
@@ -526,7 +530,7 @@ namespace CellView
                 var t = Feed.Toasts[i];
                 float a = Mathf.Clamp01((t.Life - t.Age) / 1.5f);
                 var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, 0.35f + 0.65f * a);
-                GUILayout.Label((t.Level == AlertLevel.Critical ? "<b>! </b>" : "") + GameSession.TickText(t.Tick) + "  " + t.Text, LevelStyle(t.Level));
+                GUILayout.Label((t.Level == AlertLevel.Critical ? "<b>! </b>" : "") + GameSession.TickText(t.Tick) + "  " + t.Text + (t.Repeats > 0 ? "  <size=12>(x" + (t.Repeats + 1) + ")</size>" : ""), LevelStyle(t.Level));
                 GUI.color = old;
             }
             if (Feed.Toasts.Count == 0) GUILayout.Label("No new messages.", gSmall);
@@ -620,7 +624,7 @@ namespace CellView
             if (GUILayout.Button("Step", gBtn, GUILayout.Width(52), GUILayout.Height(32))) h.RequestStep();
             if (speedNames == null || speedNames.Length != SimHost.Speeds.Length) { speedNames = new string[SimHost.Speeds.Length]; for (int i = 0; i < speedNames.Length; i++) speedNames[i] = Playback.Label(i); }
             for (int i = 0; i < speedNames.Length; i++)
-                if (GUILayout.Button(speedNames[i], i == h.SpeedIndex ? gBtnOn : gBtn, GUILayout.Width(50), GUILayout.Height(32))) h.SpeedIndex = i;
+                if (GUILayout.Button(speedNames[i], i == h.SpeedIndex ? gSpeedOn : gSpeed, GUILayout.Width(52), GUILayout.Height(32))) h.SpeedIndex = i;
             GUILayout.Space(6);
             if (GUILayout.Button("Next alert (K)", h.FastForward == SimHost.Forward.NextAlert ? gBtnOn : gBtn, GUILayout.Width(112), GUILayout.Height(32))) h.StartForward(SimHost.Forward.NextAlert);
             if (GUILayout.Button("Day (J)", h.FastForward == SimHost.Forward.NextDay ? gBtnOn : gBtn, GUILayout.Width(66), GUILayout.Height(32))) h.StartForward(SimHost.Forward.NextDay);
@@ -712,6 +716,13 @@ namespace CellView
             float a = stageCard < 0.6f ? stageCard / 0.6f : stageCard > 4f ? 5f - stageCard : 1f;
             var old = GUI.color; GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
             var g = App.Host.Game;
+            if (Event.current.type == EventType.Repaint)
+            {
+                // a soft dark glow behind the title keeps it readable over the busy world
+                GUI.color = new Color(0.04f, 0f, 0.02f, 0.75f * Mathf.Clamp01(a));
+                GUI.DrawTexture(new Rect(VW * 0.5f - 420, VH * 0.2f - 60, 840, 230), tGlow, ScaleMode.StretchToFill);
+                GUI.color = new Color(1f, 1f, 1f, Mathf.Clamp01(a));
+            }
             var st = new GUIStyle(gHuge) { normal = { textColor = Stages.Tint(g.Stage) } };
             GUI.Label(new Rect(0, VH * 0.2f, VW, 70), Stages.Name(g.Stage), st);
             GUI.Label(new Rect(0, VH * 0.2f + 70, VW, 34), Stages.Motto(g.Stage), gCenter);
@@ -748,7 +759,7 @@ namespace CellView
         void DrawMainMenu()
         {
             Dim(0.35f);
-            var r = Centered(620, 720);
+            var r = Centered(620, 660);
             Card(r, gModal);
             GUILayout.BeginArea(Inset(r, 30, 22));
             GUILayout.Label("Cellular Life", gHuge);
@@ -796,7 +807,7 @@ namespace CellView
         void DrawPauseMenu()
         {
             Dim();
-            var r = Centered(440, 470);
+            var r = Centered(440, 420);
             Card(r, gModal);
             GUILayout.BeginArea(Inset(r, 30, 22));
             GUILayout.Label("Paused", gBig);
@@ -887,7 +898,7 @@ namespace CellView
             new[] { "J / Y", "fast-forward a day / a life-year (stops at alerts)" },
             new[] { "T", "what alerts do: pause, slow to x1, or nothing" },
             new[] { "Camera", "" },
-            new[] { "WASD, arrows, left or middle drag", "pan" },
+            new[] { "WASD, arrows, drag", "pan (left or middle drag)" },
             new[] { "Q / E, right drag", "rotate" },
             new[] { "R / F", "tilt" },
             new[] { "wheel, Z / X", "zoom" },
@@ -921,14 +932,24 @@ namespace CellView
             GUILayout.Label("Controls", gTitle);
             GUILayout.Label("One tick is one simulated minute. One life-year is 10 simulated days; birth comes after 40 days in the womb. Keep the body alive through the trials; miracles recharge slowly with time.", gSmall);
             helpScroll = GUILayout.BeginScrollView(helpScroll);
-            foreach (var row in HelpRows)
+            GUILayout.BeginHorizontal();
+            int split = System.Array.FindIndex(HelpRows, row => row[0] == "Miracles");
+            for (int col = 0; col < 2; col++)
             {
-                if (row[1].Length == 0) { GUILayout.Space(4); GUILayout.Label(row[0], gGold); continue; }
-                GUILayout.BeginHorizontal();
-                GUILayout.Label("<b>" + row[0] + "</b>", gText, GUILayout.Width(300));
-                GUILayout.Label(row[1], gText);
-                GUILayout.EndHorizontal();
+                GUILayout.BeginVertical(GUILayout.Width((r.width - 130f) * 0.5f));
+                for (int k = col == 0 ? 0 : split; k < (col == 0 ? split : HelpRows.Length); k++)
+                {
+                    var row = HelpRows[k];
+                    if (row[1].Length == 0) { GUILayout.Space(4); GUILayout.Label(row[0], gGold); continue; }
+                    GUILayout.BeginHorizontal();
+                    GUILayout.Label("<b>" + row[0] + "</b>", gSmallBright, GUILayout.Width(150));
+                    GUILayout.Label(row[1], gSmallBright);
+                    GUILayout.EndHorizontal();
+                }
+                GUILayout.EndVertical();
+                GUILayout.Space(20);
             }
+            GUILayout.EndHorizontal();
             GUILayout.EndScrollView();
             if (GUILayout.Button("Close (Esc)", gBtn, GUILayout.Height(34))) helpOpen = false;
             GUILayout.EndArea();

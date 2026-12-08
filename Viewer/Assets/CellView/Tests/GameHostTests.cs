@@ -237,12 +237,22 @@ namespace CellView.Tests
                 app.RestartGame(GameSession.New(new GameConfig { Mode = GameMode.Sandbox, Seed = 4 }));
                 app.AdvanceTicks(60); app.UpdateVisuals(1f / 30f, 60f);
                 Assert.That(app.Renderer.InstancesDrawn, Is.EqualTo(app.Host.W.Live));
+                Assert.That(app.SameLayout(GameSession.New(new GameConfig()).W), "two Life worlds share the layout");
                 app.Restart("M0-reference", 1);
                 Assert.That(app.Host.IsGame, Is.False);
+                Assert.That(app.SameLayout(GameSession.New(new GameConfig()).W), Is.False, "an adult fixture layout cannot host a Life world (menu backdrop -> new game needs a new viewer)");
                 app.AdvanceTicks(10); app.UpdateVisuals(1f / 30f, 60f);
                 Assert.That(app.Renderer.InstancesDrawn, Is.EqualTo(app.Host.W.Live));
             }
             finally { app.Dispose(); }
+            // the menu path: an adult backdrop is replaced by a new viewer on the game world
+            var backdrop = ViewerApp.Create("M0-reference", 1);
+            var g = Load();
+            Assert.That(backdrop.SameLayout(g.W), Is.False);
+            backdrop.Dispose();
+            var fresh = ViewerApp.CreateGame(g);
+            try { fresh.AdvanceTicks(30); fresh.UpdateVisuals(1f / 30f, 60f); Assert.That(fresh.Renderer.InstancesDrawn, Is.EqualTo(fresh.Host.W.Live)); }
+            finally { fresh.Dispose(); }
         }
 
         [Test]

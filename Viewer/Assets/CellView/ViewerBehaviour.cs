@@ -74,6 +74,7 @@ namespace CellView
         {
             var args = System.Environment.GetCommandLineArgs();
             for (int i = 0; i + 1 < args.Length; i++) if (args[i] == "-cellview-shot") shotPath = args[i + 1];
+            StartCaptureIfAsked();   // -cellgame-capture DIR (GameCapture.cs)
         }
 
         void ShotStep()
@@ -137,7 +138,13 @@ namespace CellView
         public void StartRun(string preset, int seed)
         {
             Preset = preset; Seed = seed;
-            App.Restart(preset, (ulong)Mathf.Max(seed, 0));
+            var probe = SimHost.PresetOf(preset);
+            if (App.Host.IsGame || probe.Fixture != SimHost.PresetOf(App.Host.Preset).Fixture)
+            {
+                // a game (Life world) or another fixture: different compartments, so a new viewer (layout, routes, landscape)
+                App.Dispose(); App = ViewerApp.Create(preset, (ulong)Mathf.Max(seed, 0)); App.RefreshPanel();
+            }
+            else App.Restart(preset, (ulong)Mathf.Max(seed, 0));
             App.Overlay.Mode = App.Host.W.EvoOn ? OverlayMode.Lineage : OverlayMode.Off;
             if (App.Host.W.EvoOn && App.Chron.TargetComp >= 0) App.LookAtRegion(App.Chron.TargetComp); else App.View.Overview();
             App.Host.Paused = false;

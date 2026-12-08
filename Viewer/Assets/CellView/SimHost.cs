@@ -97,7 +97,7 @@ namespace CellView
         public enum AlertPolicy { Off = 0, Slow = 1, Pause = 2 }
         public AlertPolicy OnAlert = AlertPolicy.Pause;
         /// <summary>Wall-clock step budget per frame when running at max speed or fast-forwarding a game (ms).</summary>
-        public float TurboStepMs = 33f;
+        public float TurboStepMs = 40f;
         /// <summary>Every alert drained from the session since the consumer last cleared it (never dropped, also at max speed).</summary>
         public readonly List<Alert> Alerts = new List<Alert>();
         /// <summary>Submitted commands whose outcome (Done or Rejected) became known since the consumer last cleared it.</summary>

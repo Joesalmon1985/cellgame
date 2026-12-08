@@ -84,6 +84,7 @@ namespace CellView
         public static string ResultText(Command c)
         {
             string what = c.Power == Power.Order ? "Order " + RuleLabel(c.Param) : Name(c.Power);
+            if (c.Status == CmdStatus.Done && c.Power == Power.Order) return what + ": carried out" + (c.Cost > 0 ? " (-" + c.Cost + " power)" : "");
             if (c.Status == CmdStatus.Done) return what + ": " + c.Result + (c.Cost > 0 ? " (-" + c.Cost + " power)" : "");
             if (c.Status == CmdStatus.Rejected) return what + " refused: " + c.Result;
             return what + ": waiting for the next tick";
@@ -99,8 +100,11 @@ namespace CellView
             {
                 char ch = n[i];
                 if (ch == '_' || ch == '-') { sb.Append(' '); continue; }
-                if (i > 0 && char.IsUpper(ch) && !char.IsUpper(n[i - 1]) && n[i - 1] != ' ') sb.Append(' ');
-                sb.Append(i == 0 ? char.ToUpperInvariant(ch) : (i > 0 && char.IsUpper(ch) && !(i + 1 < n.Length && char.IsUpper(n[i + 1])) ? char.ToLowerInvariant(ch) : ch));
+                bool prevUpper = i > 0 && char.IsUpper(n[i - 1]);
+                if (i > 0 && char.IsUpper(ch) && !prevUpper && n[i - 1] != ' ') sb.Append(' ');
+                // words go lower case; acronyms (runs of capitals, e.g. AA, O2) stay as they are
+                bool acronym = prevUpper || (i + 1 < n.Length && char.IsUpper(n[i + 1]));
+                sb.Append(i == 0 ? char.ToUpperInvariant(ch) : char.IsUpper(ch) && !acronym ? char.ToLowerInvariant(ch) : ch);
             }
             return sb.ToString();
         }
@@ -165,7 +169,7 @@ namespace CellView
     /// <summary>Toasts and cast bursts shown over the world. Animation runs on real time; nothing here touches the kernel.</summary>
     public sealed class GameFeed
     {
-        public sealed class Toast { public string Text; public AlertLevel Level; public float Age, Life; public int Tick; public bool Pause; }
+        public sealed class Toast { public string Text; public AlertLevel Level; public float Age, Life; public int Tick, Repeats; public bool Pause; }
         public sealed class Burst { public Vector3 Pos; public int Slot = -1; public float Age, Life = 1.6f; public Color Color; public bool Waiting; public Command Cmd; }
 
         public readonly List<Toast> Toasts = new List<Toast>();
@@ -175,6 +179,13 @@ namespace CellView
 
         public void Add(string text, AlertLevel level, int tick, bool pause = false)
         {
+            // a repeat of a message still on screen refreshes it and counts up instead of pushing others out
+            for (int i = 0; i < Toasts.Count; i++)
+                if (Toasts[i].Text == text && Toasts[i].Level == level)
+                {
+                    var r = Toasts[i]; r.Repeats++; r.Age = 0f; r.Tick = tick; Toasts.RemoveAt(i); Toasts.Add(r);
+                    return;
+                }
             var t = new Toast { Text = text, Level = level, Tick = tick, Pause = pause, Life = level == AlertLevel.Critical ? 14f : level == AlertLevel.Warning ? 10f : 6f };
             Toasts.Add(t); History.Add(t);
             if (Toasts.Count > MaxToasts) Toasts.RemoveAt(0);

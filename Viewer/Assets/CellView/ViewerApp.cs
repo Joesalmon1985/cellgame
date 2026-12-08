@@ -73,6 +73,17 @@ namespace CellView
         /// depend only on the adult compartments and the type registry, the same for every preset).</summary>
         public void Restart(string preset, ulong seed) { Host.Build(preset, seed); Rebuild(); }
 
+        /// <summary>True when a world has the same compartments as this viewer's layout (adult fixtures vs the Life world, which
+        /// adds the embryo compartments): only then can <see cref="Restart"/> / <see cref="RestartGame"/> keep the layout.
+        /// Otherwise the caller disposes this viewer and creates a new one.</summary>
+        public bool SameLayout(Cell.Sim.World w)
+        {
+            var a = Host.W.Comps; var b = w.Comps;
+            if (a.Length != b.Length) return false;
+            for (int i = 0; i < a.Length; i++) if (a[i].Id != b[i].Id) return false;
+            return true;
+        }
+
         /// <summary>Restart on a game session (new game, loaded save); same kept layout as <see cref="Restart"/>.</summary>
         public void RestartGame(Cell.Sim.Game.GameSession game) { Host.BuildGame(game); Rebuild(); }
 
