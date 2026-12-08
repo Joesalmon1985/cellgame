@@ -68,7 +68,12 @@ namespace CellView
             var L = new CreatureLook();
             int b = s * World.CS;
             var B = td != null ? td.B : null;
-            var wb = Wellbeing.OfCellWith(w, s, lv);       // World.Inv, BodyPermille, PoolSig[Damage], CDamage (see Wellbeing.Read)
+            // World.Inv, BodyPermille, PoolSig[Damage], CDamage (see Wellbeing.Read); the irreversible wear (World.WearOf) is old age,
+            // not injury, so it is taken out of the damage here and shown by AgeLook instead
+            Wellbeing.Read(w, s, out var nv);
+            int wear = w.WearOf(s), injury = Mathf.Max(0, nv.Damage - wear);
+            nv.Damage = injury;
+            var wb = Wellbeing.Judge(nv, lv);
             L.Wb = wb;
 
             // energy reserve 0..1: World.Inv[ATP] against the type's design ATP (TypeBudget.Start); light cells carry none (cosmetic 0.6)
@@ -121,7 +126,7 @@ namespace CellView
                 if (k0 > 0f) swell = Mathf.Clamp((w.Inv[b + S.Glucose] + w.Inv[b + S.AminoAcid] + w.Inv[b + S.FattyAcid]) / k0 - 1f, -0.5f, 0.9f);
             }
             L.P0 = new Vector4(inflate, swell, 0f, 0f);
-            SetMood(ref L, wb, w.CDamage[s], energy, glowI, row.GlowCol);   // World.CDamage; wb from Wellbeing.Read
+            SetMood(ref L, wb, injury, energy, glowI, row.GlowCol);   // World.CDamage less wear; wb from Wellbeing.Read
             // size (L3) is set by the renderer from World.BodyPermille (CreaturePopulation.BodyScale), not from age
             L.Scale = 1f;
             return L;
@@ -164,6 +169,8 @@ namespace CellView
         public float LodDistance = 55f;
         /// <summary>F: skip creatures outside the view (Fill with a view direction). Counts of the last fill: culled, far-detail (no face).</summary>
         public bool CullOffscreen = true;
+        /// <summary>V7: draw need symbols (thought bubbles) at all (a view option; the game UI may turn them off).</summary>
+        public bool ShowNeedSymbols = true;
         public int Culled, FaceSkipped;
         /// <summary>World size of a Size-1 creature relative to the kit's unit (cosmetic: readable against the landscape).</summary>
         public float CreatureScale = 1.4f;
@@ -211,7 +218,7 @@ namespace CellView
         public void BeginFrame()
         {
             for (int g = 0; g < groups.Length; g++) { used[g] = 0; var l = groups[g]; for (int i = 0; i < l.Count; i++) l[i].Count = 0; }
-            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0; MotesDrawn = 0; MorphDrawn = 0; EffectsDrawn = 0;
+            InstancesDrawn = 0; CorpsesDrawn = 0; FarDrawn = 0; MotesDrawn = 0; MorphDrawn = 0; EffectsDrawn = 0; Fx.Reset(); Array.Clear(SymbolCounts, 0, SymbolCounts.Length);
             Array.Clear(MoodCounts, 0, 3); Array.Clear(WorstNeedCounts, 0, 7); Array.Clear(ActCounts, 0, ActCounts.Length);
         }
 
@@ -269,6 +276,8 @@ namespace CellView
             bool overlay = Overlay != null && Overlay.Enabled;
             var pattern = overlay ? Overlay as ICreaturePattern : null;
             int living = 0;
+            symCount = 0;
+            int possessed = w.PossessedCell;
             for (int s = 0; s < p.Cap; s++)
             {
                 if (p.Active[s] == 0) continue;
@@ -281,6 +290,9 @@ namespace CellView
                 if (cull && ed2 > 100f && (ex * fwd.x + ey * fwd.y + ez * fwd.z) < cosCone * Mathf.Sqrt(ed2)) { living++; Culled++; continue; }
                 bool far = ed2 > lod2;
                 var look = CreatureLook.FromKernel(w, s, row, levels[t], types[t]);
+                int wear = w.WearOf(s);
+                AgeLook.Apply(wear, ref look);      // V7: old age (World.WearOf): greyer, stooped, slower, dimmer
+                if (ShowNeedSymbols && symCount < NeedSymbols.MaxShown && ed2 <= NeedSymbols.NearRange * NeedSymbols.NearRange && s != SelectedSlot && s != possessed) AddNeedSymbol(p, s, t, ed2, levels[t], types[t]);
                 MoodCounts[(int)look.Wb.Mood]++; WorstNeedCounts[look.Wb.WorstComfort < 1f ? (int)look.Wb.Worst : 0]++;
                 // action and gait (Observer.LastFn / events via CreaturePopulation)
                 float prog = p.ActProgress(s);
@@ -358,9 +370,16 @@ namespace CellView
                 Add(c.Type, 0, Matrix4x4.TRS(pos, Quaternion.Euler(0f, c.Yaw, roll), sc), dead);
                 CorpsesDrawn++;
             }
-            int nfx = 0;
-            AddEffects(p, fxM, fxC, ref nfx, FxCap, eye, p.FxRange);
-            EffectsDrawn = nfx;
+            // V7 effects, in priority order (all share one cap): possession halo, need symbols of the selected and possessed creature,
+            // the ordinary near bubbles, divine bursts, then the creatures' activity particles
+            Fx.Cap = FxCap;
+            MiracleFx.Tick(p.Time);
+            if (possessed >= 0 && possessed < p.Cap && p.Active[possessed] != 0) { DrawHalo(p, possessed, eye); if (ShowNeedSymbols) AddNeedSymbol(p, possessed, p.SlotType[possessed], (p.Pos[possessed] - eye).sqrMagnitude, LevelsOf(p.SlotType[possessed]), types[p.SlotType[possessed]], true); }
+            if (ShowNeedSymbols && SelectedSlot >= 0 && SelectedSlot < p.Cap && p.Active[SelectedSlot] != 0 && SelectedSlot != possessed) { int st = p.SlotType[SelectedSlot]; AddNeedSymbol(p, SelectedSlot, st, (p.Pos[SelectedSlot] - eye).sqrMagnitude, LevelsOf(st), types[st], true); }
+            FlushSymbols(p, eye);
+            AddEffects(MiracleFx.Pool, p.Time, Fx, eye, MiracleFx.DrawRange);
+            AddEffects(p.Fx, p.Time, Fx, eye, p.FxRange);
+            EffectsDrawn = Fx.Count;
             EndFrame();
         }
 
@@ -393,11 +412,14 @@ namespace CellView
             roll = (Cause)cause == Cause.Oxygen ? -80f * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age * 3f)) : 0f;   // falls over
         }
 
-        // ---- activity particles (V6 A2) ----
-        static void AddEffects(CreaturePopulation p, List<Matrix4x4[]> mats, List<Vector4[]> cols, ref int count, int cap, Vector3 eye, float range)
+        // ---- activity particles (V6 A2, V7 vocabulary) ----
+        /// <summary>The frame's particle instances (activity, divine bursts, halo, need symbols).</summary>
+        public readonly FxBuffer Fx = new FxBuffer();
+
+        static void AddEffects(Effects fx, float now, FxBuffer buf, Vector3 eye, float range)
         {
-            var fx = p.Fx; float now = p.Time; float r2 = range * range;
-            for (int i = 0; i < Effects.Cap && count < cap; i++)
+            float r2 = range * range;
+            for (int i = 0; i < Effects.Cap && !buf.Full; i++)
             {
                 float d = fx.Dur[i];
                 if (d <= 0f) continue;
@@ -407,18 +429,81 @@ namespace CellView
                 float e = Mathf.SmoothStep(0f, 1f, u);
                 var a = fx.From[i]; var b = fx.To[i];
                 var pos = Vector3.Lerp(a, b, e) + Vector3.up * (fx.Arc[i] * Mathf.Sin(u * Mathf.PI));
-                if (fx.Kind[i] == 0) pos += new Vector3(Mathf.Sin(now * 5f + i), 0f, Mathf.Cos(now * 4.3f + i)) * 0.06f;   // droplets wobble
+                byte kind = fx.Kind[i];
+                if (kind == ParticleVocab.Droplet) pos += new Vector3(Mathf.Sin(now * 5f + i), 0f, Mathf.Cos(now * 4.3f + i)) * 0.06f;   // droplets wobble
                 if ((pos - eye).sqrMagnitude > r2) continue;
                 float fade = Mathf.Min(1f, Mathf.Min(u * 6f, (1f - u) * 5f));
                 float sz = fx.Size[i] * (0.6f + 0.4f * fade);
-                var c = fx.Col[i];
-                int bi = count / BatchSize, k = count % BatchSize;
-                if (bi == mats.Count) { mats.Add(new Matrix4x4[BatchSize]); cols.Add(new Vector4[BatchSize]); }
-                Quaternion rot = fx.Kind[i] == 1 ? Quaternion.LookRotation((b - a).sqrMagnitude > 1e-6f ? (b - a) : Vector3.forward) : Quaternion.identity;
-                var scale = fx.Kind[i] == 1 ? new Vector3(sz, sz, sz * 2.6f) : new Vector3(sz, sz * 0.8f, sz);   // sparks streak, droplets squat
-                mats[bi][k] = Matrix4x4.TRS(pos, rot, scale);
-                cols[bi][k] = new Vector4(c.x, c.y, c.z, c.w * fade);
-                count++;
+                var c = fx.Col[i]; c.w *= fade;
+                var dir = b - a;
+                ParticleVocab.Shape(kind, i, now, u, sz, dir, ref pos, out var rot, out var scale, ref c);
+                if (kind == ParticleVocab.Beads)
+                {
+                    // amino acids: three beads linked along the flight
+                    var along = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+                    for (int m = -1; m <= 1; m++)
+                        buf.Add(pos + along * (m * sz * 1.7f) + Vector3.up * (m * m * -0.03f), rot, scale * 0.72f, c);
+                }
+                else buf.Add(pos, rot, scale, c);
+            }
+        }
+
+        // ---- need symbols and the possession halo (V7) ----
+        int symCount;
+        readonly int[] symSlot = new int[NeedSymbols.MaxShown + 4];
+        readonly NeedSym[] symKind = new NeedSym[NeedSymbols.MaxShown + 4];
+        readonly float[] symSev = new float[NeedSymbols.MaxShown + 4];
+        readonly float[] symDist = new float[NeedSymbols.MaxShown + 4];
+        public int NeedSymbolsShown => symCount;
+        public readonly int[] SymbolCounts = new int[7];
+
+        /// <summary>Picks the need symbol of one creature from its kernel state and queues it for drawing (bounded: forced = the
+        /// selected and the possessed creature, which always show theirs).</summary>
+        void AddNeedSymbol(CreaturePopulation p, int s, int t, float dist2, in NeedLevels lv, TypeDef td, bool forced = false)
+        {
+            if (symCount >= symSlot.Length) return;
+            var inp = NeedSymbols.Read(W, s, lv, td);
+            var sym = NeedSymbols.Pick(inp, out float sev);
+            if (sym == NeedSym.None) return;
+            symSlot[symCount] = s; symKind[symCount] = sym; symSev[symCount] = sev; symDist[symCount] = Mathf.Sqrt(dist2); symCount++;
+            SymbolCounts[(int)sym]++;
+        }
+
+        void FlushSymbols(CreaturePopulation p, Vector3 eye)
+        {
+            for (int k = 0; k < symCount; k++)
+            {
+                int s = symSlot[k];
+                var pos = p.Pos[s];
+                float h = HeightOf(p.SlotType[s]) * Mathf.Max(p.Grow[s], 0.4f);
+                float u = 0.3f * Mathf.Clamp(symDist[k] / 9f, 1f, 3f);
+                float bob = 0.12f * Mathf.Sin(p.Time * 2f + s);
+                var at = pos + Vector3.up * (h + 1.05f * u + bob);
+                var toEye = eye - at; toEye = toEye.sqrMagnitude > 1e-6f ? toEye.normalized : Vector3.back;
+                var right = Vector3.Cross(Vector3.up, toEye); right = right.sqrMagnitude > 1e-6f ? right.normalized : Vector3.right;
+                var up = Vector3.Cross(toEye, right);
+                // the bubble's tail: two small bubbles rising from the head
+                Fx.Add(pos + Vector3.up * (h * 1.02f + 0.22f * u), Quaternion.identity, Vector3.one * (0.2f * u), new Vector4(0.85f, 0.92f, 1f, -0.5f));
+                Fx.Add(pos + Vector3.up * (h * 1.02f + 0.55f * u), Quaternion.identity, Vector3.one * (0.34f * u), new Vector4(0.85f, 0.92f, 1f, -0.5f));
+                NeedSymbols.Draw(Fx, symKind[k], symSev[k], at, right, up, toEye, u, p.Time);
+            }
+        }
+
+        /// <summary>A soft halo round the possessed creature (World.PossessedCell): a faint translucent ring on the ground and a
+        /// ring of gold-white motes turning slowly round it, breathing in and out.</summary>
+        void DrawHalo(CreaturePopulation p, int s, Vector3 eye)
+        {
+            var c = p.Pos[s];
+            float h = HeightOf(p.SlotType[s]) * Mathf.Max(p.Grow[s], 0.4f);
+            float far = Mathf.Clamp((c - eye).magnitude / 14f, 1f, 4f);
+            float r = (0.55f * h + 0.4f) * (1f + 0.06f * Mathf.Sin(p.Time * 2.2f));
+            float t = p.Time;
+            Fx.Add(c + Vector3.up * 0.08f, Quaternion.identity, new Vector3(r * 2.1f, 0.04f * far, r * 2.1f), new Vector4(1f, 0.92f, 0.6f, -0.5f));
+            for (int k = 0; k < 18; k++)
+            {
+                float an = k / 18f * 6.2832f + t * 0.7f;
+                float lift = 0.12f + 0.07f * Mathf.Sin(t * 2.5f + k * 1.3f);
+                Fx.Add(c + new Vector3(Mathf.Cos(an) * r, lift, Mathf.Sin(an) * r), Quaternion.identity, Vector3.one * (0.1f * far), new Vector4(1f, 0.93f, 0.65f, 1.9f));
             }
         }
 
@@ -428,11 +513,9 @@ namespace CellView
         readonly Matrix4x4[] moteM = new Matrix4x4[BatchSize];
         readonly Vector4[] moteC = new Vector4[BatchSize];
         readonly MaterialPropertyBlock moteMpb = new MaterialPropertyBlock();
-        readonly List<Matrix4x4[]> fxM = new List<Matrix4x4[]>();
-        readonly List<Vector4[]> fxC = new List<Vector4[]>();
-        readonly List<MaterialPropertyBlock> fxMpb = new List<MaterialPropertyBlock>();
-        /// <summary>Most activity particles drawn in one frame (the ring holds Effects.Cap).</summary>
-        public int FxCap = 2 * BatchSize;
+        Material glassMat;
+        /// <summary>Most particle instances drawn in one frame (activity, divine bursts, halo and need symbols share it).</summary>
+        public int FxCap = 3 * BatchSize;
         public int MotesDrawn { get; private set; }
 
         /// <summary>Bioluminescent motes streaming from where a creature dissolved to where it reforms (cosmetic; the motion is
@@ -458,22 +541,40 @@ namespace CellView
             }
         }
 
+        /// <summary>A small round particle: an octahedron split twice and pushed out to a sphere (162 vertices).</summary>
         static Mesh MakeMote()
         {
-            var v = new[] { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
-            var t = new[] { 0, 4, 3, 0, 3, 5, 0, 5, 2, 0, 2, 4, 1, 3, 4, 1, 5, 3, 1, 2, 5, 1, 4, 2 };
-            var m = new Mesh { name = "CellView mote", hideFlags = HideFlags.DontSave, vertices = v, triangles = t, normals = v };
-            return m;
+            var verts = new List<Vector3> { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+            var tris = new List<int> { 0, 4, 3, 0, 3, 5, 0, 5, 2, 0, 2, 4, 1, 3, 4, 1, 5, 3, 1, 2, 5, 1, 4, 2 };
+            var mid = new Dictionary<long, int>();
+            int Mid(int a, int b)
+            {
+                long key = a < b ? (long)a * 100000 + b : (long)b * 100000 + a;
+                if (mid.TryGetValue(key, out int m)) return m;
+                verts.Add(((verts[a] + verts[b]) * 0.5f).normalized); mid[key] = verts.Count - 1; return verts.Count - 1;
+            }
+            var t2 = tris;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var nt = new List<int>();
+                for (int i = 0; i < t2.Count; i += 3)
+                {
+                    int a = t2[i], b = t2[i + 1], c = t2[i + 2], ab = Mid(a, b), bc = Mid(b, c), ca = Mid(c, a);
+                    nt.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+                }
+                t2 = nt;
+            }
+            return new Mesh { name = "CellView mote", hideFlags = HideFlags.DontSave, vertices = verts.ToArray(), triangles = t2.ToArray(), normals = verts.ToArray() };
         }
 
         public void Draw(CommandBuffer cb)
         {
             if ((MotesDrawn > 0 || EffectsDrawn > 0) && moteMesh == null) { moteMesh = MakeMote(); moteMat = Looks.MakeMaterial("CellView/Mote", "CellView mote"); moteMat.enableInstancing = true; }
-            for (int bi = 0; bi * BatchSize < EffectsDrawn; bi++)
+            var solid = Fx.Solid;
+            for (int bi = 0; bi * BatchSize < solid.Count; bi++)
             {
-                if (bi == fxMpb.Count) fxMpb.Add(new MaterialPropertyBlock());
-                fxMpb[bi].SetVectorArray(MoteColorId, fxC[bi]);
-                cb.DrawMeshInstanced(moteMesh, 0, moteMat, 0, fxM[bi], Mathf.Min(BatchSize, EffectsDrawn - bi * BatchSize), fxMpb[bi]);
+                solid.Mpb[bi].SetVectorArray(MoteColorId, solid.C[bi]);
+                cb.DrawMeshInstanced(moteMesh, 0, moteMat, 0, solid.M[bi], Mathf.Min(BatchSize, solid.Count - bi * BatchSize), solid.Mpb[bi]);
             }
             if (MotesDrawn > 0)
             {
@@ -488,6 +589,17 @@ namespace CellView
                 {
                     var bt = groups[g][i];
                     if (bt.Count > 0) cb.DrawMeshInstanced(mesh, 0, Mat, 0, bt.M, bt.Count, bt.Mpb);
+                }
+            }
+            // translucent particles (water, glows, bubbles of thought) after everything solid; no depth write
+            var glass = Fx.Glass;
+            if (glass.Count > 0)
+            {
+                if (glassMat == null) { glassMat = Looks.MakeMaterial("CellView/Glass", "CellView glass"); glassMat.enableInstancing = true; }
+                for (int bi = 0; bi * BatchSize < glass.Count; bi++)
+                {
+                    glass.Mpb[bi].SetVectorArray(MoteColorId, glass.C[bi]);
+                    cb.DrawMeshInstanced(moteMesh, 0, glassMat, 0, glass.M[bi], Mathf.Min(BatchSize, glass.Count - bi * BatchSize), glass.Mpb[bi]);
                 }
             }
         }
@@ -521,6 +633,7 @@ namespace CellView
             foreach (var m in Meshes) Looks.Destroy(m);
             Looks.Destroy(Mat);
             if (moteMesh != null) { Looks.Destroy(moteMesh); Looks.Destroy(moteMat); }
+            if (glassMat != null) Looks.Destroy(glassMat);
         }
 
         /// <summary>Shown body height and foot offset (lowest mesh point, so feet rest on the ground) per type, world units.</summary>

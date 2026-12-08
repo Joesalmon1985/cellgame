@@ -92,22 +92,7 @@ namespace CellView
         }
 
         /// <summary>Particle colour (rgb) and emission strength (a) of a pool substance.</summary>
-        public static Vector4 SubstanceColor(int s)
-        {
-            switch (s)
-            {
-                case S.O2: return new Vector4(0.3f, 0.6f, 1.0f, 1.25f);          // luminous blue
-                case S.Glucose: return new Vector4(1.0f, 0.62f, 0.15f, 1.0f);     // amber globules
-                case S.AminoAcid: return new Vector4(0.5f, 0.8f, 0.35f, 0.8f);   // small organic motes
-                case S.FattyAcid: return new Vector4(1.0f, 0.85f, 0.25f, 0.85f);    // yellow oily droplets
-                case S.Water: return new Vector4(0.55f, 0.75f, 0.95f, 0.55f);         // clear blue
-                case S.Urea: return new Vector4(0.42f, 0.36f, 0.2f, 0.25f);       // dark, discoloured
-                case S.CO2: return new Vector4(0.3f, 0.3f, 0.34f, 0.2f);
-                case S.Lactate: return new Vector4(0.9f, 0.45f, 0.55f, 0.7f);
-                case S.Mineral: return new Vector4(0.75f, 0.75f, 0.7f, 0.45f);
-                default: return new Vector4(0.8f, 0.8f, 0.8f, 0.6f);
-            }
-        }
+        public static Vector4 SubstanceColor(int s) => ParticleVocab.ColorOfSubstance(s);   // the vocabulary lives in ParticleVocab (V7)
 
         /// <summary>Bioluminescent spark colour of a signal channel.</summary>
         public static Vector4 SignalColor(int ch)
@@ -126,7 +111,7 @@ namespace CellView
 
     /// <summary>Short-lived particles of real resource movement and signalling (V6 A2): a bounded ring (the oldest particle is
     /// reused when full), so effects never build a backlog. Each particle flies from a start to an end point on an arc.
-    /// Kind: 0 droplet (substance), 1 spark (signal), 2 dark mote (pathogen).</summary>
+    /// Kind: see ParticleVocab (bubble, globule, beads, amber droplet, glow, dark speck, spark, pathogen mote).</summary>
     public sealed class Effects
     {
         public const int Cap = 2046;

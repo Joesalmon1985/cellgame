@@ -37,6 +37,22 @@ Shader "CellView/Flesh"
 
             // organ signature (mirrors OrganShapes.Static in OrganLife.cs): the static relief is baked into the terrain (WorldLayout),
             // so creatures stand on it; here only the pattern mask (y) and the activity-driven motion (x, height change) are made
+            // placental villous tree (mirrors OrganShapes.Villi): three trunks forking twice towards the rim
+            float villi(float r, float a)
+            {
+                float m = 0;
+                for (int lv = 0; lv < 3; lv++)
+                {
+                    float n = 3.0 * exp2((float)lv);
+                    float lo = lv == 0 ? 0.08 : (lv == 1 ? 0.36 : 0.66), hi = lv == 0 ? 0.46 : (lv == 1 ? 0.76 : 1.04);
+                    float band = smoothstep(lo - 0.04, lo + 0.04, r) * (1.0 - smoothstep(hi - 0.06, hi + 0.02, r));
+                    float d = r * abs(sin(a * n * 0.5)) / (n * 0.5);
+                    float w = 0.075 - 0.02 * lv;
+                    m = max(m, band * exp(-(d * d) / (w * w)));
+                }
+                return m;
+            }
+
             float2 organShape(float kind, float2 u, float3 q, float4 C, float ph)
             {
                 float r = length(u), a = atan2(u.y, u.x), body = saturate(1.2 - r);
@@ -71,8 +87,14 @@ Shader "CellView/Flesh"
                 } else if (kind < 11.5) {  // muscle: striated bundles bunch with Move work
                     m = 0.5 + 0.5 * sin(u.x * 26.0);
                     h = body * m * 0.35 * saturate(C.y) * (0.5 + 0.5 * sin(ph));
-                } else {                   // lymph: nodes
+                } else if (kind < 12.5) {  // lymph: nodes
                     m = saturate((0.5 + 0.5 * sin(u.x * 9.0 + 0.4) * sin(u.y * 9.0)) * 2.8 - 1.3);
+                } else if (kind < 13.5) {  // placenta: villous tree; it sags and slackens as it withers after the cord is cut (C.w)
+                    m = villi(r, a);
+                    h = -body * 0.5 * C.w * m * (1.0 - exp(-r * r * 14.0));   // the branches slump; the central plate and its pocket stay put
+                } else {                   // nursery: round buds
+                    m = saturate((0.5 + 0.5 * sin(u.x * 8.5 + 0.3) * sin(u.y * 8.5 + 1.1)) * 2.2 - 0.9);
+                    h = body * 0.12 * m * sin(ph * 1.3 + u.x * 6.0);   // the buds swell gently
                 }
                 return float2(h, m);
             }
@@ -91,7 +113,9 @@ Shader "CellView/Flesh"
                 if (kind < 9.5) return float3(1.05, 0.95, 0.9);
                 if (kind < 10.5) return float3(1.15, 1.05, 0.75);  // pancreas: pale gold
                 if (kind < 11.5) return float3(1.2, 0.55, 0.5);    // muscle: red striated
-                return float3(0.9, 0.95, 1.2);                     // lymph: bluish
+                if (kind < 12.5) return float3(0.9, 0.95, 1.2);    // lymph: bluish
+                if (kind < 13.5) return float3(1.3, 0.78, 0.72);   // placenta: rich rose-salmon
+                return float3(1.15, 1.12, 0.98);                   // nursery: pearly, unfinished
             }
 
             v2f vert (appdata v)
@@ -191,7 +215,15 @@ Shader "CellView/Flesh"
                     else if (kind < 9.5) orgEm = float3(1.0, 0.15, 0.1) * C.y * 0.5 * (0.5 + 0.5 * sin(_Time.y * 3.0));       // skin: inflamed flush on damage
                     else if (kind < 10.5) orgEm = float3(1.0, 0.85, 0.3) * m * C.y * 0.6;                                     // pancreas: insulin
                     else if (kind < 11.5) orgEm = float3(0.9, 0.2, 0.2) * m * C.y * 0.3;                                      // muscle: working bundles
-                    else orgEm = float3(0.4, 0.6, 1.0) * m * saturate(C.y) * 0.4;                                             // lymph: residents
+                    else if (kind < 12.5) orgEm = float3(0.4, 0.6, 1.0) * m * saturate(C.y) * 0.4;                            // lymph: residents
+                    else if (kind < 13.5)
+                    {
+                        // placenta: nourishment runs inward along the branches, brighter with the exchange surface; greying and slack once withered
+                        float flow = 0.35 + 0.65 * pow(saturate(sin(length((p.xz - D.xy) / D.z) * 14.0 - D.w * 3.0)), 4.0);
+                        orgEm = float3(1.0, 0.62, 0.38) * m * C.y * (0.3 + 0.7 * saturate(C.y)) * flow * 0.9 * (1.0 - C.w);
+                        albedo = lerp(albedo, dot(albedo, float3(0.33, 0.33, 0.34)).xxx * float3(0.8, 0.74, 0.68), C.w * 0.85);
+                    }
+                    else orgEm = float3(0.85, 1.0, 0.7) * m * (0.1 + 0.9 * C.y) * (0.5 + 0.5 * sin(D.w * 2.0 + p.x * 0.7 + p.z * 0.5)) * 0.7;   // nursery: buds shimmer, flare with births
                 }
                 // vein network: thin dark-purple lines where a noise field crosses its middle
                 float vn = cv_noise(p * 0.45) * 0.65 + cv_noise(p * 1.1) * 0.35;
