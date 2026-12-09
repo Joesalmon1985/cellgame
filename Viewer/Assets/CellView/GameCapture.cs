@@ -61,8 +61,8 @@ namespace CellView
             return sb.ToString();
         }
 
-        /// <summary>U1 campaign capture: campaign seed 5 (K2 probe: a maternal air decision at gestation day 12 and a hunger
-        /// decision at age 1.6). Miracle at the first decision, Do Nothing at the second. The end screen comes from a staged
+        /// <summary>U1 campaign capture: campaign seed 5, run until each decision is raised (generous caps: the schedule and the
+        /// detector are tuned elsewhere, so no decision time is assumed). Miracle at the first decision, Do Nothing at the second. The end screen comes from a staged
         /// lethal thin-air branch of the same body (GameSession.Branch, the laboratory's API), which raises its own decision.</summary>
         IEnumerator CampaignCapture(string dir, StringBuilder log, StringBuilder fails, System.Action<bool> done)
         {
@@ -85,10 +85,10 @@ namespace CellView
             // to the first decision at x15
             SetCampaignSpeed(7);
             var sw = Stopwatch.StartNew();
-            AdvanceToDecision(30 * Budget.TicksPerDay);
+            AdvanceToDecision(200 * Budget.TicksPerDay);
             sw.Stop();
             log.AppendLine(string.Format(inv, "flat out to the first decision: tick {0} in {1:0.0} s", h.Tick, sw.Elapsed.TotalSeconds));
-            if (!h.WaitingForDecision) { fails.AppendLine("no first decision by day 30"); done(false); yield break; }
+            if (!h.WaitingForDecision) { fails.AppendLine("no first decision by day 200" + (h.Over ? " (died: " + h.W.DeathCause + ")" : "")); done(false); yield break; }
             var d = g.PendingDecision;
             log.AppendLine(DecisionText(d));
             yield return Frames(90);
@@ -158,10 +158,10 @@ namespace CellView
             // the second decision: Do Nothing
             SetCampaignSpeed(9);
             sw.Restart();
-            AdvanceToDecision(75 * Budget.TicksPerDay);
+            AdvanceToDecision(h.Tick + 300 * Budget.TicksPerDay);
             sw.Stop();
             log.AppendLine(string.Format(inv, "flat out to the second decision: tick {0} in {1:0.0} s", h.Tick, sw.Elapsed.TotalSeconds));
-            if (!h.WaitingForDecision) { fails.AppendLine("no second decision by day 75" + (h.Over ? " (died: " + h.W.DeathCause + ")" : "")); done(false); yield break; }
+            if (!h.WaitingForDecision) { fails.AppendLine("no second decision within 300 days" + (h.Over ? " (died: " + h.W.DeathCause + ")" : "")); done(false); yield break; }
             d = g.PendingDecision;
             log.AppendLine(DecisionText(d));
             yield return Frames(60);
@@ -178,7 +178,12 @@ namespace CellView
             yield return Shot(dir, "c11_esc_menu", log, fails);
             Resume();
 
-            // end of life with the retry button: a staged lethal thin-air branch of this body
+            // end of life with the retry button: a staged lethal thin-air branch of this body (after birth: the womb does not breathe)
+            for (int guard = 0; guard < 200 && h.Tick <= GameTime.BirthTick + 60 && !h.Over; guard++)
+            {
+                AdvanceToDecision(GameTime.BirthTick + 61);
+                if (h.WaitingForDecision) ChooseButton(3);
+            }
             var plan = new System.Collections.Generic.List<Challenge> { new Challenge { Kind = ChallengeKind.LowOxygen, Level = 15, Warn = h.Tick + 30 - Budget.TicksPerDay, Start = h.Tick + 30, End = h.Tick + 30 + 3 * Budget.TicksPerDay } };
             var staged = GameSession.Branch(GameConfig.Campaign(seed), Checkpoint.Load(Registry.Default, Checkpoint.Save(h.W)), plan);
             StartGame(staged, GuardianSpeed, null);
