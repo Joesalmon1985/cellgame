@@ -180,6 +180,12 @@ namespace CellView
             setFocus = View.Focus; setDist = View.Distance;
         }
 
+        float afterDt; int afterFrame;
+        /// <summary>Above this many ticks per second (x240 and the fastest step) some cosmetic upkeep runs every other frame.</summary>
+        public const float ThinAboveTps = 100f;
+        /// <summary>Wall time of the territory stamping (Growth.AfterAnimate) in the last visual update, milliseconds.</summary>
+        public double LastAfterMs { get; private set; }
+
         /// <summary>Visual update only (cosmetic motion and instance buffers) for a given frame time and playback speed.</summary>
         public void UpdateVisuals(float dt, float ticksPerSecond)
         {
@@ -188,7 +194,10 @@ namespace CellView
             double g0 = sw.Elapsed.TotalMilliseconds;
             Pop.Animate(dt, ticksPerSecond);
             double a0 = sw.Elapsed.TotalMilliseconds;
-            Growth.AfterAnimate(Pop, dt);
+            // U3: at the fastest steps (presentation aggregated) the ground is stamped every other frame; the kernel gets the time
+            afterDt += dt;
+            if (ticksPerSecond <= ThinAboveTps || (++afterFrame & 1) == 0) { Growth.AfterAnimate(Pop, afterDt); afterDt = 0f; }
+            LastAfterMs = sw.Elapsed.TotalMilliseconds - a0;
             FirstPerson.Update(this, dt);
             bool fp = FirstPerson.DrivesCamera;   // U3: the observer camera stays exactly as it was while a creature's eyes are used
             if (!fp) FrameGrowth(dt, Growth.Frame()); else View.Area = Growth.Frame();
