@@ -29,12 +29,21 @@ namespace CellView
             Framing = true;
         }
 
-        /// <summary>Focus and distance that frame a ground rectangle at the overview angle.</summary>
+        /// <summary>U3: fractions of the screen height kept clear by fixed UI at the top and bottom (the campaign's text and its
+        /// button row); the overview frames the world in the band between them. 0 = the whole screen.</summary>
+        public float ClearTop, ClearBottom;
+
+        /// <summary>Focus and distance that frame a ground rectangle at the overview angle (in the band between ClearTop and
+        /// ClearBottom).</summary>
         public void OverviewOf(Rect b, out Vector3 focus, out float distance)
         {
-            focus = new Vector3(b.center.x, 0f, b.center.y - b.height * 0.04f);
-            float half = Mathf.Max(b.height * 0.5f, b.width * 0.5f / 1.6f) * 0.9f;
+            float band = Mathf.Clamp(1f - ClearTop - ClearBottom, 0.4f, 1f);
+            float half = Mathf.Max(b.height * 0.5f, b.width * 0.5f * band / 1.6f) * 0.9f / band;
             distance = Mathf.Clamp(half / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), MinDistance, MaxDistance);
+            // the band's middle sits (ClearTop - ClearBottom) / 2 of the screen below its centre: aim that much further up the
+            // ground (screen height covers about 2 x half / sin(pitch) of ground at the overview pitch)
+            float shift = (ClearTop - ClearBottom) * 0.5f * 2f * half / Mathf.Sin(62f * Mathf.Deg2Rad);
+            focus = new Vector3(b.center.x, 0f, b.center.y - b.height * 0.04f + shift);
         }
 
         public void LookAt(Vector3 focus, float distance, float yaw, float pitch)

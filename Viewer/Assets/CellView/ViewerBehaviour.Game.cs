@@ -57,6 +57,8 @@ namespace CellView
             if (App.SameLayout(g.W)) App.RestartGame(g);
             else { App.Dispose(); App = ViewerApp.CreateGame(g); App.RefreshPanel(); }   // other compartments: new layout and routes
             App.Overlay.Mode = OverlayMode.Off;
+            // U3: the campaign keeps its text (top) and button row (bottom) clear of the overview; other modes use the whole screen
+            App.View.ClearTop = g.Cfg.DecisionsOn ? 0.17f : 0f; App.View.ClearBottom = g.Cfg.DecisionsOn ? 0.12f : 0f;
             App.View.Overview();
             App.Host.SpeedIndex = Mathf.Clamp(speedIndex, 0, SimHost.Speeds.Length - 1);
             App.Host.Paused = false;
