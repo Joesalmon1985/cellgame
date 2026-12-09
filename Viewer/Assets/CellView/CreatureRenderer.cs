@@ -177,6 +177,8 @@ namespace CellView
         /// <summary>Embryo growth size boost (EmbryoGrowth.Boost: 1 / body size during gestation, else 1).</summary>
         public float Boost = 1f;
         public int SelectedSlot = -1;
+        /// <summary>U3 first person: the creature whose eyes the camera uses (not drawn), and the uid of its remains (not drawn).</summary>
+        public int HiddenSlot = -1; public long HiddenUid = -1;
         public ICreatureOverlay Overlay;
 
         public int InstancesDrawn { get; private set; }     // living creatures (equals World.Live)
@@ -211,7 +213,7 @@ namespace CellView
         }
 
         /// <summary>Points the renderer at a rebuilt world of the same registry (restart): meshes and levels depend only on the types.</summary>
-        public void Rebind(World w) { W = w; SelectedSlot = -1; }
+        public void Rebind(World w) { W = w; SelectedSlot = -1; HiddenSlot = -1; HiddenUid = -1; }
 
         public NeedLevels LevelsOf(int type) => type >= 0 && type < levels.Length ? levels[type] : default;
         public float HeightOf(int type) => (type >= 0 && type < Rows.Length ? Infos[type].Height * Rows[type].Size : 1f) * CreatureScale * Boost;
@@ -283,6 +285,7 @@ namespace CellView
             for (int s = 0; s < p.Cap; s++)
             {
                 if (p.Active[s] == 0) continue;
+                if (s == HiddenSlot) { living++; continue; }   // U3: the first-person creature's own body
                 int t = p.SlotType[s];
                 if (t < 0 || t >= Rows.Length || types[t] == null) continue;
                 var row = Rows[t];
@@ -363,7 +366,7 @@ namespace CellView
                 float secs = c.Seconds > 0f ? c.Seconds : p.CorpseSeconds;
                 float age = (p.Time - c.Start) / secs;
                 if (age >= 1f || age < 0f) { c.Used = false; continue; }
-                if (c.Type < 0 || c.Type >= Rows.Length || types[c.Type] == null) continue;
+                if (c.Type < 0 || c.Type >= Rows.Length || types[c.Type] == null || (HiddenUid >= 0 && c.Uid == HiddenUid)) continue;
                 var row = Rows[c.Type];
                 DeathLook(c.Cause, c.Plug, age, (float)row.Gait, ref dead, out float sink, out float roll);
                 float sz = row.Size * Mathf.Max(0.3f, c.Scale) * CreatureScale * Boost;
@@ -613,7 +616,7 @@ namespace CellView
             int best = -1; float bestA = float.MaxValue, bestAlong = float.MaxValue;
             for (int s = 0; s < p.Cap; s++)
             {
-                if (p.Active[s] == 0) continue;
+                if (p.Active[s] == 0 || s == HiddenSlot) continue;
                 int t = p.SlotType[s];
                 float h = HeightOf(t) * p.Grow[s];
                 var c = p.Pos[s] + Vector3.up * h * 0.5f;

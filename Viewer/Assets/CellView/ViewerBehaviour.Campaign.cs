@@ -74,9 +74,10 @@ namespace CellView
             var g = App.Host.Game;
             var back = g != null ? g.ReturnToLastDecision() : null;
             if (back == null) return false;
-            var stageBefore = lastStage;
             StartGame(back, GuardianSpeed, null);
-            if (stageBefore == back.Stage) lastStage = stageBefore;   // same stage: no title card on a retry
+            // a retry is not a new stage: no title card (StartGame forgot the stage, and a card from the life that just ended may
+            // still be fading: both are cleared)
+            lastStage = back.Stage; stageCard = 99f;
             return true;
         }
 
@@ -130,7 +131,7 @@ namespace CellView
         /// in turn (regions not yet formed are skipped and join as they form), with a smooth camera move.</summary>
         public void ChangeView()
         {
-            if (Views.Current.Kind == ViewKind.FirstPerson) { ReturnToPreviousView(); return; }
+            if (Views.Current.Kind == ViewKind.FirstPerson || App.FirstPerson.Active) { ReturnToPreviousView(); return; }
             CampaignViews.Developed(App, developed);
             var next = CampaignViews.Next(Views.Current, developed);
             Views.Replace(next);
@@ -139,10 +140,22 @@ namespace CellView
 
         /// <summary>Hook: enters a view on top of the current one (the first-person agent pushes ViewKind.FirstPerson and drives
         /// the camera itself while it is current).</summary>
-        public void EnterView(ViewEntry v) { Views.Push(v); if (v.Kind != ViewKind.FirstPerson) GlideTo(v); else gliding = false; }
+        public void EnterView(ViewEntry v)
+        {
+            if (v.Kind == ViewKind.FirstPerson) { gliding = false; FirstPersonFlow.Enter(App, Views, v.Slot, v.Uid, cam); return; }
+            Views.Push(v); GlideTo(v);
+        }
 
-        /// <summary>Hook: "return to the previous view" (Change View from first person, or the followed creature's death).</summary>
-        public void ReturnToPreviousView() { GlideTo(Views.Back()); }
+        /// <summary>Enters the first-person view of a shown creature (U3). Returns false when it is not shown.</summary>
+        public bool EnterFirstPerson(int slot, long uid) { gliding = false; return FirstPersonFlow.Enter(App, Views, slot, uid, cam); }
+
+        /// <summary>Hook: "return to the previous view" (Change View from first person, or the followed creature's death). From
+        /// first person the observer camera is exactly as it was left; the camera blends back to it.</summary>
+        public void ReturnToPreviousView()
+        {
+            if (Views.Current.Kind == ViewKind.FirstPerson || App.FirstPerson.Active) { FirstPersonFlow.Leave(App, Views); return; }
+            GlideTo(Views.Back());
+        }
 
         void GlideTo(ViewEntry v)
         {
@@ -199,7 +212,7 @@ namespace CellView
             if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) SetCampaignSpeed(CampaignStep - 1);
             if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) SetCampaignSpeed(CampaignStep + 1);
             if (Input.GetKeyDown(KeyCode.Tab)) ChangeView();
-            if (Input.GetKeyDown(KeyCode.O) || Input.GetKeyDown(KeyCode.Home)) { if (Views.Current.Kind == ViewKind.FirstPerson) Views.Back(); Views.Replace(ViewEntry.Overview); GlideTo(ViewEntry.Overview); }
+            if (Input.GetKeyDown(KeyCode.O) || Input.GetKeyDown(KeyCode.Home)) { if (Views.Current.Kind == ViewKind.FirstPerson) FirstPersonFlow.Leave(App, Views); Views.Replace(ViewEntry.Overview); GlideTo(ViewEntry.Overview); }
             bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
             if (ctrl && Input.GetKeyDown(KeyCode.S)) { SaveGame(); return true; }
             return false;
@@ -214,6 +227,7 @@ namespace CellView
             {
                 SecondClicks++;
                 CreatureClickedAgain?.Invoke(sel.Slot, sel.Uid);
+                if (FirstPersonFlow.Click(App, Views, previousUid, cam)) gliding = false;   // U3: into its eyes
             }
             selRefresh = 0f;
         }
@@ -228,7 +242,17 @@ namespace CellView
             int step = CampaignSpeed.StepOf(h);
             if (step > 0) lastRunning = step;
             UpdateGlide(dt);
-            // the followed first-person creature's view is the later agent's; a dead selection drops its text after a while
+            // U3: the followed creature's death, once shown, returns to the previous view; its caption
+            FirstPersonFlow.Frame(App, Views, dt);
+            var fpv = App.FirstPerson;
+            fpRefresh -= dt;
+            if (fpv.State == FirstPersonView.Phase.Off) fpName = null;
+            else if (fpv.Active && (fpRefresh <= 0f || fpName == null))
+            {
+                fpRefresh = 0.25f;
+                fpName = CreatureNames.Of(g.Cfg.Seed, fpv.Uid);
+                fpDoing = fpv.Died ? "has died" : FirstPersonView.DoingLine(App, fpv.Slot);
+            }
             selRefresh -= dt;
             var sel = App.Selection;
             if (!sel.Has) { selName = null; selUid = -1; }
@@ -316,8 +340,10 @@ namespace CellView
             bool pending = d != null && !g.Ended;
             bool open = GUI.enabled;
 
+            DrawFirstPersonFade();
             DrawAttention(d);
-            DrawSelectedCreature();
+            if (!(App.FirstPerson.Active && App.Selection.Uid == App.FirstPerson.Uid)) DrawSelectedCreature();
+            DrawFirstPersonCaption();
 
             // ---- top left: Change View, then the life in plain text ----
             CampaignTop(out var rChange, out var rSlower, out var rFaster);
@@ -378,9 +404,15 @@ namespace CellView
 
         void DrawDecisionButton(int b, Rect r, Decision d, bool pending, bool open)
         {
-            Reg(r);
             var g = App.Host.Game;
             var old = GUI.color;
+            if (pending && DecisionButtons.OptionOf(d, b) < 0)
+            {
+                // fewer than three miracles offered: no button at all in this place, only a faint note (Do Nothing stays fourth)
+                ShadowText(new Rect(r.x, r.y + r.height * 0.5f - 12f, r.width, 24f), "no other miracle offered", new GUIStyle(gSmall) { alignment = TextAnchor.MiddleCenter, normal = { textColor = new Color(Muted.r, Muted.g, Muted.b, 0.5f) } });
+                return;
+            }
+            Reg(r);
             if (!pending)
             {
                 // nothing pending: dim and unobtrusive
@@ -391,13 +423,6 @@ namespace CellView
                 return;
             }
             int opt = DecisionButtons.OptionOf(d, b);
-            if (opt < 0)
-            {
-                GUI.enabled = false; GUI.color = new Color(1f, 1f, 1f, 0.35f);
-                GUI.Button(r, "", cBtnDim);
-                GUI.color = old; GUI.enabled = open;
-                return;
-            }
             var o = d.Options[opt];
             bool can = g.CanAfford(opt);
             if (Event.current.type == EventType.Repaint && can)
@@ -483,6 +508,41 @@ namespace CellView
             GUI.color = old;
             var lr = new Rect(Mathf.Clamp(edge.x - 140f, 16f, VW - 296f), Mathf.Clamp(edge.y + (dir.y > 0 ? -58f : 30f), top - 40f, VH - 60f), 280f, 26f);
             ShadowText(lr, d.Place, new GUIStyle(cStatus) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+        }
+
+        // ------------------------------------------------------------------ first person (U3)
+
+        string fpName, fpDoing; float fpRefresh;
+        /// <summary>The first-person caption: the creature's name and one line of what it is doing (captures, tests).</summary>
+        public string FirstPersonCaption => fpName == null ? null : fpName + ": " + fpDoing;
+
+        /// <summary>The death fade (darkness over the world, under the buttons) and a soft dark rim while seeing through eyes.</summary>
+        void DrawFirstPersonFade()
+        {
+            var fp = App.FirstPerson;
+            if (fp.State == FirstPersonView.Phase.Off || Event.current.type != EventType.Repaint) return;
+            var old = GUI.color;
+            if (fp.Active)
+            {
+                // a soft round eye-rim: the world seen from inside a body
+                GUI.color = new Color(0.02f, 0f, 0.01f, 0.55f);
+                GUI.DrawTexture(new Rect(-VW * 0.08f, -VH * 0.12f, VW * 1.16f, VH * 1.24f), tVignette, ScaleMode.StretchToFill);
+            }
+            if (fp.Fade > 0.001f) { GUI.color = new Color(0.02f, 0f, 0.01f, fp.Fade); GUI.DrawTexture(new Rect(0, 0, VW, VH), tWhite); }
+            GUI.color = old;
+        }
+
+        void DrawFirstPersonCaption()
+        {
+            var fp = App.FirstPerson;
+            if (!fp.Active || fpName == null) return;
+            float w = 640f, x = (VW - w) * 0.5f, y = 18f;
+            Backing(new Rect(x + 80f, y, w - 160f, 50f), 0.55f);
+            var nameSt = new GUIStyle(cName) { alignment = TextAnchor.UpperCenter, fontSize = 22 };
+            ShadowText(new Rect(x, y, w, 28f), fp.Died ? fpName + " has died" : "Through the eyes of " + fpName, nameSt);
+            var doSt = new GUIStyle(cStatus) { alignment = TextAnchor.UpperCenter, wordWrap = false, normal = { textColor = Cream } };
+            if (!fp.Died) ShadowText(new Rect(x, y + 30f, w, 24f), Cap(fpDoing), doSt);
+            ShadowText(new Rect(x, y + 54f, w, 20f), "Change View to step back  ·  drag to look round", new GUIStyle(gSmall) { alignment = TextAnchor.UpperCenter });
         }
 
         /// <summary>The selected creature's name and facts as plain text beside it (or under the life text when off screen).</summary>

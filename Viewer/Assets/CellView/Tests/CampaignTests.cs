@@ -244,5 +244,34 @@ namespace CellView.Tests
             Assert.That(hb.Update(0.1f), Is.EqualTo(0), "the restored decision holds the clock too");
             Assert.That(back.LastDecisionSave, Is.Not.Null, "and can be retried again");
         }
+
+        [Test]
+        public void ReturnToLastDecision_RestoresTheSessionsOwnPowerAndState()
+        {
+            var h = ToDecision(CampaignSpeed.Start);
+            var g = h.Game; var d = g.PendingDecision;
+            int power = g.PowerMilli, answered = g.Decisions.Count, hist = g.History.Count; var stage = g.Stage;
+            int pick = -1;
+            for (int b = 0; b < 3 && pick < 0; b++) { int o = DecisionButtons.OptionOf(d, b); if (o >= 0 && g.CanAfford(o)) pick = b; }
+            Assert.That(pick, Is.GreaterThanOrEqualTo(0), "an affordable miracle is offered");
+            Assert.That(CampaignControl.Answer(h, pick, CampaignSpeed.Start, out var m), Is.True);
+            h.Advance(60);
+            Assert.That(g.PowerMilli, Is.LessThan(power), "the miracle was paid for");
+            if (g.WaitingForDecision)
+            {
+                // the stress raised another decision (with the paid miracle on the meter): that one is now the last
+                d = g.PendingDecision; power = g.PowerMilli; answered = g.Decisions.Count; hist = g.History.Count;
+                Assert.That(CampaignControl.Answer(h, 3, CampaignSpeed.Start, out _), Is.True);
+                h.Advance(30);
+            }
+            var back = g.ReturnToLastDecision();
+            // the restored session is the one at the decision, with its own power (not the spent meter, not a fresh one)
+            Assert.That(back.PowerMilli, Is.EqualTo(power));
+            Assert.That(back.Decisions.Count, Is.EqualTo(answered)); Assert.That(back.History.Count, Is.EqualTo(hist));
+            Assert.That(back.Stage, Is.EqualTo(stage)); Assert.That(back.W.Tick, Is.EqualTo(d.Tick));
+            var app = ViewerApp.CreateGame(back);
+            try { Assert.That(app.Host.Game.PowerMilli, Is.EqualTo(power), "the viewer hosts exactly that session"); }
+            finally { app.Dispose(); }
+        }
     }
 }

@@ -21,6 +21,8 @@ namespace CellView
         public ObserverCamera View { get; private set; }
         public Terms Terms { get; } = new Terms();
         public Selection Selection { get; } = new Selection();
+        /// <summary>U3: a creature's first-person view (FirstPerson.cs); while it drives the camera the ObserverCamera is left as it was.</summary>
+        public FirstPersonView FirstPerson { get; } = new FirstPersonView();
         public LivingLandscape Living { get; private set; }
         /// <summary>Embryo growth: the body drawn as a speck that grows with its cells during gestation (Growth.cs).</summary>
         public EmbryoGrowth Growth { get; private set; }
@@ -107,6 +109,7 @@ namespace CellView
             Overlay = new CreatureOverlay(w, Host.Obs) { Mode = mode };
             Renderer.Overlay = Overlay;
             Selection.Clear(); SelectedRegion = -1; RegionLines.Clear();
+            FirstPerson.Stop(this);
             Pop.Sync();
             Living.Snap(Chron);
             Growth.Reset();
@@ -186,12 +189,15 @@ namespace CellView
             Pop.Animate(dt, ticksPerSecond);
             double a0 = sw.Elapsed.TotalMilliseconds;
             Growth.AfterAnimate(Pop, dt);
-            FrameGrowth(dt, Growth.Frame());
+            FirstPerson.Update(this, dt);
+            bool fp = FirstPerson.DrivesCamera;   // U3: the observer camera stays exactly as it was while a creature's eyes are used
+            if (!fp) FrameGrowth(dt, Growth.Frame()); else View.Area = Growth.Frame();
             LastGrowthMs = g0 + sw.Elapsed.TotalMilliseconds - a0; LastAnimateMs = a0 - g0;
-            if (Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
+            if (!fp && Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
                 View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
-            Renderer.SelectedSlot = Selection.Has && !Selection.Dead ? Selection.Slot : -1;
-            Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
+            Renderer.SelectedSlot = Selection.Has && !Selection.Dead && !FirstPerson.Active ? Selection.Slot : -1;
+            if (FirstPerson.Active) Renderer.Fill(Pop, FirstPerson.CameraPos, FirstPerson.Forward, FirstPerson.FieldOfView);
+            else Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
             Living.Update(Chron, dt, ticksPerSecond > 0f);
             sw.Stop();
             LastVisualMs = sw.Elapsed.TotalMilliseconds;
@@ -286,6 +292,7 @@ namespace CellView
         {
             AttachTo(cam);
             View.Apply(cam, Layout);
+            FirstPerson.Apply(cam, Layout);   // U3: a creature's eyes (blends from and back to the observer camera)
             var bg = cam.backgroundColor;
             Shader.SetGlobalVector(BgId, new Vector4(bg.r, bg.g, bg.b, 1f));   // the ground outside the body melts into the background
             Growth.Terr.Apply();                                                // and so does the body not grown yet (U2 territory)

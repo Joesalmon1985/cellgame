@@ -186,6 +186,7 @@ namespace CellView
             if (!IsGameView && Input.GetKeyDown(KeyCode.G)) leftOpen = !leftOpen;
 
             float dt = Time.unscaledDeltaTime;
+            if (App.FirstPerson.DrivesCamera) { FirstPersonInput(); return; }   // U3: the observer camera stays as it was left
             float px = 0f, pz = 0f;
             if (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow)) px -= 1f;
             if (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow)) px += 1f;
@@ -220,6 +221,30 @@ namespace CellView
             {
                 if (Input.GetMouseButton(1)) v.Rotate(d.x * 0.25f, -d.y * 0.2f);
                 else if (Input.GetMouseButton(0) || Input.GetMouseButton(2)) v.Pan(-d.x / Screen.height * 1.1f, -d.y / Screen.height * 1.1f);
+            }
+            lastMouse = m;
+        }
+
+        /// <summary>U3 first person: a drag looks round a little (it springs back when let go); a click without a drag still
+        /// selects (a second click on another creature moves into its eyes). No pan, zoom or rotate of the hidden observer camera.</summary>
+        void FirstPersonInput()
+        {
+            var fp = App.FirstPerson;
+            bool overUi = IsGameView ? OverGameUi() : false;
+            var m = Input.mousePosition; var d = m - lastMouse;
+            if (Input.GetMouseButtonDown(0) && !overUi) { pressed = true; pressMouse = m; }
+            bool drag = (Input.GetMouseButton(0) && pressed) || (Input.GetMouseButton(1) && !overUi);
+            fp.Dragging = drag;
+            if (drag && fp.Active) fp.Look(d.x * 0.15f, -d.y * 0.12f);
+            if (Input.GetMouseButtonUp(0) && pressed)
+            {
+                pressed = false;
+                if ((m - pressMouse).magnitude < 5f && fp.Active)
+                {
+                    long before = App.Selection.Has ? App.Selection.Uid : -1;
+                    App.SelectAt(cam.ScreenPointToRay(m)); OnWorldClick();
+                    if (IsCampaign) CampaignClick(before);
+                }
             }
             lastMouse = m;
         }
