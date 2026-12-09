@@ -115,8 +115,12 @@ namespace Cell.Tests.Game
             var plan = new List<Challenge>();
             int t = GameTime.BirthTick + 3 * Day; t -= t % 30;
             for (int k = 0; k < 40; k++, t += 30) Assert.That(det.Check(t, ind, plan), Is.Null, "a healthy gut raises nothing");
-            ind[(int)Indicator.GutCells] = 16;   // a famine's dip (healthy campaigns reach 16)
-            for (int k = 0; k < 6; k++, t += 30) Assert.That(det.Check(t, ind, plan), Is.Null, "a famine's dip is not an overload");
+            ind[(int)Indicator.GutCells] = 16;   // a dip while fat is carried across
+            ind[(int)Indicator.LumenFat] = 500000;
+            for (int k = 0; k < 6; k++, t += 30) Assert.That(det.Check(t, ind, plan), Is.Null, "a dip is not an overload");
+            ind[(int)Indicator.LumenFat] = 0;   // a famine's empty gut thins (healthy campaigns reach 10) and renews with the next meal
+            foreach (var v in new[] { 12, 10 }) { ind[(int)Indicator.GutCells] = v; Assert.That(det.Check(t, ind, plan), Is.Null, "an empty gut thinning is not an overload"); t += 30; }
+            ind[(int)Indicator.LumenFat] = 60000;
             Detector.Finding? f = null;
             foreach (var v in new[] { 12, 9, 6 }) { ind[(int)Indicator.GutCells] = v; f = det.Check(t, ind, plan); t += 30; if (f != null) break; }
             Assert.That(f, Is.Not.Null);

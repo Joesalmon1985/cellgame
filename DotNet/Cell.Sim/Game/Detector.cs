@@ -144,6 +144,9 @@ namespace Cell.Sim.Game
                 long warn = e.Warn + (shifts ? (e.HealthyEdge - e.Warn) * S.VulnerabilityShiftPermille / 1000 : 0);
                 // both the rolling mean and the value now (a brief dip that is already over is not a problem)
                 bool beyond = e.Falls ? mean < warn && v < warn : mean > warn && v > warn;
+                // K4: a thin lining is a problem only while fat waits in the gut that it cannot carry; in a famine the empty
+                // gut thins (to 10 in healthy campaigns) and renews with the next meal
+                if (wa == Watch.Gut && ind[(int)Indicator.LumenFat] < DetectorSettings.GutLumenFatMin) beyond = false;
                 long margin = Math.Abs(e.HealthyEdge - e.Warn) * S.RecoverMarginPermille / 1000;
                 bool recovered = e.Falls ? mean >= warn + margin : mean <= warn - margin;
                 if (wa == Watch.Reserves)
@@ -261,6 +264,8 @@ namespace Cell.Sim.Game
         /// in a CGM3 save), and the samples in their rolling mean (both empty within hours, so the mean is short).</summary>
         public bool WatchGut = true, WatchSugar = true;
         public int FastMeanOf = 2;
+        /// <summary>K4: lumen fat (amount) below which a thin gut lining is not raised (a famine's empty gut). Not saved.</summary>
+        public const long GutLumenFatMin = 20000;
         /// <summary>Fat stores count as draining at this fall (permille of full per hour) or faster.</summary>
         public int ReservesFallPerHour = 2;
         /// <summary>A condition raised within this many ticks and not yet recovered absorbs other non-urgent findings.</summary>

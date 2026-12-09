@@ -47,16 +47,18 @@ namespace Cell.Sim.Game
         /// <summary>K4: live gut lining cells (they live half a day and are renewed by division; a gut that stops renewing
         /// empties within hours and food can no longer be absorbed).</summary>
         GutCells = 24,
+        /// <summary>K4: fat lying in the gut lumen, waiting to be carried across (amount, not concentration).</summary>
+        LumenFat = 25,
     }
 
     public static class PinchIndicators
     {
-        public const int Count = 25;
+        public const int Count = 26;
         public static readonly string[] Names =
         {
             "ArtO2", "ArtGlucose", "ArtAmino", "ArtFatty", "VenUrea", "BodyWater", "StoredFat", "FatFullPermille", "Glycogen", "Pathogen",
             "Live", "RedCells", "HeartCells", "Neurons", "KidneyCells", "InjuryPermille", "PumpWork", "HeartAtp",
-            "DeathsOxygen", "DeathsEnergy", "DeathsNutrition", "DeathsHydration", "DeathsWaste", "DeathsStress", "GutCells",
+            "DeathsOxygen", "DeathsEnergy", "DeathsNutrition", "DeathsHydration", "DeathsWaste", "DeathsStress", "GutCells", "LumenFat",
         };
 
         public static Indicator Parse(string name)
@@ -95,6 +97,7 @@ namespace Cell.Sim.Game
                 case Indicator.DeathsWaste: return w.Ledger.DeathsBy(Cause.Waste);
                 case Indicator.DeathsStress: return StressDeaths(w);
                 case Indicator.GutCells: return w.CountByType[Budget.TGutLining];
+                case Indicator.LumenFat: { int p = w.FindExteriorPool(Iface.GutLumen); return p >= 0 ? w.PoolAmt[p * World.PS + S.FattyAcid] : 0; }
                 default: return 0;
             }
         }
