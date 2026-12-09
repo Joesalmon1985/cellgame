@@ -65,9 +65,9 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 - [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
 - [x] K3 balance pass (headless)
 - [x] K2 miracles evaluated  - [x] K2 detector and accuracy  - [x] K2 decisions and meter  - [x] K2 saves keep uids, retry point  - [x] K2 three strategies
-- [x] U1 seven buttons  - [x] U1 checkpoints on screen  - [x] U1 Change View and speeds  - [x] U1 Esc menu, Sandbox, retry  - [ ] U1 capture (written, not run: Unity licence, section 7)
-- [ ] U2 lit patch at conception  - [ ] U2 terrain follows populations  - [ ] U2 births, journeys, emergence  - [ ] U2 organs built by labour  - [ ] U2 names
-- [ ] U3 first person  - [ ] U3 performance  - [ ] U3 build and captures
+- [x] U1 seven buttons  - [x] U1 checkpoints on screen  - [x] U1 Change View and speeds  - [x] U1 Esc menu, Sandbox, retry  - [x] U1 capture (run by U2 and U3, 9 Dec)
+- [x] U2 lit patch at conception  - [x] U2 terrain follows populations  - [x] U2 births, journeys, emergence (emergence staged by U3)  - [x] U2 organs built by labour  - [x] U2 names
+- [x] U3 first person  - [x] U3 performance (measured; top speed kernel-bound, section 7)  - [x] U3 build and captures
 - [ ] Hand play  - [ ] Final report  - [ ] Pushed
 
 ## 6. Results
@@ -218,6 +218,18 @@ Controls against 127f059 (built from `git archive` into `out/k3base`): adult S1 
 
 **Capture (written, not run).** `-cellgame-capture` now starts with campaign seed 5: `c01_conception`, `c02_speed_slowest`, `c03_decision_pending`, `c03n_decision_narrow` (1100x800), `c04_after_choice` (first affordable miracle), `c05_view_<region>`, `c06_view_<region>`, `c07_creature_selected`, `c08_speed_fast`, `c09_decision2_pending`, `c10_after_nothing`, `c11_esc_menu`, `c12_end_retry`, `c13_retry_pending`; then the old stills. The end comes from a staged lethal branch (thin air 15 % for 3 days through `GameSession.Branch`, the laboratory's API), answered with Do Nothing. No stills were seen and no performance figures measured.
 
+### U2 (9 Dec): growing world (summary of GAME_UI.md "World growth")
+
+During gestation the world exists only where creatures are and have been: a territory field (ground and vessel) raised by shown creatures, walkers' trails, blood riders' channels, organ stages 0-5 from residents and age (never falling in the womb), cosmetic labour by idle residents, daughters budding from shown mothers or walking curved journeys to their pools, and creature names on selection. Off after birth and in adult worlds. EditMode 68/68, build, game capture pass (584 s); fastest step 278-283 ticks/s at about 19 fps.
+
+### U3 (9 Dec): first person and finish
+
+**Built.** A second click on the selected creature enters its eyes (`FirstPerson.cs`; GAME_UI.md "First person"): smoothed eye camera, own body and nearby bodies hidden, level horizon, 64° view, drag to look round with spring-back, name and "what it is doing" as text, Change View back to the exact previous view, and on death a 2.6 s sink, tilt and fade then the glide back; it follows the uid. Decisions work as before inside it. Leftovers: the retry no longer replays the stage card and shows the restored power; blank miracle slots are a faint note, not buttons; channel edges smoothed; the campaign overview keeps clear of the top text and bottom buttons; ground emergence staged in a test and in the capture.
+
+**Checks run** (by hand, not the full `viewer-check.ps1`, per the coordinator; kernel DLL as synced before K4): EditMode 75 tests: 74 pass in the full run, the one failure `V6Tests.SingleStep_WaitsForTheStepsTransitions` (6.7 s against 6.0) passed 6/6 when V6Tests was rerun alone; it had passed in the run before. `ViewerBuild.BuildBatch`: OK. Windowed `-cellgame-capture`: `GAME CAPTURE PASS` in 614 s (into `out/viewer/u3/game`; new stills `f01`-`f07`, `e3`, `e4`; 40 s video `play.mp4`).
+
+**Performance** (built player, day 11-12, about 2,620 creatures): x15 and x60 at 60 fps (vsync), visual update 8.3-8.5 ms; fastest step 213-218 ticks/s at 18 fps, against 176-213 in U3's earlier runs and 278-283 in U2's (the machine was shared with K4's cell-run jobs). The kernel alone steps 2.9-3.2 ms a tick in the editor's Mono (310-340 ticks/s with no drawing), so the top speed is kernel-bound.
+
 ## 7. Limitations and open questions
 
 (Agents and coordinator.)
@@ -256,3 +268,12 @@ U1:
 - At the slowest steps a chosen miracle acts at the next tick, up to 20 s later; its ring pulses on the target until then.
 - Kernel API requests (worked around in the viewer): `Decide` could return the submitted `Command` (the viewer resolves the burst from `History`); a player-facing region name in `Decision` (the viewer maps `Region` through `Terms`).
 - No existing test asserted old HUD content, so none was moved to Sandbox.
+
+U3:
+- **Inside a vessel the first-person view is poor**: a blood rider's eye sits in the channel, so the channel walls and floor fill most of the screen (`f03_fp_vessel`). Hiding nearby bodies helped with crowds, not with walls. A rider's eye should probably float higher or the channel be drawn from inside.
+- **Top speed not raised**: it is kernel-bound in Mono (about two thirds of the no-drawing rate). IL2CPP (module not installed; owner's call) or a faster kernel is the way; no viewer change made a measurable difference.
+- GPU time was not measured; x15/x60 are vsync-bound at 60 fps.
+- A death seen from inside at birth shares the screen with the "Independence" title card (`f06`).
+- Natural emergence is still never seen (every mother shown); only the staged one is.
+- `V6Tests.SingleStep_WaitsForTheStepsTransitions` failed once in a full EditMode run and passed alone: timing-sensitive under load.
+- Not done: the full `viewer-check.ps1` (left to the coordinator with K4's kernel), no hand play.

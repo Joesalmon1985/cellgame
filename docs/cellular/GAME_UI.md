@@ -127,6 +127,25 @@ U1 run results (9 Dec, built player 1600x900, kernel with `LastDecisionCommand` 
 | U | organ faces (H in the experiment view) |
 | L | names |
 
+## First person (U3, `FirstPerson.cs`)
+
+Click a creature (its name and facts), click it again: the camera goes into its eyes. Observation only: nothing is sent to the kernel (a test steps a life with and without the view and compares the world hash).
+- **Camera.** At the eye point just above where the creature's head is (`FirstPersonView.EyeHeightOf`), a little ahead of it, field of view 64°. Position follows quickly, the eye height and heading slowly, so steps, gait and uneven ground do not shake it; the horizon stays level (6° down). The creature's own body (and later its remains) are not drawn (`CreatureRenderer.HiddenSlot`/`HiddenUid`); the eye never goes below the ground under it or just ahead; near plane 8 % of the eye height. Fog moves in to about 30 eye heights. A 0.9 s blend in from the observer camera, 1.2 s back out.
+- **Mouse.** A drag looks round (up to 55° sideways, 28° up or down) and springs back when let go; a click still selects, and a second click on another creature moves into its eyes. Pan, zoom and rotate are off: the observer camera stays exactly as it was left.
+- **Text.** "Through the eyes of NAME" and one line of what it is doing (riding the blood to the liver, on the way to the gut lining, dividing in two, building the heart, or its last kernel action and where), "Change View to step back · drag to look round", and a soft dark eye-rim.
+- **Leaving.** Change View (or Tab, or O for the overview) leaves first person for the view below it on the view stack, the observer camera untouched while it was away.
+- **Death.** When the uid is no longer shown the view sinks to the ground, tips forward and rolls over 2.6 s while the screen darkens, then blends back to the previous view. Identity is the uid: a slot reused by a newborn is not followed (test).
+- **Decisions.** The four buttons, the meter and the organ's message work as before; the attention cue (glow or edge beads) is computed from the first-person camera, so it points toward the organ.
+
+- **Crowds.** Other creatures whose centre is within about one body height of the eye are not drawn.
+- **Capture.** `f01_fp_entering`, `f02_fp_walking` (a red blood cell, so in fact riding), `f03_fp_vessel` (a platelet), `f04_fp_back`, `f05_fp_decision` (decision 2 seen from the womb), `f06_fp_death` (a placental cell removed at birth), `f07_fp_death_return`. A 40 s video of real play (conception, the first decision answered, two Change Views, a first-person stretch) is recorded as jpg frames into `video_play/`; viewer-check makes `play.mp4` with ffmpeg when it is installed.
+
+### Other U3 changes
+- **Retry.** "Return to the last decision" no longer replays the stage title card, and shows the restored session's own power and state (test `ReturnToLastDecision_RestoresTheSessionsOwnPowerAndState`; the capture checks power against the save).
+- **Blank miracle slots.** When fewer than three miracles are offered, the empty slots draw only a faint "no other miracle offered", no button.
+- **Overview framing.** In the campaign the overview leaves the top 17 % and bottom 12 % of the screen clear for the text and buttons (`ObserverCamera.ClearTop`/`ClearBottom`).
+- **Performance** (built player, campaign seed 5, gestation day 11-12, about 2,620 creatures): x15 and x60 run at 60 fps (vsync bound; visual update 8.3-8.5 ms); the fastest step 213-218 ticks/s at 18 fps. In the editor the kernel alone steps 2.9-3.2 ms a tick (310-340 ticks/s with no drawing at all), so the fastest step reaches about two thirds of that and the rest is kernel time in Mono. A tried change (stamping the ground every other frame at the fastest steps) was reverted: it let a newborn stand in the dark for a frame. The way to a faster top speed is IL2CPP (module not installed) or kernel speed. `Editor/U3Perf.cs` (`-executeMethod CellView.EditorTools.U3Perf.Run`) profiles the parts.
+
 ## World growth (U2, `Growth.cs`, `Territory.cs`; replaces the 8 Dec "speck")
 
 During gestation the world exists only where its inhabitants are and have been. Everything here is cosmetic and read-only on the kernel. After birth, and in worlds with no womb, it is all off and the adult game is drawn as before.
@@ -193,9 +212,9 @@ During gestation the world exists only where its inhabitants are and have been. 
 - The rise in ticks/s comes at least partly from kernel commits made meanwhile (b5b4b0f, 7d9cd2c). It was not separated out.
 
 **Limitations.**
-- No emergence was seen in the capture: every mother was shown.
+- No natural emergence was seen in the capture: every mother was shown. U3 stages one (`e3_staged_emerging`, `e4_staged_emerged`; test `Emergence_NewbornWithNoShownMother_RisesOutOfGrownGround`): the birth event is handed over without its mother and the daughter rises out of grown ground.
 - By day 1 a quarter of the body is shown, because the germ layers' residents are spread over large regions.
-- Fluid channel edges show a vertex-scale sawtooth.
+- Fluid channel edges: U3 smooths the vessel field over neighbours (`Territory.VesselSoft`, five taps in the shader) and clips the channel floor per pixel with a little noise, so the vertex-scale sawtooth is gone.
 - Ground that rises after birth also fills in places no creature went.
 
 ## Checks that were run
@@ -227,7 +246,9 @@ This is a windowed player run, because batchmode cannot draw IMGUI. It scripts a
 |---|---|
 | 01_menu.png | main menu with version line |
 | 02_help.png | two-column controls overlay |
-| g01..g12, o1..o3, j1..j3 (e1, e2) | U2 world growth, see "World growth (U2)" |
+| g01..g12, o1..o3, j1..j3 (e1, e2), e3, e4 | U2 world growth, see "World growth (U2)"; e3/e4 the staged emergence (U3) |
+| c01..c13, f01..f07 | U1 campaign controls; U3 first person (see "First person") |
+| video_play/, play.mp4 | U3: 40 s of recorded play |
 | 03_gestation_hud.png | Guardian seed 1 in gestation, stage card, HUD |
 | 04_adult_hud.png | adult-crisis save loaded at day 290 (age 25), about 1,460 creatures |
 | 05_pause_menu.png | pause menu (Esc) |
