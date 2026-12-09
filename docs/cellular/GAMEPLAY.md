@@ -62,7 +62,7 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 
 ## 5. Checklist
 
-- [ ] K1 baseline  - [ ] K1 gameplay scenario  - [ ] K1 laboratory runner  - [ ] K1 catalogue (6 to 12 pinch points)
+- [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
 - [ ] K2 miracles evaluated  - [ ] K2 detector and accuracy  - [ ] K2 decisions and meter  - [ ] K2 saves keep uids, retry point  - [ ] K2 three strategies
 - [ ] U1 seven buttons  - [ ] U1 checkpoints on screen  - [ ] U1 Change View and speeds  - [ ] U1 Esc menu, Sandbox, retry  - [ ] U1 capture
 - [ ] U2 lit patch at conception  - [ ] U2 terrain follows populations  - [ ] U2 births, journeys, emergence  - [ ] U2 organs built by labour  - [ ] U2 names
@@ -73,6 +73,70 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 
 (Agents: what was built, what was run and seen, figures, what is not done. Keep it short.)
 
+### K1 (9 Dec): baseline, gameplay schedule, laboratory, catalogue
+
+**Baseline (measured at 16584e6).** `cell-run game --days 300` seeds 1 and 2 (Classic, no intervention) and seed 1 with `--no-challenges`, three processes at once: 300 days (age 26) in 106 s each, about 4,060 ticks/s overall; gestation (days 0-40) about 1,050 ticks/s, after birth about 5,500.
+
+| Stage | Works today? |
+|---|---|
+| Conception, gestation | Yes: one founder, 182 cells on day 1, every organ type by day 4, 2,630 cells on day 21 |
+| Birth (day 40) | Yes: cord cut, the existing "oxygen running low" warning fires at birth; neurons fall from 8-12 to 7-9 in a normal birth |
+| Childhood | Yes, but short: adult cell numbers (1,450-1,600) by about age 1; childhood and adult physiology barely differ |
+| Adulthood | Yes: steady to age 26 in all runs |
+| Old age | Yes (MVP.md, not rerun): deaths 58-79 unaided, 69-104+ with the reactive bot |
+
+Classic (G4) gives 4 challenges between conception and age 25 (first at age 3, all severity 1, none in the womb); all were survived unaided. Machinery: `ChallengeDirector` (8 kinds, omen a day ahead, pause), `GameSession.Watch` alerts (arterial O2 below 30k/15k, glucose below 5k/2k, fat below 10 %, pathogens above 20k, water below 97/94 % of the median, a 20 % population crash in a day, condition below 25, organ lost or back), condition score, `--bot`.
+
+**Gameplay schedule** (`GameConfig.Schedule = ChallengeSchedule.Gameplay`, `cell-run game --schedule gameplay`; Classic stays the default). Days move by a seeded jitter of 1-2 days. Magnitudes from the catalogue below.
+
+| When | Problem | Magnitude | Lab position | Unaided (seeds 1-6) |
+|---|---|---|---|---|
+| gestation day 11 | mother short of breath | maternal O2 950 ‰, 24 h | below onset (900) | resolves alone |
+| gestation day 24 | mother underfed | maternal fuels 300 ‰, 8 days | below onset (112-150) | resolves alone |
+| birth (day 40) | the first breaths | none added (see section 7) | natural ArtO2 dip | resolves alone |
+| age 1.5 | famine | 2 days | harm from 1 day, death 8-14 | survived |
+| age 4 | drought | 2 days | harmless (section 7) | survived |
+| age 6.5 | infection | 50k | below onset (81k) | survived |
+| age 9 | poor harvest | 500 ‰, 20 days | harm from 887, death 362 (30 d) | survived, fat drained |
+| age 15 | famine | 4 days | harmful | 1 of 6 dies (brain) |
+| age 18 | infection, then famine 2 days later | 90k; 3 days | harm 81-106k | survived |
+| age 21 | thin air | 50 %, 24 h | harm 87-90, death 43 | survived, brain down to 2 neurons |
+| age 23.5 | infection | 105k | at the death boundary (106-123k) | 4 of 5 die (sepsis); bot: 1 of 5 |
+| from age 27 | G4 random challenges to old age | | | |
+
+11 problems before age 25, 2 in the womb. Unaided (`--schedule gameplay`, seeds 1-6, to day 300): 5 of 6 die, at 15.3 (brain, famine) and 23.4-23.6 (sepsis); seed 4 lives on with 2 neurons. Reactive bot (`--bot`, same seeds): 4 of 6 alive at 26 (1-23 miracles, power 15-240), seed 3 dies of sepsis at 23.7, seed 6 at 15.3 (the bot never sees the brain). Healthy reference (`--no-challenges`): alive at 26, seeds 1-3. Adult S1 (seeds 1, 2), Life S08 and S09 (3 days) and a Classic game to day 44: day hashes and vitals identical to 16584e6.
+
+**Laboratory** (`cell-run lab`; 963 s for the whole catalogue including growth, 478 runs, 14 threads). The healthy campaign is grown once per seed and checkpointed at days 10, 22, 39, 90 (age 5) and 240 (age 20) in `out/cell/lab/grow`; every experiment branches a copy (`PinchDef.Branch`, `GameSession.Branch`). Seeds 1-3; seeds 4-5 added where they disagree (blood loss). Catalogue: `docs/cellular/pinch_points.json` (commit 9b6da6f). Windows: point of no return minus first warning (instant insults: death minus warning, an upper bound). "Recovers" counts harmed survivors back in range at the run end.
+
+| id | indicator (`PinchIndicators`) | healthy | warning | critical | harm from | death at | window | recovers |
+|---|---|---|---|---|---|---|---|---|
+| maternal_o2 | ArtO2 (fetal) | 20.1-24.2k | < 18.1k | 13.7k | 900 ‰ | 800 ‰, 3 d (brain, days later) | 9-11 h | 6/6 |
+| maternal_fuel | ArtGlucose (fetal) | 13.1-14.2k | < 11.8k | 1.2k | 112-150 ‰ | 38 ‰, 14 d (heart) | 195-203 h | 6/6 |
+| birth_air | ArtO2 | 21.8-73k | < 19.6k | 25.3k | 40-51 % | 40 %: brain in 22 min | none | 2/2 |
+| hunger_child | FatFullPermille | 798-805 | < 719 | 58 | 1 day | 8-14 days | 165-284 h | 3/13 |
+| hunger_adult | FatFullPermille | 803-809 | < 723 | 50 | 1 day | 9-14 days | 187-307 h | 3/12 |
+| malnutrition_child | FatFullPermille | 798-808 | < 719 | 49 | 887 ‰ | 362 ‰, 30 d (kidney) | 654 h | 6/12 |
+| infection_child | Pathogen | 0 | > 1k | 516k | 81-106k | 106-123k (sepsis) | 25-26 h | 7/7 |
+| infection_adult | Pathogen | 0 | > 1k | 529k | 81-89k | 106-123k (sepsis) | 22-25 h | 7/7 |
+| low_air_adult | ArtO2 | 66-72k | < 59.4k | 28.5k | 87-90 % | 43 %, 24 h (brain) | 3.5 h | 14/14 |
+| blood_loss_adult | RedCells | 454-672 | < 409 | 19 | 925 ‰ | 962 ‰ in 1 of 5 seeds | ≤ 3.5 h | 4/4 |
+| kidney_loss_adult | VenUrea | 0.9-7.3k | > 8.1k | - | 3 of 3 | 3 of 3, instantly (criterion) | none | - |
+| dehydration_child/adult | BodyWater | 160-172 M | < 144 M | - | none | none to 40 days | - | - |
+| exertion_adult | ArtGlucose | 6.9-33.6k | < 6.3k | - | none | none to 480 h | - | - |
+
+First movers in fatal runs: ArtO2 within 10-50 ticks (maternal_o2, low air); glucose and glycogen at about 1,000 ticks into a famine, fat at 1,700; arterial amino acids first in malnutrition (720-1,060); pathogens at once. Excess (fixed levels): food at 2,000-3,000 ‰ of the diet for 10 days is harmless accumulation (arterial fatty acid ten times normal, no deaths); at 5,000 ‰ every seed dies (lungs or brain, 26-64 extra cell deaths). Water at 3,000-10,000 ‰, air O2 at 200-500 % and maternal fuels at 2,000-4,000 ‰ are harmless. Urea after losing 1-2 of 3 kidney tubules rises up to about seven times normal with no cell deaths: harmless accumulation. 36 endangered-state checkpoints (seeds 1-2, the fatal level, at the first warning and midway to the point of no return) are in `out/cell/lab/ckpt` (13 MB, not committed; listed per seed in the catalogue).
+
+Tests: `PinchTests` (7: indicator determinism and no side effect, a branch leaves its checkpoint bytes alone, an unstressed branch continues the healthy campaign exactly, maternal segments at 1000 ‰ equal no stress, Classic unchanged, gameplay schedule shape, save keeps the schedule). `cell-check.ps1`: 146/146 plus guards, before each commit. Unity was not run (viewer-sync only).
+
 ## 7. Limitations and open questions
 
 (Agents and coordinator.)
+
+K1:
+- **Neurons decide most lives.** 8-12 neurons form, 7-9 survive a normal birth, none are replaced. Most deaths in the laboratory and the schedule are "all neurons dead", and every earlier loss lowers later thresholds: the catalogue's levels are from healthy checkpoints, so in play the same stress is worse after earlier harm (a 2-day famine at age 1.5 empties a brain of 5 neurons; thin air at birth was removed from the schedule for that reason). The detector should weigh `Neurons` as vulnerability.
+- **Not harmful in the kernel at these time scales:** no drinking water (up to 40 days: metabolic water holds body water within 10 %), muscle exertion (480 h), blood loss short of 925 ‰ (it regrows), maternal fuel above about 100 ‰. Kidney loss kills only when all 3 tubules go, at once, by the organ criterion; urea is not toxic. Dehydration stays in the schedule as a problem that resolves alone.
+- **Birth readiness** has no parameter other than air O2 at birth, and that kills within 22 minutes below about 40 % with no warning: only an anticipatory choice (at the omen) can help. Premature birth would move `World.Birth` earlier, but the game calendar fixes birth at day 40, so it was not tried.
+- **Childhood nutritional demand** is not distinct: the body reaches adult cell numbers by about age 1 (compressed G1 time), and child and adult hunger thresholds match.
+- **Points of no return** exist only for lasting stresses (ending the stress early). For instant insults (infection, blood loss) the window is death minus warning, an upper bound; K2's miracle counterfactuals on the saved checkpoints will give the real one.
+- **The schedule is not the default.** `GameConfig.Schedule` stays Classic so that the viewer (not run by K1) is unchanged; K2 or U1 should switch the campaign to Gameplay. Saves are now CGM2 (CGM1 still loads as Classic).
+- Recovery is judged at the run end (4-30 days after the stress); fat stores refill more slowly than that, so hunger shows "low" recovery although every survivor was refilling.

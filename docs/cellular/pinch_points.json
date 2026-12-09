@@ -1,0 +1,2535 @@
+{
+  "schema": "cellular-life pinch points v1 (K1, GAMEPLAY.md 3-C)",
+  "commit": "9b6da6f",
+  "generated_by": "cell-run lab --seeds 1,2,3",
+  "lab_wall_seconds": 962,
+  "runs": 478,
+  "definitions": {
+    "indicators": "Cell.Sim.Game.PinchIndicators.Read(World, Indicator): pure reads, no world or RNG change. Concentrations per 1000 volume units.",
+    "control": "matched healthy run: same seed, same checkpoint, no stress (GameSession.Branch with an empty plan)",
+    "healthy_range": "min and max of the primary indicator in the matched controls from the stress start to the run end of the mildest level (gestation stresses: to birth)",
+    "early_warning": "the primary indicator 100 permille (10 %) beyond the healthy range; first_warning is when a fatal run crosses it",
+    "critical": "lasting stresses: primary value when the point of no return is reached in the fatal runs (median of seeds); instantaneous insults: midway between the most severe survived and the least severe fatal extreme",
+    "deterioration": "harm: organism death, or at least 10 extra cell deaths (not removal, injury or age) over the control, or (lasting stresses) the primary indicator beyond the early-warning edge",
+    "point_of_no_return": "lasting stresses: the earliest stress end (ticks after the stress start) at which the fatal level is still fatal; ending the stress earlier is survived. Bisected at the pinch point\u0027s resolution.",
+    "intervention_window_ticks": "point of no return minus first warning, per seed; instantaneous insults: death minus first warning (an upper bound: no miracle was tried)",
+    "recovers_alone": "harmed but surviving runs whose primary indicator was back within 50 permille of the healthy range at the run end, over all harmed surviving runs",
+    "checkpoints": "World checkpoints (Checkpoint.Load) of the fatal level; continue with PinchPoints.Find(id).Branch(bytes, level) to replay the stress (out/ is not committed: regenerate with cell-run lab)"
+  },
+  "pinch_points": [
+    {
+      "id": "maternal_o2",
+      "stage": "gestation",
+      "challenge_kind": "MaternalHypoxia",
+      "parameter": "maternal blood O2, permille of S08 (3 days from gestation day 12)",
+      "checkpoint_day": 10,
+      "stress_start_tick": 17760,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        800,
+        850,
+        900,
+        950
+      ],
+      "indicator": {
+        "name": "ArtO2",
+        "function": "PinchIndicators.Read(w, Indicator.ArtO2)",
+        "direction": "falls",
+        "healthy_range": [
+          20105,
+          24180
+        ],
+        "early_warning_threshold": 18095,
+        "early_warning_range": [
+          18095,
+          13701
+        ],
+        "critical_threshold": 13701
+      },
+      "secondary_indicators": [
+        "DeathsOxygen",
+        "Neurons",
+        "HeartCells",
+        "Live"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead",
+      "fatal_level": {
+        "min": 800,
+        "max": 800,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 900,
+      "intervention_window_ticks": {
+        "min": 540,
+        "median": 670,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 6,
+        "recovered": 6,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 850,
+          "fatal_level": 800,
+          "onset_level": 900,
+          "last_unharmed_level": 950,
+          "runs": 13,
+          "death_tick": 48678,
+          "death_after_start_ticks": 30918,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 30,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 30
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": 700
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 480
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 700,
+          "last_survived_stress_end_after_start_ticks": 670,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/maternal_o2-s1-L800-t17790.ckpt",
+              "tick": 17790,
+              "level": 800,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/maternal_o2-s1-L800-t18120.ckpt",
+              "tick": 18120,
+              "level": 800,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 850,
+          "fatal_level": 800,
+          "onset_level": 900,
+          "last_unharmed_level": 950,
+          "runs": 13,
+          "death_tick": 58166,
+          "death_after_start_ticks": 40406,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 50,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 50
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": 680
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 310
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 870,
+          "last_survived_stress_end_after_start_ticks": 840,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/maternal_o2-s2-L800-t17810.ckpt",
+              "tick": 17810,
+              "level": 800,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/maternal_o2-s2-L800-t18220.ckpt",
+              "tick": 18220,
+              "level": 800,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 850,
+          "fatal_level": 800,
+          "onset_level": 900,
+          "last_unharmed_level": 950,
+          "runs": 12,
+          "death_tick": 58158,
+          "death_after_start_ticks": 40398,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 30,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 30
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": 260
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 200
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": 1030
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 570,
+          "last_survived_stress_end_after_start_ticks": 540,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "maternal_fuel",
+      "stage": "gestation",
+      "challenge_kind": "MaternalShortage",
+      "parameter": "maternal blood glucose, amino and fatty acids, permille of S08 (14 days from gestation day 24)",
+      "checkpoint_day": 22,
+      "stress_start_tick": 35040,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        1,
+        38,
+        75,
+        112,
+        150,
+        184,
+        218,
+        287,
+        425,
+        700
+      ],
+      "indicator": {
+        "name": "ArtGlucose",
+        "function": "PinchIndicators.Read(w, Indicator.ArtGlucose)",
+        "direction": "falls",
+        "healthy_range": [
+          13110,
+          14242
+        ],
+        "early_warning_threshold": 11799,
+        "early_warning_range": [
+          11799,
+          1157
+        ],
+        "critical_threshold": 1157
+      },
+      "secondary_indicators": [
+        "ArtAmino",
+        "StoredFat",
+        "DeathsNutrition",
+        "DeathsEnergy",
+        "Live"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all heart muscle dead",
+      "fatal_level": {
+        "min": 38,
+        "max": 38,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 150,
+      "intervention_window_ticks": {
+        "min": 11720,
+        "median": 12210,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 6,
+        "recovered": 6,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 75,
+          "fatal_level": 38,
+          "onset_level": 112,
+          "last_unharmed_level": 150,
+          "runs": 15,
+          "death_tick": 48678,
+          "death_after_start_ticks": 13638,
+          "cause": "all heart muscle dead",
+          "first_warning_after_start_ticks": 40,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 40
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 110
+            },
+            {
+              "indicator": "StoredFat",
+              "first_move_after_start_ticks": 1050
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": 12300
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 12360,
+          "last_survived_stress_end_after_start_ticks": 12240,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/maternal_fuel-s1-L38-t35080.ckpt",
+              "tick": 35080,
+              "level": 38,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/maternal_fuel-s1-L38-t41240.ckpt",
+              "tick": 41240,
+              "level": 38,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 75,
+          "fatal_level": 38,
+          "onset_level": 150,
+          "last_unharmed_level": 184,
+          "runs": 18,
+          "death_tick": 48466,
+          "death_after_start_ticks": 13426,
+          "cause": "all heart muscle dead",
+          "first_warning_after_start_ticks": 30,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 30
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 100
+            },
+            {
+              "indicator": "StoredFat",
+              "first_move_after_start_ticks": 1040
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": 12300
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 12240,
+          "last_survived_stress_end_after_start_ticks": 12180,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/maternal_fuel-s2-L38-t35070.ckpt",
+              "tick": 35070,
+              "level": 38,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/maternal_fuel-s2-L38-t41170.ckpt",
+              "tick": 41170,
+              "level": 38,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 75,
+          "fatal_level": 38,
+          "onset_level": 150,
+          "last_unharmed_level": 184,
+          "runs": 17,
+          "death_tick": 48368,
+          "death_after_start_ticks": 13328,
+          "cause": "all heart muscle dead",
+          "first_warning_after_start_ticks": 40,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 40
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 100
+            },
+            {
+              "indicator": "StoredFat",
+              "first_move_after_start_ticks": 1020
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": 11760
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 11760,
+          "last_survived_stress_end_after_start_ticks": 11700,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "birth_air",
+      "stage": "birth",
+      "challenge_kind": "LowOxygen",
+      "parameter": "air O2 percent for the first 24 hours after birth",
+      "checkpoint_day": 39,
+      "stress_start_tick": 57600,
+      "healthy_level": 100,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        40,
+        45,
+        48,
+        51,
+        56,
+        62,
+        85
+      ],
+      "indicator": {
+        "name": "ArtO2",
+        "function": "PinchIndicators.Read(w, Indicator.ArtO2)",
+        "direction": "falls",
+        "healthy_range": [
+          21810,
+          73217
+        ],
+        "early_warning_threshold": 19629,
+        "early_warning_range": [
+          19629,
+          25348
+        ],
+        "critical_threshold": 25348
+      },
+      "secondary_indicators": [
+        "DeathsOxygen",
+        "Neurons",
+        "HeartCells"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead",
+      "fatal_level": {
+        "min": 40,
+        "max": 40,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 51,
+      "intervention_window_ticks": null,
+      "recovers_alone": {
+        "harmed_survivors": 2,
+        "recovered": 2,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 45,
+          "fatal_level": 40,
+          "onset_level": 51,
+          "last_unharmed_level": 56,
+          "runs": 10,
+          "death_tick": 57622,
+          "death_after_start_ticks": 22,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 30,
+          "last_survived_stress_end_after_start_ticks": 20,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/birth_air-s1-L40-t57610.ckpt",
+              "tick": 57610,
+              "level": 40,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/birth_air-s1-L40-t57620.ckpt",
+              "tick": 57620,
+              "level": 40,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 45,
+          "fatal_level": 40,
+          "onset_level": 40,
+          "last_unharmed_level": 45,
+          "runs": 9,
+          "death_tick": 57622,
+          "death_after_start_ticks": 22,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 30,
+          "last_survived_stress_end_after_start_ticks": 20,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/birth_air-s2-L40-t57610.ckpt",
+              "tick": 57610,
+              "level": 40,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/birth_air-s2-L40-t57620.ckpt",
+              "tick": 57620,
+              "level": 40,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 45,
+          "fatal_level": 40,
+          "onset_level": 45,
+          "last_unharmed_level": 48,
+          "runs": 9,
+          "death_tick": 57622,
+          "death_after_start_ticks": 22,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 30,
+          "last_survived_stress_end_after_start_ticks": 20,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "hunger_child",
+      "stage": "child",
+      "challenge_kind": "Hunger",
+      "parameter": "days without food from age 5",
+      "checkpoint_day": 90,
+      "stress_start_tick": 131040,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        1,
+        2,
+        6,
+        7,
+        8,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        17,
+        24
+      ],
+      "indicator": {
+        "name": "FatFullPermille",
+        "function": "PinchIndicators.Read(w, Indicator.FatFullPermille)",
+        "direction": "falls",
+        "healthy_range": [
+          798,
+          805
+        ],
+        "early_warning_threshold": 719,
+        "early_warning_range": [
+          719,
+          58
+        ],
+        "critical_threshold": 58
+      },
+      "secondary_indicators": [
+        "ArtGlucose",
+        "Glycogen",
+        "DeathsNutrition",
+        "DeathsEnergy"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead; all heart muscle dead",
+      "fatal_level": {
+        "min": 8,
+        "max": 14,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 1,
+      "intervention_window_ticks": {
+        "min": 9900,
+        "median": 17040,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 13,
+        "recovered": 3,
+        "likelihood": "low"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 7,
+          "fatal_level": 8,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 11,
+          "death_tick": 143130,
+          "death_after_start_ticks": 12090,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 1620,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1620
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 970
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 540
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 11520,
+          "last_survived_stress_end_after_start_ticks": 10080,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/hunger_child-s1-L8-t132660.ckpt",
+              "tick": 132660,
+              "level": 8,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/hunger_child-s1-L8-t137610.ckpt",
+              "tick": 137610,
+              "level": 8,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 13,
+          "fatal_level": 14,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 14,
+          "death_tick": 150966,
+          "death_after_start_ticks": 19926,
+          "cause": "all heart muscle dead",
+          "first_warning_after_start_ticks": 1680,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1680
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1000
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 570
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": 19860
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 20160,
+          "last_survived_stress_end_after_start_ticks": 18720,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/hunger_child-s2-L14-t132720.ckpt",
+              "tick": 132720,
+              "level": 14,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/hunger_child-s2-L14-t141960.ckpt",
+              "tick": 141960,
+              "level": 14,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 12,
+          "fatal_level": 13,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 13,
+          "death_tick": 150332,
+          "death_after_start_ticks": 19292,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 1680,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1680
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 990
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 540
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 18720,
+          "last_survived_stress_end_after_start_ticks": 17280,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "malnutrition_child",
+      "stage": "child",
+      "challenge_kind": "Malnutrition",
+      "parameter": "food permille of the diet for 30 days from age 5",
+      "checkpoint_day": 90,
+      "stress_start_tick": 131040,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        100,
+        250,
+        325,
+        362,
+        400,
+        700,
+        850,
+        887,
+        925
+      ],
+      "indicator": {
+        "name": "FatFullPermille",
+        "function": "PinchIndicators.Read(w, Indicator.FatFullPermille)",
+        "direction": "falls",
+        "healthy_range": [
+          798,
+          808
+        ],
+        "early_warning_threshold": 719,
+        "early_warning_range": [
+          719,
+          49
+        ],
+        "critical_threshold": 49
+      },
+      "secondary_indicators": [
+        "ArtGlucose",
+        "ArtAmino",
+        "DeathsNutrition"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): kidney failure: all kidney tubule cells dead",
+      "fatal_level": {
+        "min": 362,
+        "max": 362,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 887,
+      "intervention_window_ticks": {
+        "min": 39240,
+        "median": 39240,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 12,
+        "recovered": 6,
+        "likelihood": "medium"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 400,
+          "fatal_level": 362,
+          "onset_level": 887,
+          "last_unharmed_level": 925,
+          "runs": 16,
+          "death_tick": 172211,
+          "death_after_start_ticks": 41171,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": 2520,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 2520
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1500
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 1100
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 41760,
+          "last_survived_stress_end_after_start_ticks": 40320,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/malnutrition_child-s1-L362-t133560.ckpt",
+              "tick": 133560,
+              "level": 362,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/malnutrition_child-s1-L362-t153180.ckpt",
+              "tick": 153180,
+              "level": 362,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 400,
+          "fatal_level": 362,
+          "onset_level": 887,
+          "last_unharmed_level": 925,
+          "runs": 16,
+          "death_tick": 172174,
+          "death_after_start_ticks": 41134,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": 2520,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 2520
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1620
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 1130
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 41760,
+          "last_survived_stress_end_after_start_ticks": 40320,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/malnutrition_child-s2-L362-t133560.ckpt",
+              "tick": 133560,
+              "level": 362,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/malnutrition_child-s2-L362-t153180.ckpt",
+              "tick": 153180,
+              "level": 362,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 400,
+          "fatal_level": 362,
+          "onset_level": 887,
+          "last_unharmed_level": 925,
+          "runs": 15,
+          "death_tick": 172179,
+          "death_after_start_ticks": 41139,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": 2520,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 2520
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1800
+            },
+            {
+              "indicator": "ArtAmino",
+              "first_move_after_start_ticks": 720
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 41760,
+          "last_survived_stress_end_after_start_ticks": 40320,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "dehydration_child",
+      "stage": "child",
+      "challenge_kind": "Dehydration",
+      "parameter": "days without water from age 5",
+      "checkpoint_day": 90,
+      "stress_start_tick": 131040,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        2,
+        12,
+        40
+      ],
+      "indicator": {
+        "name": "BodyWater",
+        "function": "PinchIndicators.Read(w, Indicator.BodyWater)",
+        "direction": "falls",
+        "healthy_range": [
+          159970410,
+          172444433
+        ],
+        "early_warning_threshold": 143973369,
+        "early_warning_range": [
+          143973369
+        ],
+        "critical_threshold": null
+      },
+      "secondary_indicators": [
+        "DeathsHydration",
+        "VenUrea",
+        "Live"
+      ],
+      "failure_condition": "no organism death up to the most severe level tried",
+      "fatal_level": null,
+      "deterioration_onset_level": null,
+      "intervention_window_ticks": null,
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "n/a"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 2,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 3,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "infection_child",
+      "stage": "child",
+      "challenge_kind": "Infection",
+      "parameter": "pathogen load into the skin at age 5",
+      "checkpoint_day": 90,
+      "stress_start_tick": 131640,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        30000,
+        63750,
+        72187,
+        80625,
+        89062,
+        97500,
+        105937,
+        114375,
+        122812,
+        131250,
+        165000,
+        300000
+      ],
+      "indicator": {
+        "name": "Pathogen",
+        "function": "PinchIndicators.Read(w, Indicator.Pathogen)",
+        "direction": "rises",
+        "healthy_range": [
+          0,
+          0
+        ],
+        "early_warning_threshold": 1000,
+        "early_warning_range": [
+          1000,
+          516436
+        ],
+        "critical_threshold": 516436
+      },
+      "secondary_indicators": [
+        "Live",
+        "InjuryPermille"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): overwhelming infection (sepsis)",
+      "fatal_level": {
+        "min": 105937,
+        "max": 122812,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 80625,
+      "intervention_window_ticks": {
+        "min": 1513,
+        "median": 1580,
+        "basis": "death minus first warning (upper bound)"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 7,
+        "recovered": 7,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 114375,
+          "fatal_level": 122812,
+          "onset_level": 105937,
+          "last_unharmed_level": 97500,
+          "runs": 10,
+          "death_tick": 133378,
+          "death_after_start_ticks": 1738,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": 900
+            }
+          ],
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/infection_child-s1-L122812-t131650.ckpt",
+              "tick": 131650,
+              "level": 122812,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/infection_child-s1-L122812-t132510.ckpt",
+              "tick": 132510,
+              "level": 122812,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 97500,
+          "fatal_level": 105937,
+          "onset_level": 80625,
+          "last_unharmed_level": 72187,
+          "runs": 12,
+          "death_tick": 133230,
+          "death_after_start_ticks": 1590,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/infection_child-s2-L105937-t131650.ckpt",
+              "tick": 131650,
+              "level": 105937,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/infection_child-s2-L105937-t132440.ckpt",
+              "tick": 132440,
+              "level": 105937,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 105937,
+          "fatal_level": 114375,
+          "onset_level": 89062,
+          "last_unharmed_level": 80625,
+          "runs": 11,
+          "death_tick": 133163,
+          "death_after_start_ticks": 1523,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "hunger_adult",
+      "stage": "young adult",
+      "challenge_kind": "Hunger",
+      "parameter": "days without food from age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347040,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        1,
+        2,
+        6,
+        8,
+        9,
+        10,
+        13,
+        14,
+        15,
+        17,
+        24
+      ],
+      "indicator": {
+        "name": "FatFullPermille",
+        "function": "PinchIndicators.Read(w, Indicator.FatFullPermille)",
+        "direction": "falls",
+        "healthy_range": [
+          803,
+          809
+        ],
+        "early_warning_threshold": 723,
+        "early_warning_range": [
+          723,
+          50
+        ],
+        "critical_threshold": 50
+      },
+      "secondary_indicators": [
+        "ArtGlucose",
+        "Glycogen",
+        "DeathsNutrition",
+        "DeathsEnergy"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead; kidney failure: all kidney tubule cells dead",
+      "fatal_level": {
+        "min": 9,
+        "max": 14,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 1,
+      "intervention_window_ticks": {
+        "min": 11220,
+        "median": 18420,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 12,
+        "recovered": 3,
+        "likelihood": "low"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 8,
+          "fatal_level": 9,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 12,
+          "death_tick": 360572,
+          "death_after_start_ticks": 13532,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 1740,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1740
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1000
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 580
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 12960,
+          "last_survived_stress_end_after_start_ticks": 11520,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/hunger_adult-s1-L9-t348780.ckpt",
+              "tick": 348780,
+              "level": 9,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/hunger_adult-s1-L9-t354390.ckpt",
+              "tick": 354390,
+              "level": 9,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 13,
+          "fatal_level": 14,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 14,
+          "death_tick": 366887,
+          "death_after_start_ticks": 19847,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": 1680,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1680
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 990
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 550
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 20160,
+          "last_survived_stress_end_after_start_ticks": 18720,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/hunger_adult-s2-L14-t348720.ckpt",
+              "tick": 348720,
+              "level": 14,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/hunger_adult-s2-L14-t357960.ckpt",
+              "tick": 357960,
+              "level": 14,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 13,
+          "fatal_level": 14,
+          "onset_level": 1,
+          "last_unharmed_level": 0,
+          "runs": 13,
+          "death_tick": 367054,
+          "death_after_start_ticks": 20014,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": 1740,
+          "indicators_first_move": [
+            {
+              "indicator": "FatFullPermille",
+              "first_move_after_start_ticks": 1740
+            },
+            {
+              "indicator": "ArtGlucose",
+              "first_move_after_start_ticks": 1000
+            },
+            {
+              "indicator": "Glycogen",
+              "first_move_after_start_ticks": 580
+            },
+            {
+              "indicator": "DeathsNutrition",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsEnergy",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 20160,
+          "last_survived_stress_end_after_start_ticks": 18720,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "dehydration_adult",
+      "stage": "young adult",
+      "challenge_kind": "Dehydration",
+      "parameter": "days without water from age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347040,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        2,
+        12,
+        40
+      ],
+      "indicator": {
+        "name": "BodyWater",
+        "function": "PinchIndicators.Read(w, Indicator.BodyWater)",
+        "direction": "falls",
+        "healthy_range": [
+          160216684,
+          171835755
+        ],
+        "early_warning_threshold": 144195016,
+        "early_warning_range": [
+          144195016
+        ],
+        "critical_threshold": null
+      },
+      "secondary_indicators": [
+        "DeathsHydration",
+        "VenUrea",
+        "Live"
+      ],
+      "failure_condition": "no organism death up to the most severe level tried",
+      "fatal_level": null,
+      "deterioration_onset_level": null,
+      "intervention_window_ticks": null,
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "n/a"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 2,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 3,
+          "survived_level": 40,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "low_air_adult",
+      "stage": "young adult",
+      "challenge_kind": "LowOxygen",
+      "parameter": "air O2 percent for 24 hours at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347520,
+      "healthy_level": 100,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        25,
+        37,
+        43,
+        46,
+        50,
+        75,
+        87,
+        90,
+        93
+      ],
+      "indicator": {
+        "name": "ArtO2",
+        "function": "PinchIndicators.Read(w, Indicator.ArtO2)",
+        "direction": "falls",
+        "healthy_range": [
+          66040,
+          71958
+        ],
+        "early_warning_threshold": 59436,
+        "early_warning_range": [
+          59436,
+          28521
+        ],
+        "critical_threshold": 28521
+      },
+      "secondary_indicators": [
+        "DeathsOxygen",
+        "Neurons",
+        "HeartCells"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead",
+      "fatal_level": {
+        "min": 43,
+        "max": 43,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 90,
+      "intervention_window_ticks": {
+        "min": 210,
+        "median": 210,
+        "basis": "point of no return minus first warning"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 14,
+        "recovered": 14,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 46,
+          "fatal_level": 43,
+          "onset_level": 90,
+          "last_unharmed_level": 93,
+          "runs": 16,
+          "death_tick": 347737,
+          "death_after_start_ticks": 217,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 110
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 220,
+          "last_survived_stress_end_after_start_ticks": 210,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/low_air_adult-s1-L43-t347530.ckpt",
+              "tick": 347530,
+              "level": 43,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/low_air_adult-s1-L43-t347630.ckpt",
+              "tick": 347630,
+              "level": 43,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 46,
+          "fatal_level": 43,
+          "onset_level": 87,
+          "last_unharmed_level": 90,
+          "runs": 16,
+          "death_tick": 347772,
+          "death_after_start_ticks": 252,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 90
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 260,
+          "last_survived_stress_end_after_start_ticks": 250,
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/low_air_adult-s2-L43-t347530.ckpt",
+              "tick": 347530,
+              "level": 43,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/low_air_adult-s2-L43-t347650.ckpt",
+              "tick": 347650,
+              "level": 43,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 46,
+          "fatal_level": 43,
+          "onset_level": 90,
+          "last_unharmed_level": 93,
+          "runs": 15,
+          "death_tick": 347731,
+          "death_after_start_ticks": 211,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "Neurons",
+              "first_move_after_start_ticks": 100
+            },
+            {
+              "indicator": "HeartCells",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "point_of_no_return_after_start_ticks": 220,
+          "last_survived_stress_end_after_start_ticks": 210,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "blood_loss_adult",
+      "stage": "young adult",
+      "challenge_kind": "BloodLoss",
+      "parameter": "permille of all blood lost at once at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347640,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "levels_tried": [
+        150,
+        700,
+        850,
+        887,
+        906,
+        925,
+        943,
+        962,
+        981,
+        1000
+      ],
+      "indicator": {
+        "name": "RedCells",
+        "function": "PinchIndicators.Read(w, Indicator.RedCells)",
+        "direction": "falls",
+        "healthy_range": [
+          454,
+          672
+        ],
+        "early_warning_threshold": 409,
+        "early_warning_range": [
+          409,
+          19
+        ],
+        "critical_threshold": 19
+      },
+      "secondary_indicators": [
+        "ArtO2",
+        "DeathsOxygen",
+        "Live"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): all neurons dead",
+      "fatal_level": {
+        "min": 962,
+        "max": 962,
+        "seeds_with_failure": 1
+      },
+      "deterioration_onset_level": 925,
+      "intervention_window_ticks": {
+        "min": 209,
+        "median": 209,
+        "basis": "death minus first warning (upper bound)"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 4,
+        "recovered": 4,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 1000,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 2,
+          "survived_level": 1000,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 3,
+          "survived_level": 943,
+          "fatal_level": 962,
+          "onset_level": 925,
+          "last_unharmed_level": 906,
+          "runs": 10,
+          "death_tick": 347859,
+          "death_after_start_ticks": 219,
+          "cause": "all neurons dead",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "RedCells",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "ArtO2",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsOxygen",
+              "first_move_after_start_ticks": 210
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": 10
+            }
+          ],
+          "checkpoints": []
+        },
+        {
+          "seed": 4,
+          "survived_level": 1000,
+          "fatal_level": null,
+          "onset_level": 1000,
+          "last_unharmed_level": 981,
+          "runs": 8,
+          "checkpoints": []
+        },
+        {
+          "seed": 5,
+          "survived_level": 1000,
+          "fatal_level": null,
+          "onset_level": 1000,
+          "last_unharmed_level": 981,
+          "runs": 8,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "infection_adult",
+      "stage": "young adult",
+      "challenge_kind": "Infection",
+      "parameter": "pathogen load into the skin at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347640,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        30000,
+        63750,
+        72187,
+        80625,
+        89062,
+        97500,
+        105937,
+        114375,
+        122812,
+        131250,
+        165000,
+        300000
+      ],
+      "indicator": {
+        "name": "Pathogen",
+        "function": "PinchIndicators.Read(w, Indicator.Pathogen)",
+        "direction": "rises",
+        "healthy_range": [
+          0,
+          0
+        ],
+        "early_warning_threshold": 1000,
+        "early_warning_range": [
+          1000,
+          528712
+        ],
+        "critical_threshold": 528712
+      },
+      "secondary_indicators": [
+        "Live",
+        "InjuryPermille"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): overwhelming infection (sepsis)",
+      "fatal_level": {
+        "min": 105937,
+        "max": 122812,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 80625,
+      "intervention_window_ticks": {
+        "min": 1374,
+        "median": 1509,
+        "basis": "death minus first warning (upper bound)"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 7,
+        "recovered": 7,
+        "likelihood": "high"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 97500,
+          "fatal_level": 105937,
+          "onset_level": 80625,
+          "last_unharmed_level": 72187,
+          "runs": 12,
+          "death_tick": 349288,
+          "death_after_start_ticks": 1648,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": 1560
+            }
+          ],
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/infection_adult-s1-L105937-t347650.ckpt",
+              "tick": 347650,
+              "level": 105937,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/infection_adult-s1-L105937-t348460.ckpt",
+              "tick": 348460,
+              "level": 105937,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 2,
+          "survived_level": 114375,
+          "fatal_level": 122812,
+          "onset_level": 89062,
+          "last_unharmed_level": 80625,
+          "runs": 12,
+          "death_tick": 349024,
+          "death_after_start_ticks": 1384,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": [
+            {
+              "file": "out/cell/lab/ckpt/infection_adult-s2-L122812-t347650.ckpt",
+              "tick": 347650,
+              "level": 122812,
+              "state": "fatal level, first warning"
+            },
+            {
+              "file": "out/cell/lab/ckpt/infection_adult-s2-L122812-t348330.ckpt",
+              "tick": 348330,
+              "level": 122812,
+              "state": "fatal level, midway to the point of no return"
+            }
+          ]
+        },
+        {
+          "seed": 3,
+          "survived_level": 97500,
+          "fatal_level": 105937,
+          "onset_level": 80625,
+          "last_unharmed_level": 72187,
+          "runs": 11,
+          "death_tick": 349159,
+          "death_after_start_ticks": 1519,
+          "cause": "overwhelming infection (sepsis)",
+          "first_warning_after_start_ticks": 10,
+          "indicators_first_move": [
+            {
+              "indicator": "Pathogen",
+              "first_move_after_start_ticks": 10
+            },
+            {
+              "indicator": "Live",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "InjuryPermille",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "kidney_loss_adult",
+      "stage": "young adult",
+      "challenge_kind": "KidneyLoss",
+      "parameter": "kidney tubules removed at age 20 (of 3)",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347640,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        1,
+        2,
+        3
+      ],
+      "indicator": {
+        "name": "VenUrea",
+        "function": "PinchIndicators.Read(w, Indicator.VenUrea)",
+        "direction": "rises",
+        "healthy_range": [
+          896,
+          7325
+        ],
+        "early_warning_threshold": 8057,
+        "early_warning_range": [
+          8057,
+          24227
+        ],
+        "critical_threshold": 24227
+      },
+      "secondary_indicators": [
+        "KidneyCells",
+        "DeathsWaste",
+        "BodyWater"
+      ],
+      "failure_condition": "organism death (World.OrganismDead): kidney failure: all kidney tubule cells dead",
+      "fatal_level": {
+        "min": 3,
+        "max": 3,
+        "seeds_with_failure": 3
+      },
+      "deterioration_onset_level": 3,
+      "intervention_window_ticks": null,
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "n/a"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 2,
+          "fatal_level": 3,
+          "onset_level": 3,
+          "last_unharmed_level": 2,
+          "runs": 5,
+          "death_tick": 347641,
+          "death_after_start_ticks": 1,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "VenUrea",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "KidneyCells",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsWaste",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "BodyWater",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": []
+        },
+        {
+          "seed": 2,
+          "survived_level": 2,
+          "fatal_level": 3,
+          "onset_level": 3,
+          "last_unharmed_level": 2,
+          "runs": 5,
+          "death_tick": 347641,
+          "death_after_start_ticks": 1,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "VenUrea",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "KidneyCells",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsWaste",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "BodyWater",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": []
+        },
+        {
+          "seed": 3,
+          "survived_level": 2,
+          "fatal_level": 3,
+          "onset_level": 3,
+          "last_unharmed_level": 2,
+          "runs": 4,
+          "death_tick": 347641,
+          "death_after_start_ticks": 1,
+          "cause": "kidney failure: all kidney tubule cells dead",
+          "first_warning_after_start_ticks": null,
+          "indicators_first_move": [
+            {
+              "indicator": "VenUrea",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "KidneyCells",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "DeathsWaste",
+              "first_move_after_start_ticks": null
+            },
+            {
+              "indicator": "BodyWater",
+              "first_move_after_start_ticks": null
+            }
+          ],
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "exertion_adult",
+      "stage": "young adult",
+      "challenge_kind": "Exertion",
+      "parameter": "hours of hard muscle work (S07 Demand) at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347520,
+      "healthy_level": 0,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        6,
+        72,
+        480
+      ],
+      "indicator": {
+        "name": "ArtGlucose",
+        "function": "PinchIndicators.Read(w, Indicator.ArtGlucose)",
+        "direction": "falls",
+        "healthy_range": [
+          6944,
+          33565
+        ],
+        "early_warning_threshold": 6250,
+        "early_warning_range": [
+          6250
+        ],
+        "critical_threshold": null
+      },
+      "secondary_indicators": [
+        "HeartAtp",
+        "PumpWork",
+        "DeathsEnergy",
+        "FatFullPermille"
+      ],
+      "failure_condition": "no organism death up to the most severe level tried",
+      "fatal_level": null,
+      "deterioration_onset_level": null,
+      "intervention_window_ticks": null,
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "n/a"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "survived_level": 480,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 2,
+          "survived_level": 480,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        },
+        {
+          "seed": 3,
+          "survived_level": 480,
+          "fatal_level": null,
+          "onset_level": null,
+          "last_unharmed_level": null,
+          "runs": 4,
+          "checkpoints": []
+        }
+      ]
+    },
+    {
+      "id": "feast_adult",
+      "stage": "young adult",
+      "challenge_kind": "Feast",
+      "parameter": "food on offer, permille of the diet, 10 days at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347040,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        2000,
+        3000,
+        5000
+      ],
+      "indicator": {
+        "name": "ArtFatty",
+        "function": "PinchIndicators.Read(w, Indicator.ArtFatty)",
+        "direction": "rises",
+        "healthy_range": [
+          24578,
+          35388
+        ]
+      },
+      "secondary_indicators": [
+        "FatFullPermille",
+        "ArtGlucose",
+        "Live"
+      ],
+      "excess_results": [
+        {
+          "level": 2000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            330761,
+            329540,
+            330405
+          ],
+          "back_in_range_at_end": 0
+        },
+        {
+          "level": 3000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            408697,
+            407588,
+            384840
+          ],
+          "back_in_range_at_end": 0
+        },
+        {
+          "level": 5000,
+          "deaths": 3,
+          "extra_stress_deaths": [
+            26,
+            62,
+            64
+          ],
+          "primary_peak": [
+            95687,
+            96010,
+            106522
+          ],
+          "back_in_range_at_end": 0
+        }
+      ],
+      "verdict": "harmful excess: extra cell deaths or death"
+    },
+    {
+      "id": "flood_adult",
+      "stage": "young adult",
+      "challenge_kind": "Flood",
+      "parameter": "water, permille of the S01 water, 5 days at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347040,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        3000,
+        10000
+      ],
+      "indicator": {
+        "name": "BodyWater",
+        "function": "PinchIndicators.Read(w, Indicator.BodyWater)",
+        "direction": "rises",
+        "healthy_range": [
+          160216684,
+          171835755
+        ]
+      },
+      "secondary_indicators": [
+        "DeathsHydration",
+        "Live"
+      ],
+      "excess_results": [
+        {
+          "level": 3000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            193588718,
+            192779048,
+            187863859
+          ],
+          "back_in_range_at_end": 3
+        },
+        {
+          "level": 10000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            527162242,
+            480333142,
+            481004138
+          ],
+          "back_in_range_at_end": 3
+        }
+      ],
+      "verdict": "harmless accumulation: no extra cell deaths, no organism death"
+    },
+    {
+      "id": "rich_air_adult",
+      "stage": "young adult",
+      "challenge_kind": "LowOxygen",
+      "parameter": "air O2 percent for 24 hours at age 20",
+      "checkpoint_day": 240,
+      "stress_start_tick": 347520,
+      "healthy_level": 100,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        200,
+        500
+      ],
+      "indicator": {
+        "name": "ArtO2",
+        "function": "PinchIndicators.Read(w, Indicator.ArtO2)",
+        "direction": "rises",
+        "healthy_range": [
+          66040,
+          71958
+        ]
+      },
+      "secondary_indicators": [
+        "DeathsOxygen",
+        "Live"
+      ],
+      "excess_results": [
+        {
+          "level": 200,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            145112,
+            149728,
+            146572
+          ],
+          "back_in_range_at_end": 3
+        },
+        {
+          "level": 500,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            372027,
+            384642,
+            374667
+          ],
+          "back_in_range_at_end": 3
+        }
+      ],
+      "verdict": "harmless accumulation: no extra cell deaths, no organism death"
+    },
+    {
+      "id": "maternal_rich",
+      "stage": "gestation",
+      "challenge_kind": "MaternalShortage",
+      "parameter": "maternal blood glucose, amino and fatty acids, permille of S08 (14 days from gestation day 24)",
+      "checkpoint_day": 22,
+      "stress_start_tick": 35040,
+      "healthy_level": 1000,
+      "seeds": [
+        1,
+        2,
+        3
+      ],
+      "levels_tried": [
+        2000,
+        4000
+      ],
+      "indicator": {
+        "name": "ArtGlucose",
+        "function": "PinchIndicators.Read(w, Indicator.ArtGlucose)",
+        "direction": "rises",
+        "healthy_range": [
+          13110,
+          14242
+        ]
+      },
+      "secondary_indicators": [
+        "ArtAmino",
+        "Live",
+        "DeathsStress"
+      ],
+      "excess_results": [
+        {
+          "level": 2000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            34024,
+            36787,
+            35764
+          ],
+          "back_in_range_at_end": 3
+        },
+        {
+          "level": 4000,
+          "deaths": 0,
+          "extra_stress_deaths": [
+            0,
+            0,
+            0
+          ],
+          "primary_peak": [
+            34024,
+            36787,
+            35764
+          ],
+          "back_in_range_at_end": 3
+        }
+      ],
+      "verdict": "harmless accumulation: no extra cell deaths, no organism death"
+    }
+  ]
+}
