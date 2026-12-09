@@ -145,7 +145,7 @@ namespace CellView
             int n = Host.Update(dt);
             SyncFromHost();
             if (forwarding && Host.FastForward == SimHost.Forward.None) Pop.Reconcile();   // fast-forward ended: snap to the kernel
-            float tps = Host.Paused || Host.Dead ? 0f : (Host.IsMaxSpeed || Host.FastForward != SimHost.Forward.None ? n / Mathf.Max(dt, 1e-3f) : Host.SpeedTps);
+            float tps = Host.Paused || Host.Dead || Host.WaitingForDecision ? 0f : (Host.IsMaxSpeed || Host.FastForward != SimHost.Forward.None ? n / Mathf.Max(dt, 1e-3f) : Host.SpeedTps);
             UpdateVisuals(dt, tps);
         }
 

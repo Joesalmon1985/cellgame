@@ -177,14 +177,20 @@ namespace CellView
         public int MinuteOfDay => W.Tick % TicksPerDay;
         public bool Dead => W.OrganismDead;                // reads World.OrganismDead
         public string DeathCause => W.DeathCause;          // reads World.DeathCause
-        public float SpeedTps => Speeds[SpeedIndex];
+        public float SpeedTps => TpsOverride > 0f ? TpsOverride : Speeds[SpeedIndex];
+        /// <summary>U1 campaign speed ladder: ticks per real second that replace the speed table's entry when above 0 (a step
+        /// the table lacks, such as one tick every 5 s). SpeedIndex still sets the presentation tier's neighbour; 0 = unused.</summary>
+        public float TpsOverride;
+        /// <summary>U1: the hosted campaign waits for the player's decision (GameSession.WaitingForDecision): nothing is
+        /// stepped at any speed until it is answered, while the cosmetic animation goes on.</summary>
+        public bool WaitingForDecision => Game != null && Game.WaitingForDecision;
         /// <summary>Real seconds since the last tick was stepped (animation clock; the presentation of that tick runs across it).</summary>
         public float SinceTick { get; private set; }
         /// <summary>A single step was requested and waits until the previous step's transitions have finished (V6 P3).</summary>
         public bool StepPending { get; private set; }
         public void RequestStep() { Paused = true; StepPending = true; }
         public void CancelStep() { StepPending = false; }
-        public bool IsMaxSpeed => Speeds[SpeedIndex] < 0;
+        public bool IsMaxSpeed => TpsOverride <= 0f && Speeds[SpeedIndex] < 0;
         public bool Running => !Paused && !(PauseOnDeath && Dead);
 
         public string ClockText()
@@ -215,14 +221,15 @@ namespace CellView
         public int Advance(int n)
         {
             sw.Restart();
-            for (int i = 0; i < n; i++) StepOne();
+            int done = 0;
+            for (int i = 0; i < n && !WaitingForDecision; i++) { StepOne(); done++; }   // a pending decision holds the clock
             sw.Stop();
-            Record(n);
-            return n;
+            Record(done);
+            return done;
         }
 
         /// <summary>Single step, also when paused.</summary>
-        public void StepSingle() { StepPending = false; Advance(1); }
+        public void StepSingle() { StepPending = false; Advance(1); }   // does nothing while a decision is pending
 
         /// <summary>Starts a fast-forward (unpauses; pauses again when reached or when the organism dies).</summary>
         public void StartForward(Forward f)
@@ -253,7 +260,7 @@ namespace CellView
         public int Update(float dt)
         {
             SinceTick += dt;
-            if (Paused || (PauseOnDeath && Over)) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Over) FastForward = Forward.None; return 0; }
+            if (Paused || (PauseOnDeath && Over) || WaitingForDecision) { tickDebt = 0; LastTicksStepped = 0; LastTps = 0; if (Over) FastForward = Forward.None; return 0; }
             int want;
             bool turbo = IsMaxSpeed || FastForward != Forward.None;
             if (turbo) want = int.MaxValue;
@@ -273,6 +280,7 @@ namespace CellView
             {
                 bool alert = StepOne(); n++;
                 if (PauseOnDeath && Over) { FastForward = Forward.None; break; }
+                if (WaitingForDecision) { tickDebt = 0; break; }   // U1: a decision was raised this tick: stop here, at any speed
                 if (alert) { OnPauseAlert(); if (Paused || !IsMaxSpeed && FastForward == Forward.None && turbo) break; }
                 if (FastForward != Forward.None && ForwardReached()) { FastForward = Forward.None; Paused = true; break; }
                 if (sw.ElapsedTicks >= budgetTicks) { tickDebt = 0; break; }   // time box: drop the rest, run slower
