@@ -64,7 +64,7 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 
 - [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
 - [x] K2 miracles evaluated  - [x] K2 detector and accuracy  - [x] K2 decisions and meter  - [x] K2 saves keep uids, retry point  - [x] K2 three strategies
-- [ ] U1 seven buttons  - [ ] U1 checkpoints on screen  - [ ] U1 Change View and speeds  - [ ] U1 Esc menu, Sandbox, retry  - [ ] U1 capture
+- [x] U1 seven buttons  - [x] U1 checkpoints on screen  - [x] U1 Change View and speeds  - [x] U1 Esc menu, Sandbox, retry  - [ ] U1 capture (written, not run: Unity licence, section 7)
 - [ ] U2 lit patch at conception  - [ ] U2 terrain follows populations  - [ ] U2 births, journeys, emergence  - [ ] U2 organs built by labour  - [ ] U2 names
 - [ ] U3 first person  - [ ] U3 performance  - [ ] U3 build and captures
 - [ ] Hand play  - [ ] Final report  - [ ] Pushed
@@ -174,6 +174,18 @@ Controls against 4bd5754 (old commit built from `git archive` into `out/`): adul
 - `byte[] LastDecisionSave`, `GameSession ReturnToLastDecision()` (the decision pending as it was). `Save()`/`Load()` now CGM3 (CGM1/2 load); observer uids and `NextUid` travel in the save and `Observer.Attach` takes them over.
 - `CreatureNames.Of(ulong seed, long uid)`: a stable orc-like name.
 
+### U1 (9 Dec): campaign controls
+
+**Built** (`Viewer/Assets/CellView/Campaign.cs`, `ViewerBehaviour.Campaign.cs`; small hooks in `ViewerBehaviour.Game.cs`, `ViewerBehaviour.cs`, `SimHost.cs`, `ViewerApp.cs`). Guardian starts `GameConfig.Campaign(seed)`. The campaign screen has seven buttons: Change View (top left); Slower, Faster (top right); Miracle 1, 2, 3 and Do Nothing (bottom), the meter (0-100) just above them. Text only: age, stage, condition, speed, "Time waits for your choice", the organ's message (above the meter and in a bubble beside its face), a selected creature's name and facts. Alerts go to the log only (`OnAlert = Off`): only decisions stop the clock, and `SimHost` steps nothing while one waits, at any speed, while animation runs on. A decision fills the four buttons (name, one-line effect, cost; "not enough power" and disabled when `CanAfford` is false; blank when fewer than three miracles); the organ glows, or glowing beads at the screen edge point to it; the camera does not move. Choosing calls `Decide`, plays the cast ring and burst on the target, and resumes at the step in force when the decision came. Speed ladder: paused, one tick every 20, 10, 5 s, then 2 s, x1, x4, x15, x60, x240, fastest (the old aggregation tiers apply). Change View: overview, then each region that `Growth.cs` has formed, that has residents and is not a trunk, in layout order; a 1.4 s eased glide that gives way to any mouse or key move. Esc menu: Resume, Save, Load, New life, Observer mode (the observer menu), Controls, Quit to menu. The end screen adds "Return to the last decision" when `LastDecisionSave` exists. Sandbox, Observer, the experiment presets and the Classic "adult crisis" start keep the old HUD, toolbar, aiming and possession.
+
+**Controls.** Mouse: the seven buttons; left click a creature (name `CreatureNames.Of(seed, uid)`, type, age, what it does, needs, as text beside it); drag pans or rotates, wheel zooms. Optional keys: 1-4 answer, Space pause, - / = speed, Tab Change View, O overview, Ctrl+S save, Esc menu, WASD/QE/RF/ZX camera, U faces, L names.
+
+**Hooks for U2/U3.** `ViewStack` (`Views`, `CurrentView`), `EnterView(ViewEntry.OfCreature(slot, uid))`, `ReturnToPreviousView()`, event `CreatureClickedAgain(slot, uid)` (second click on the selected creature; nothing else happens yet), `CampaignViews.Developed`, `CampaignControl.Answer`, `CampaignSpeed`.
+
+**Checks run.** Unity could not start (section 7), so no EditMode run, capture or build happened in Unity. Done instead: all of `Assets/CellView` (with tests and editor scripts) compiled with `dotnet build` against Unity 6000.3.28f1's managed DLLs and the synced `Cell.Sim.dll` (C# 9): clean. `CampaignTests` and `GameHostTests` compiled for .NET with NUnit 3.14 and run outside Unity: 14 of 14 pass (7 campaign, 7 host). Not runnable there, so not run: `ChangeView_ListsOnlyDevelopedRegions_AndGrowsOverTime` and the two host tests that need a `ViewerApp` or `persistentDataPath`. The `ViewerTests` kernel-write scan replicated in Python over `Assets/CellView`: no writes, only `SimHost.cs` steps. Capture probe (`cell-run game --strategy never --days 70`): campaign seed 5 raises maternal_o2 at gestation day 12 and hunger_child at age 1.6; seeds 1 and 3 only hunger at 1.4-1.5.
+
+**Capture (written, not run).** `-cellgame-capture` now starts with campaign seed 5: `c01_conception`, `c02_speed_slowest`, `c03_decision_pending`, `c03n_decision_narrow` (1100x800), `c04_after_choice` (first affordable miracle), `c05_view_<region>`, `c06_view_<region>`, `c07_creature_selected`, `c08_speed_fast`, `c09_decision2_pending`, `c10_after_nothing`, `c11_esc_menu`, `c12_end_retry`, `c13_retry_pending`; then the old stills. The end comes from a staged lethal branch (thin air 15 % for 3 days through `GameSession.Branch`, the laboratory's API), answered with Do Nothing. No stills were seen and no performance figures measured.
+
 ## 7. Limitations and open questions
 
 (Agents and coordinator.)
@@ -194,3 +206,11 @@ K2:
 - Energise (vigour_*) costs 55-123 from its population-based price, so it is often unaffordable.
 - Classification rests on 4 checkpoints (8 for birth) per pinch point; 2 of 4 counts as beneficial.
 - The viewer is not switched: U1 must create `GameConfig.Campaign(seed)` for a Guardian campaign and add the decision panel; Unity was not run.
+
+U1:
+- **Unity would not start on 9 Dec**: "No valid Unity Editor license found" (exit 198), both from Git Bash and PowerShell. The offline entitlement file `%LOCALAPPDATA%\Unity\licenses\UnityEntitlementLicense.xml` was last updated 9 Nov and lapsed 9 Dec 10:07 UTC; the licensing server returns no entitlements. The owner must sign in to Unity Hub (or renew the licence) before anyone runs `viewer-check.ps1`. Until then nothing of U1 has been seen on screen: layout at 1600x900 and in narrow windows, the glow, the bubble, the glide and the capture are unverified, and the `.meta` files of the three new scripts do not exist yet (Unity makes them on the next import; commit them then).
+- The Classic "Guardian: adult crisis" start (no decisions) keeps the old HUD and free toolbar, so the old capture stills 03-09 remain. Under a strict O1 it should go or become a campaign save: coordinator's call.
+- "Observer mode" in the Esc menu opens the observer menu (watch a new life, or the experiments); the kernel cannot turn a running campaign into an observer session.
+- At the slowest steps a chosen miracle acts at the next tick, up to 20 s later; its ring pulses on the target until then.
+- Kernel API requests (worked around in the viewer): `Decide` could return the submitted `Command` (the viewer resolves the burst from `History`); a player-facing region name in `Decision` (the viewer maps `Region` through `Terms`).
+- No existing test asserted old HUD content, so none was moved to Sandbox.

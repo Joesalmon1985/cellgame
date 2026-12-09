@@ -86,6 +86,9 @@ How a power meets a target:
 - Ctrl+S, or the pause menu's Save game, writes `saves/<mode>-s<seed>-<age>-<timestamp>.cgsave`.
 - Load game, from the main menu or the pause menu, lists saves newest first and starts the loaded game paused.
 
+### Campaign controls (U1, GAMEPLAY.md section 6)
+Guardian is the checkpoint campaign. Seven buttons only: Change View (top left), Slower and Faster (top right), Miracle 1-3 and Do Nothing (bottom, the meter above them). Click a creature for its name and facts. Optional keys: 1-4 answer a decision, Space pause, - / = speed, Tab Change View, O overview, Ctrl+S save, Esc the menu (Resume, Save, Load, New life, Observer mode, Controls, Quit to menu), camera keys as below. The table below applies to Sandbox, Observer and the adult-crisis start.
+
 ### Controls (H or F1 in game; F1 in the experiment view)
 
 | Keys | Action |
