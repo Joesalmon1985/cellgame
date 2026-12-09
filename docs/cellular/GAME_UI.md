@@ -27,9 +27,9 @@ The kernel API it uses is `Cell.Sim.Game` (MVP.md G1-G4). Unity changes kernel s
 `ViewerBehaviour.cs` itself got only hooks: it became `partial`, calls into the shell from `Awake`, `Update`, `HandleInput` and `OnGUI`, and got a "Main menu" button in the experiment UI. None of the files owned by the fx agent were edited.
 
 ### Main menu
-- **Guardian** (seed field, Random). A new life from one cell. The miracle meter is limited and recharges with time.
-- **Guardian: adult crisis.** Loads `StreamingAssets/adult-crisis-d290.cgsave`: Guardian, seed 1, no intervention, day 290, age 25.
-  - `ViewerBuild` creates it with `cell-run game --seed 1 --save-at 290 --days 290` (about 2 min) and checks that it loads in Unity. If `cell-run` is not built, it grows the save in the editor.
+- **Guardian** (seed field, Random). The checkpoint campaign (U1): a new life from one cell, decisions raised by the kernel.
+- **Sandbox scenario: adult crisis** (under Sandbox; O1, 9 Dec). Loads `StreamingAssets/sandbox-adult-crisis-d290.cgsave`: Sandbox (free miracles), seed 1, no intervention, day 290, age 25. The campaign is the only Guardian entry.
+  - `ViewerBuild` creates it with `cell-run game --mode sandbox --seed 1 --save-at 290 --days 290` (about 2 min) and checks that it loads in Unity. If `cell-run` is not built, it grows the save in the editor.
   - If a player has no bundled save (or the save does not load with its kernel), the game grows one on a worker thread, with a progress bar. It is kept in `persistentDataPath`.
 - **Sandbox.** Miracles cost nothing; trials can be toggled on or off.
 - **Observer.** "Watch a life" runs a `GameSession` in `GameMode.Observer` (HUD, no toolbar). "Scientific experiments" opens the existing preset menu.
@@ -88,6 +88,14 @@ How a power meets a target:
 
 ### Campaign controls (U1, GAMEPLAY.md section 6)
 Guardian is the checkpoint campaign. Seven buttons only: Change View (top left), Slower and Faster (top right), Miracle 1-3 and Do Nothing (bottom, the meter above them). Click a creature for its name and facts. Optional keys: 1-4 answer a decision, Space pause, - / = speed, Tab Change View, O overview, Ctrl+S save, Esc the menu (Resume, Save, Load, New life, Observer mode, Controls, Quit to menu), camera keys as below. The table below applies to Sandbox, Observer and the adult-crisis start.
+
+U1 run results (9 Dec, built player 1600x900, kernel with `LastDecisionCommand` and `Decision.Place`):
+- EditMode tests: all pass in Unity (66 before the last fixes; the final count is in the coordinator report).
+- Campaign capture stills `out/viewer/game/c01`-`c13`: conception at x1; slowest step (0 ticks in 3 s); decision 1 (womb air, gestation day 11) paused with "Time waits for your choice", glow on the womb face, a bubble beside it and the text line above the meter; narrow 1100x800; after Miracle 1 (power 100 -> 80, speed restored); Change View glides to two developed regions; a creature named by `CreatureNames.Of` with wrapped facts; fastest step; decision 2 (womb food, day 27, one miracle plus Do Nothing); after Do Nothing; the Esc menu; the end screen with "Return to the last decision"; the restored pending decision.
+- The capture runs until each decision with generous caps (day 200, then 300 more days) and never assumes a day. The end is a staged branch (the CampaignTests womb recipe, then the mother's air at 3 %), so it always has a last decision to return to.
+- Fixed from the stills: text over the busy world got a soft dark backing; the organ's name is capitalised; the speech bubble is sized to its text and sits beside the glow; the meter fill is darker so its label reads; idle buttons are less faint; creature facts wrap onto four lines; the Esc menu is shorter; no title card on a retry in the same stage.
+- Performance: fastest campaign step in gestation about 300 ticks/s at 21 frames/s (frame 47 ms, 2600 creatures); viewer max at age 25 about 2600-4400 ticks/s at 21 frames/s; x15 at age 25 frame mean 17 ms.
+- Still open: a retry restores the miracle power of the staged branch, not of the main life (capture artefact); with fewer than three miracles the empty slots show as blank dim panels.
 
 ### Controls (H or F1 in game; F1 in the experiment view)
 
