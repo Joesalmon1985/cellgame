@@ -63,8 +63,9 @@ namespace Cell.Sim.Game
             // hunger_child / hunger_adult: death after 8-14 days; malnutrition_child: harm from 887, death at 362 (30 days)
             public const int HungerChildDays = 2, DryChildDays = 2, MalnutritionFood = 500, MalnutritionDays = 20;
             public const int HungerYouthDays = 4, HungerOverlapDays = 3;
-            // infection_child / infection_adult: harm from 80-106k, death from 106-123k
-            public const int InfectionChild = 50000, InfectionYouth = 90000, InfectionAdult = 120000;
+            // infection_child / infection_adult: harm from 80-106k, death from 106-123k. 105k at 23.5 kills 4 of 5 unaided lives
+            // that reach it and 1 of 5 with the reactive bot (120k: the bot's Smites could not save any)
+            public const int InfectionChild = 50000, InfectionYouth = 90000, InfectionAdult = 105000;
             // low_air_adult: harm from 87-90 %, death at 43 % for 24 hours
             public const int AirYouth = 50, AirYouthHours = 24;
         }
