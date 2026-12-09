@@ -120,7 +120,7 @@ namespace Cell.Run
 
         // ------------------------------------------------------------------ the run
 
-        public sealed class Sample { public int Tick, Neurons; public long StressDeaths; }
+        public sealed class Sample { public int Tick, Neurons, Gut; public long StressDeaths; }
 
         public sealed class Run
         {
@@ -307,7 +307,7 @@ namespace Cell.Run
                     r.WombMinO2 = Math.Min(r.WombMinO2, PinchIndicators.Read(g.W, Indicator.ArtO2)); r.WombMinGlc = Math.Min(r.WombMinGlc, PinchIndicators.Read(g.W, Indicator.ArtGlucose));
                 }
                 if (g.W.Tick == GameTime.BirthTick + Budget.TicksPerDay) r.NeuronsBorn = g.W.CountByType[Budget.TNeuron];
-                if (g.W.Tick % 60 == 0) r.Samples.Add(new Sample { Tick = g.W.Tick, Neurons = g.W.CountByType[Budget.TNeuron], StressDeaths = PinchIndicators.StressDeaths(g.W) });
+                if (g.W.Tick % 60 == 0) r.Samples.Add(new Sample { Tick = g.W.Tick, Neurons = g.W.CountByType[Budget.TNeuron], Gut = g.W.CountByType[Budget.TGutLining], StressDeaths = PinchIndicators.StressDeaths(g.W) });
             }
             r.Died = g.W.OrganismDead; r.DeathTick = r.Died ? g.W.DeathTick : -1; r.Cause = g.W.DeathCause ?? ""; r.Kind = g.DeathKind();
             r.Decisions = g.Decisions.Count; r.Miracles = g.Decisions.Count(x => x.MiracleId != null); r.PowerSpent = g.Stats.PowerSpentMilli / 1000; r.PowerEnd = g.PowerMilli / 1000;
@@ -364,6 +364,7 @@ namespace Cell.Run
             lines.Add("");
             lines.Add("per seed (survival or age at death):");
             foreach (var seed in seeds) lines.Add($"  seed {seed}: " + string.Join("  ", strats.Select(s => { var r = runs[(seed, s)]; return $"{s} {(r.Died ? "died " + Age(r.DeathTick) : "alive")}"; })));
+            lines.AddRange(FollowUps(runs.Values.OrderBy(r => r.Strat).ThenBy(r => r.Seed).ToList()));
             if (strats.Contains(Strategy.Never)) lines.AddRange(Accuracy(seeds.Select(x => runs[(x, Strategy.Never)]).ToList()));
             if (KeepWorlds && strats.Contains(Strategy.Never))
             {
@@ -398,6 +399,45 @@ namespace Cell.Run
                 Console.WriteLine($"{GameSession.TickText(tick),-18} {x.Value.PinchId,-19} value {x.Value.Value,-10} mean {x.Value.Mean,-10} rate/h {x.Value.RatePerHour,-8} eta {(x.Value.EtaTicks == int.MaxValue ? "-" : (x.Value.EtaTicks / 60) + "h"),-6} prio {x.Value.Priority} neurons {ind[(int)Indicator.Neurons]}");
             }
             return 0;
+        }
+
+        /// <summary>K4: the gut lining follow-up. Every fat miracle cast at a hunger decision, whether a gut_overload decision
+        /// followed (and how many hours later), what was chosen there, the lowest gut lining count in the 2 days after the cast,
+        /// and whether the life lasted 12 days after the cast; plus gut_overload decisions with no oil before them (false alarms
+        /// of this watch) and gut collapses (fewer than 5 lining cells) with no decision before them (missed).</summary>
+        static List<string> FollowUps(List<Run> runs)
+        {
+            var l = new List<string> { "", "gut lining follow-up (K4): oil cast at a hunger decision -> gut_overload decision?" };
+            int casts = 0, detected = 0, rescued = 0, chosenHelp = 0, lived = 0; var leads = new List<int>();
+            foreach (var r in runs)
+            {
+                for (int k = 0; k < r.Log.Count; k++)
+                {
+                    var x = r.Log[k];
+                    if (x.r.MiracleId != "fat_big" && x.r.MiracleId != "fat_huge") continue;
+                    casts++;
+                    int t0 = x.d.Tick;
+                    var f = r.Log.Skip(k + 1).FirstOrDefault(y => y.d.PinchId == "gut_overload" && y.d.Tick <= t0 + 2 * Budget.TicksPerDay);
+                    int minGut = r.Samples.Where(s => s.Tick > t0 && s.Tick <= t0 + 2 * Budget.TicksPerDay).Select(s => s.Gut).DefaultIfEmpty(-1).Min();
+                    bool alive12 = !r.Died || r.DeathTick > t0 + 12 * Budget.TicksPerDay;
+                    if (alive12) lived++;
+                    if (f.d != null) { detected++; leads.Add(f.d.Tick - t0); if (f.r.MiracleId == "amino_big") { chosenHelp++; if (alive12) rescued++; } }
+                    l.Add($"  {r.Strat,-11} seed {r.Seed,2} {GameSession.TickText(t0),-12} {x.d.PinchId,-13} {x.r.MiracleId,-8} -> {(f.d == null ? "no gut decision" : $"gut_overload +{(f.d.Tick - t0) / 60}h value {f.d.Value} eta {(f.d.EtaTicks == int.MaxValue ? "-" : (f.d.EtaTicks / 60) + "h")} [{string.Join(" ", f.d.Options.Take(f.d.NothingIndex).Select(o => o.MiracleId))}] chose {f.r.MiracleId ?? "nothing"}")}; gut min {minGut}; {(alive12 ? "alive 12 days later" : "died " + Age(r.DeathTick) + " (" + r.Cause + ")")}");
+                }
+                foreach (var x in r.Log.Where(y => y.d.PinchId == "gut_overload"))
+                    if (!r.Log.Any(y => (y.r.MiracleId == "fat_big" || y.r.MiracleId == "fat_huge") && y.d.Tick < x.d.Tick && y.d.Tick >= x.d.Tick - 2 * Budget.TicksPerDay))
+                        l.Add($"  {r.Strat,-11} seed {r.Seed,2} gut_overload at {GameSession.TickText(x.d.Tick)} value {x.d.Value} with no oil in the 2 days before");
+                int prev = 99;
+                foreach (var s in r.Samples)
+                {
+                    if (s.Gut < 5 && prev >= 5 && s.Tick > GameTime.BirthTick + 2 * Budget.TicksPerDay && !r.Log.Any(y => y.d.PinchId == "gut_overload" && y.d.Tick <= s.Tick && y.d.Tick > s.Tick - 2 * Budget.TicksPerDay))
+                        l.Add($"  {r.Strat,-11} seed {r.Seed,2} gut lining below 5 at {GameSession.TickText(s.Tick)} with no gut decision before it");
+                    prev = s.Gut;
+                }
+            }
+            leads.Sort();
+            l.Add($"  oil casts {casts}: gut decision followed {detected} ({(leads.Count == 0 ? "-" : $"{leads[0] / 60}-{leads[leads.Count - 1] / 60} h after the oil")}), Builder's Bread chosen {chosenHelp}, of those alive 12 days later {rescued}; all oil casts alive 12 days later {lived}");
+            return l;
         }
 
         /// <summary>Harm after a tick: death, a neuron lost, or StressHarm extra stress deaths within the window.</summary>

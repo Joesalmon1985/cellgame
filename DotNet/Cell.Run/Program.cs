@@ -32,6 +32,7 @@ namespace Cell.Run
                     case "game": return GameCmd.Cmd(o);
                     case "probe": return GameCmd.Probe(o);
                     case "lab": return Lab.Cmd(o);
+                    case "fork": return Fork.Cmd(o);
                     default: return Usage();
                 }
             }
