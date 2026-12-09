@@ -74,7 +74,9 @@ namespace CellView
             var g = App.Host.Game;
             var back = g != null ? g.ReturnToLastDecision() : null;
             if (back == null) return false;
+            var stageBefore = lastStage;
             StartGame(back, GuardianSpeed, null);
+            if (stageBefore == back.Stage) lastStage = stageBefore;   // same stage: no title card on a retry
             return true;
         }
 
@@ -247,6 +249,7 @@ namespace CellView
 
         // ------------------------------------------------------------------ drawing
 
+        GUIStyle cFacts;
         GUIStyle cShadow, cName, cOptName, cOptText, cOptCost, cOptPoor, cKey, cBtnBig, cBtnDim, cStatus, cSpeed, cMsg, cBubble, cMeter;
 
         void CampaignStyles()
@@ -277,6 +280,17 @@ namespace CellView
             st.normal.textColor = col;
             GUI.Label(r, text, st);
         }
+
+        /// <summary>A soft dark cloud behind text over the busy world (no box, no edge).</summary>
+        void Backing(Rect r, float a = 0.6f)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var old = GUI.color; GUI.color = new Color(0.04f, 0f, 0.02f, a);
+            GUI.DrawTexture(new Rect(r.x - r.width * 0.18f - 30f, r.y - r.height * 0.5f - 18f, r.width * 1.36f + 60f, r.height * 2f + 36f), tGlow, ScaleMode.StretchToFill);
+            GUI.color = old;
+        }
+
+        static string Cap(string t) => string.IsNullOrEmpty(t) ? t : char.ToUpperInvariant(t[0]) + t.Substring(1);
 
         /// <summary>The bottom row: four button rects (left to right) and the meter rect just above them.</summary>
         public void CampaignBottom(bool pending, Rect[] buttons, out Rect meter)
@@ -315,6 +329,7 @@ namespace CellView
             Reg(rChange); Reg(rSlower); Reg(rFaster);
             if (GUI.Button(rChange, "Change View", cBtnBig)) ChangeView();
             float ty = rChange.yMax + 8f;
+            Backing(new Rect(18f, ty, 300f, 78f), 0.55f);
             string age = w.Tick < GameTime.BirthTick ? "Gestation, day " + (w.Tick / Budget.TicksPerDay) + " of " + (GameTime.BirthTick / Budget.TicksPerDay) : "Age " + GameTime.AgeText(w);
             ShadowText(new Rect(18f, ty, 520f, 28f), age, gTitle);
             var stSt = new GUIStyle(cStatus) { normal = { textColor = Color.Lerp(Stages.Tint(g.Stage), Color.white, 0.35f) } };
@@ -330,6 +345,7 @@ namespace CellView
             GUI.enabled = open && step < CampaignSpeed.Max;
             if (GUI.Button(rFaster, "Faster", cBtnBig)) SetCampaignSpeed(step + 1);
             GUI.enabled = open;
+            Backing(new Rect(VW - 16f - 260f, rFaster.yMax + 8f, 260f, pending ? 48f : 24f), 0.5f);
             string speed = "Speed: " + CampaignSpeed.Label(step);
             if (h.IsMaxSpeed && h.LastTps > 0) speed += " (" + (h.LastTps / 1000.0).ToString("0.0") + "k moments/s)";
             ShadowText(new Rect(VW - 16f - 520f, rFaster.yMax + 8f, 520f, 24f), speed, cSpeed);
@@ -339,7 +355,9 @@ namespace CellView
             CampaignBottom(pending, cButtons, out var rMeter);
             if (pending)
             {
-                string msg = d.Place + ":  “" + d.Message + "”";
+                string msg = Cap(d.Place) + ":  “" + d.Message + "”";
+                float mw = Mathf.Min(rMeter.width + 80f, cMsg.CalcSize(new GUIContent(msg)).x + 20f);
+                Backing(new Rect((VW - mw) * 0.5f, rMeter.y - 42f, mw, 32f), 0.7f);
                 ShadowText(new Rect(rMeter.x - 40f, rMeter.y - 46f, rMeter.width + 80f, 40f), msg, cMsg);
             }
             DrawMeter(rMeter, g);
@@ -354,8 +372,8 @@ namespace CellView
             var old = GUI.color;
             if (Event.current.type == EventType.Repaint)
             {
-                GUI.color = new Color(0.1f, 0.03f, 0.06f, 0.75f); GUI.DrawTexture(r, tBar);
-                GUI.color = new Color(1f, 0.83f, 0.47f, 0.9f);
+                GUI.color = new Color(0.1f, 0.03f, 0.06f, 0.85f); GUI.DrawTexture(r, tBar);
+                GUI.color = new Color(0.78f, 0.52f, 0.22f, 0.85f);
                 if (f > 0.005f) GUI.DrawTexture(new Rect(r.x + 2f, r.y + 2f, Mathf.Max(10f, (r.width - 4f) * f), r.height - 4f), tBar);
             }
             GUI.color = old;
@@ -372,7 +390,7 @@ namespace CellView
             {
                 // nothing pending: dim and unobtrusive
                 GUI.enabled = false;
-                GUI.color = new Color(1f, 1f, 1f, 0.42f);
+                GUI.color = new Color(1f, 1f, 1f, 0.62f);
                 GUI.Button(r, b < 3 ? "Miracle " + (b + 1) : "Do Nothing", cBtnDim);
                 GUI.color = old; GUI.enabled = open;
                 return;
@@ -441,11 +459,14 @@ namespace CellView
                     GUI.color = old;
                 }
                 // the organ's words next to its face
-                float bw = 330f, bh = 64f;
-                var br = new Rect(Mathf.Clamp(p.x + 56f, 16f, VW - 16f - bw), Mathf.Clamp(p.y - 92f, top, Mathf.Max(top, bottom - bh)), bw, bh);
-                if (br.Contains(p)) br.x = Mathf.Clamp(p.x - 56f - bw, 16f, VW - 16f - bw);
+                string said = "“" + d.Message + "”";
+                float bw = Mathf.Min(440f, cBubble.CalcSize(new GUIContent(said)).x + 34f);
+                float bh = cBubble.CalcHeight(new GUIContent(said), bw - 24f) + 16f;
+                var br = new Rect(p.x + 70f, Mathf.Clamp(p.y - bh * 0.5f, top, Mathf.Max(top, bottom - bh)), bw, bh);
+                if (br.xMax > VW - 16f) br.x = p.x - 70f - bw;
+                br.x = Mathf.Clamp(br.x, 16f, VW - 16f - bw);
                 GUI.Box(br, GUIContent.none, gCard);
-                GUI.Label(Inset(br, 12f, 6f), "“" + d.Message + "”", cBubble);
+                GUI.Label(Inset(br, 12f, 8f), said, cBubble);
                 return;
             }
             if (Event.current.type != EventType.Repaint) return;
@@ -482,10 +503,14 @@ namespace CellView
                 var p = new Vector2(sp.x / ui, (Screen.height - sp.y) / ui);
                 if (sp.z > 0f && p.x > 0f && p.x < VW && p.y > 0f && p.y < VH) { at = new Vector2(p.x + 26f, p.y - 40f); beside = true; }
             }
-            float wdt = 560f;
-            if (beside) { at.x = Mathf.Clamp(at.x, 16f, VW - 16f - wdt); at.y = Mathf.Clamp(at.y, 150f, VH - 16f - 132f - 120f); }
+            float wdt = 380f;
+            var fs = cFacts ?? (cFacts = new GUIStyle(gText) { fontSize = 15, wordWrap = true, normal = { textColor = Cream } });
+            string facts = (selFacts ?? "").Replace("  ·  ", "\n");
+            float fh = fs.CalcHeight(new GUIContent(facts), wdt);
+            if (beside) { at.x = Mathf.Clamp(at.x, 16f, VW - 16f - wdt); at.y = Mathf.Clamp(at.y, 150f, VH - 16f - 132f - 60f - fh); }
+            Backing(new Rect(at.x, at.y, wdt * 0.8f, 28f + fh), 0.6f);
             ShadowText(new Rect(at.x, at.y, wdt, 26f), selName, cName);
-            ShadowText(new Rect(at.x, at.y + 26f, wdt, 22f), selFacts ?? "", new GUIStyle(gSmall) { wordWrap = false, normal = { textColor = Cream } });
+            ShadowText(new Rect(at.x, at.y + 28f, wdt, fh), facts, fs);
         }
 
         // ------------------------------------------------------------------ Esc menu (O2)
@@ -495,7 +520,7 @@ namespace CellView
         void DrawCampaignPause()
         {
             Dim();
-            var r = Centered(440, 520);
+            var r = Centered(440, 470);
             Card(r, gModal);
             GUILayout.BeginArea(Inset(r, 30, 20));
             GUILayout.Label("Paused", gBig);
