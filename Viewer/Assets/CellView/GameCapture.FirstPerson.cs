@@ -1,4 +1,4 @@
-using System.Collections;
+﻿using System.Collections;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -31,19 +31,85 @@ namespace CellView
             if (CurrentView.Kind != ViewKind.FirstPerson) { fails.AppendLine("the second click did not enter first person"); yield break; }
             yield return Frames(14);
             yield return Shot(dir, "f01_fp_entering", log, fails);
-            yield return Frames(100);
+            yield return Frames(30);
             log.AppendLine("  " + FpLine());
-            yield return Shot(dir, "f02_fp_walking", log, fails);
-            // a blood rider in a channel
-            var p = App.Pop; var w = App.Host.W; int rider = -1;
+            var p = App.Pop; var w = App.Host.W; var L = App.Layout;
+            // a ground walker on a journey (walking, not riding)
+            // on foot: a resident stepping about its own ground first (journeys often turn into blood rides), else a journey
+            // within one region
+            // (immune cells are left out: they walk a few steps, then take the blood)
+            bool OnFoot(int s, int pass) => p.Active[s] != 0 && p.Swimming[s] == 0 && p.BudStart[s] < 0f && !w.Reg.TypeById[w.TypeIdOf(s)].Light
+                && !w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Lymph") &&!w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Phag")
+                && App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z)
+                && (pass == 1 ? p.LegCount[s] > 0 && p.SlotPool[s] / 3 == p.DispPool[s] / 3 : p.LegCount[s] == 0 && p.Speed[s] > 0.3f);
+            int walker = -1;
+            for (int pass = 0; pass < 2 && walker < 0; pass++)
+                for (int s = 0; s < p.Cap && walker < 0; s++) if (OnFoot(s, pass)) walker = s;
+            // some journeys turn out to go by blood: try walkers until one is still on foot after a moment
+            for (int tries = 0; walker >= 0 && tries < 12; tries++)
+            {
+                EnterFirstPerson(walker, p.SlotUid[walker]);
+                yield return Frames(20);
+                int ws = App.FirstPerson.Slot;
+                if (ws >= 0 && !App.FirstPerson.Riding && p.Swimming[ws] == 0 && (p.LegCount[ws] > 0 || p.Speed[ws] > 0.3f)) break;
+                int next = -1;
+                for (int pass = 0; pass < 2 && next < 0; pass++)
+                    for (int s = walker + 1; s < p.Cap && next < 0; s++) if (OnFoot(s, pass)) next = s;
+                walker = next;
+            }
+            if (walker >= 0)
+            {
+                yield return Frames(60);
+                log.AppendLine("  walker " + w.Reg.TypeById[w.TypeIdOf(App.FirstPerson.Slot >= 0 ? App.FirstPerson.Slot : walker)].Name + ": " + FpLine());
+                yield return Shot(dir, "f02_fp_walker_on_journey", log, fails);
+            }
+            else log.AppendLine("  no walker on a journey to walk with");
+            // a blood rider in a channel: the "riding the current" view, then on until it reaches another region
+            int rider = -1;
             for (int s = 0; s < p.Cap && rider < 0; s++)
-                if (p.Active[s] != 0 && p.Swimming[s] != 0 && p.DispPool[s] >= 0 && p.DispPool[s] % 3 == 0 && App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z)) rider = s;
+                if (p.Active[s] != 0 && p.Swimming[s] != 0 && p.LegCount[s] > 0 && p.DispPool[s] >= 0 && App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z)
+                    && L.HeightAt(p.Pos[s].x, p.Pos[s].z) < p.Pos[s].y + 0.3f) rider = s;   // in transit, in an open channel (not under ground)
+            for (int s = 0; s < p.Cap && rider < 0; s++)
+                if (p.Active[s] != 0 && p.Swimming[s] != 0 && p.DispPool[s] >= 0 && App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z)) rider = s;
             if (rider >= 0)
             {
                 EnterFirstPerson(rider, p.SlotUid[rider]);
-                yield return Frames(110);
-                log.AppendLine("  rider " + w.Reg.TypeById[w.TypeIdOf(rider)].Name + ": " + FpLine());
-                yield return Shot(dir, "f03_fp_vessel", log, fails);
+                SetCampaignSpeed(6); yield return Frames(90);   // under way, so it looks along its travel
+                // on until it rides an open channel (some stretches of its route run under tissue with no channel drawn)
+                for (int k = 0; k < 900 && App.FirstPerson.Slot >= 0; k++)
+                {
+                    int cs = App.FirstPerson.Slot; var fp = p.Pos[cs];
+                    if (L.HeightAt(fp.x, fp.z) < fp.y + 0.3f && App.Growth.RevealedAt(fp.x, fp.z)) break;
+                    if (App.Host.WaitingForDecision) ChooseButton(3);
+                    yield return null;
+                }
+                SetCampaignSpeed(5);
+                yield return Frames(30);
+                int rs = App.FirstPerson.Slot;
+                if (rs >= 0)
+                {
+                    log.AppendLine("  rider " + w.Reg.TypeById[w.TypeIdOf(rs)].Name + ": " + FpLine() + ", riding " + App.FirstPerson.Riding);
+                    yield return Shot(dir, "f03_fp_riding_blood", log, fails);
+                    int from = p.DispPool[rs] / 3;
+                    SetCampaignSpeed(6);
+                    int f = 0;
+                    for (; f < 1500 && App.FirstPerson.Active && App.FirstPerson.Slot >= 0; f++)
+                    {
+                        int cs = App.FirstPerson.Slot;
+                        if (p.DispPool[cs] >= 0 && p.DispPool[cs] / 3 != from && p.LegCount[cs] == 0) break;
+                        if (App.Host.WaitingForDecision) ChooseButton(3);
+                        yield return null;
+                    }
+                    SetCampaignSpeed(5);
+                    yield return Frames(3);   // as it comes in
+                    if (App.FirstPerson.Active && App.FirstPerson.Slot >= 0)
+                    {
+                        int cs = App.FirstPerson.Slot;
+                        log.AppendLine("  rider from " + L.Regions[from].Name + " to " + L.Regions[Mathf.Max(0, p.DispPool[cs]) / 3].Name + " after " + f + " frames at x4: " + FpLine());
+                        yield return Shot(dir, "f03b_fp_rider_arrives", log, fails);
+                    }
+                    else log.AppendLine("  the rider was lost on the way");
+                }
             }
             else log.AppendLine("  no blood rider on grown ground to ride with");
             ChangeView();

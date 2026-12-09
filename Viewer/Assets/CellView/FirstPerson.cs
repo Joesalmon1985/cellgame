@@ -46,8 +46,9 @@ namespace CellView
 
         public Vector3 EyePosition => eye;
         public float Heading => yaw;
-        /// <summary>Creatures whose centre is this close to the eye are not drawn (a crowd in a vessel would fill the screen).</summary>
-        public float ClearRadius => Mathf.Max(0.5f, (bodyH > 0f ? bodyH : eyeH) * 1.1f);
+        /// <summary>Creatures whose feet are this close to the eye are not drawn at all; farther ones near the eye are shrunk by
+        /// the shaders (cv_near) so that none covers more than a small part of the screen.</summary>
+        public float ClearRadius => Mathf.Max(0.2f, (bodyH > 0f ? bodyH : eyeH) * 0.5f);
 
         /// <summary>Starts following a creature (shown, alive). Returns false for an empty slot or a uid mismatch.</summary>
         public bool Enter(ViewerApp app, int slot, long uid, Camera fromCam = null)
@@ -145,30 +146,99 @@ namespace CellView
             return Mathf.Max(0.35f, h * 1.05f);
         }
 
+        /// <summary>True while the followed creature rides a fluid (blood, lymph): the "on its shoulders" view.</summary>
+        public bool Riding { get; private set; }
+        static readonly int NearId = Shader.PropertyToID("_CV_Near");
+        Vector3 lastFeet; float travelYaw; bool travelKnown; float pitchBase = 6f; float channelYaw; bool channelKnown;
+
+        /// <summary>Lowest eye height (above the fluid) from which a rider sees over the banks of its channel: the highest
+        /// ground a little to each side and ahead, plus a margin.</summary>
+        static float BankClear(WorldLayout L, Vector3 at, float yawDeg, float h)
+        {
+            var f = Quaternion.Euler(0f, yawDeg, 0f) * Vector3.forward; var r = new Vector3(f.z, 0f, -f.x);
+            float top = float.MinValue;
+            for (int i = 1; i <= 3; i++)
+            {
+                float d = h * 1.5f * i;
+                var a = at + f * d; top = Mathf.Max(top, L.HeightAt(a.x, a.z));
+                var b = at + f * (d * 0.5f) + r * d; top = Mathf.Max(top, L.HeightAt(b.x, b.z));
+                var c = at + f * (d * 0.5f) - r * d; top = Mathf.Max(top, L.HeightAt(c.x, c.z));
+            }
+            return top;
+        }
+
         void Track(ViewerApp app, float dt)
         {
             var p = app.Pop; int s = Slot;
             float h = EyeHeightOf(app, s);
             var feet = p.Pos[s];
             float ground = app.Layout.HeightAt(feet.x, feet.z);
-            // swimmers ride half-submerged: the eye stays above the fluid line the body is drawn at
-            float baseY = p.Swimming[s] != 0 ? Mathf.Max(feet.y, ground) : feet.y;
-            float targetH = h;
+            // blood cells always ride (between pulses they rest in the channel, Swimming 0); others while they swim
+            var w = app.Host.W;
+            bool riding = p.Swimming[s] != 0 || (s < w.High && w.Reg.TypeById[w.TypeIdOf(s)].Light);
+            // heading: walkers look where they face; riders look along their travel (the smoothed path, not the body's spin)
             float facing = p.Yaw[s];
-            var fwd = Quaternion.Euler(0f, facing, 0f) * Vector3.forward;
-            var target = new Vector3(feet.x, baseY, feet.z) + fwd * (h * 0.25f);
-            if (!init || dt <= 0f)
+            if (!init || dt <= 0f) { lastFeet = feet; travelKnown = false; channelKnown = false; }
+            // the travel direction from the way covered (half a body at a time, so sway and slow ticks do not turn it)
+            var step = new Vector2(feet.x - lastFeet.x, feet.z - lastFeet.z);
+            if (!riding) lastFeet = feet;
+            else if (step.sqrMagnitude > h * h * 0.25f)
             {
-                eye = target; yaw = facing; eyeH = targetH; bodyH = h; init = true;
+                float ty = Mathf.Atan2(step.x, step.y) * Mathf.Rad2Deg;
+                travelYaw = travelKnown ? Mathf.LerpAngle(travelYaw, ty, 0.5f) : ty;
+                travelKnown = true; lastFeet = feet;
+            }
+            if (riding)
+            {
+                // look along the channel: of the directions within 100 degrees of the travel (or the body's facing), the one
+                // where the ground stays lowest a few bodies ahead (the fluid), nearest straight ahead on ties
+                float baseYaw = travelKnown ? travelYaw : channelKnown ? channelYaw : facing, best = baseYaw, bestCost = float.MaxValue;
+                for (int i = -5; i <= 5; i++)
+                {
+                    float a = baseYaw + i * 10f;
+                    var d = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                    float cost = 0f;
+                    for (int k = 1; k <= 3; k++) { var q = feet + d * (h * 1.5f * k); cost += app.Layout.HeightAt(q.x, q.z); }
+                    cost += Mathf.Abs(i) * (travelKnown ? 0.15f : 0.05f) * h;
+                    if (cost < bestCost) { bestCost = cost; best = a; }
+                }
+                channelYaw = channelKnown ? Mathf.LerpAngle(channelYaw, best, 1f - Mathf.Exp(-Mathf.Max(dt, 1e-3f) * 1.5f)) : best;
+                channelKnown = true;
+                facing = channelYaw;
+            }
+            else channelKnown = false;
+            var fwd = Quaternion.Euler(0f, facing, 0f) * Vector3.forward;
+            float targetH; Vector3 target; float pitch;
+            if (riding)
+            {
+                // "riding the current": just above the fluid, behind the head, high enough to see over the channel's banks
+                float fluid = Mathf.Max(feet.y, ground);
+                float bank = BankClear(app.Layout, feet, facing, h);
+                targetH = Mathf.Max(h * 1.8f, Mathf.Min(bank - fluid + h * 0.6f, h * 4f));
+                target = new Vector3(feet.x, fluid, feet.z) - fwd * (h * 1.2f);
+                pitch = 10f + Mathf.Clamp((targetH / h - 1.8f) * 3f, 0f, 8f);   // the higher, the more it looks down at the channel
             }
             else
             {
-                // position: quick but smooth; height: slower (no bob from steps or uneven ground); heading: gentle
-                float kp = 1f - Mathf.Exp(-dt * 9f), ky = 1f - Mathf.Exp(-dt * 3.5f), kh = 1f - Mathf.Exp(-dt * 2.5f);
+                targetH = h;
+                target = new Vector3(feet.x, feet.y, feet.z) + fwd * (h * 0.25f);
+                pitch = 6f;
+            }
+            if (!init || dt <= 0f)
+            {
+                eye = target; yaw = facing; eyeH = targetH; bodyH = h; pitchBase = pitch; Riding = riding; init = true;
+            }
+            else
+            {
+                // position: quick but smooth; height: slower (no bob from steps or uneven ground); heading: gentle, slower for
+                // riders so bends in the channel do not whip the view
+                float kp = 1f - Mathf.Exp(-dt * (riding ? 6f : 9f)), ky = 1f - Mathf.Exp(-dt * (riding ? 1.6f : 3.5f)), kh = 1f - Mathf.Exp(-dt * 2.5f);
                 eye.x = Mathf.Lerp(eye.x, target.x, kp); eye.z = Mathf.Lerp(eye.z, target.z, kp);
                 eye.y = Mathf.Lerp(eye.y, target.y, kh);
                 eyeH = Mathf.Lerp(eyeH, targetH, kh); bodyH = h;
                 yaw = Mathf.LerpAngle(yaw, facing, ky);
+                pitchBase = Mathf.Lerp(pitchBase, pitch, kh);
+                Riding = riding;
             }
         }
 
@@ -184,13 +254,15 @@ namespace CellView
                 return;
             }
             pos = eye + Vector3.up * eyeH;
-            rot = Quaternion.Euler(6f + LookPitch, yaw + LookYaw, 0f);   // a level horizon, a little down to see the ground ahead
+            rot = Quaternion.Euler(pitchBase + LookPitch, yaw + LookYaw, 0f);   // a level horizon, a little down to see the ground ahead
         }
 
         /// <summary>Places the camera. The observer camera has already been applied (ObserverCamera.Apply) so its pose is the
         /// far end of the entering and leaving blends.</summary>
         public void Apply(Camera cam, WorldLayout layout)
         {
+            // shaders shrink anything near the first-person eye (CellViewCommon.cginc cv_near): at most about 6 degrees in radius
+            Shader.SetGlobalVector(NearId, State == Phase.Off || (State == Phase.Leaving && phaseT > LeaveSeconds * 0.5f) ? Vector4.zero : new Vector4(1f, 0.1f, 0f, 0f));
             if (State == Phase.Off) return;
             Vector3 obsPos = cam.transform.position; Quaternion obsRot = cam.transform.rotation; float obsFov = cam.fieldOfView;
             Vector3 pos; Quaternion rot; float fov = FieldOfView;

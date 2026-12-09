@@ -172,6 +172,37 @@ namespace CellView.Tests
             finally { app.Dispose(); }
         }
 
+        /// <summary>A blood rider: the eye rides above the fluid behind its head, over the channel banks, and turns slowly.</summary>
+        [Test]
+        public void Rider_IsSeenFromItsShoulders_AboveTheBanks()
+        {
+            var app = Grown(GameSession.New(GameConfig.Campaign(5)), 4 * Budget.TicksPerDay);
+            try
+            {
+                var p = app.Pop; int s = -1;
+                for (int i = 0; i < p.Cap && s < 0; i++) if (p.Active[i] != 0 && p.Swimming[i] != 0) s = i;
+                Assert.That(s, Is.GreaterThanOrEqualTo(0), "a blood rider by day 4");
+                Assert.That(app.FirstPerson.Enter(app, s, p.SlotUid[s]), Is.True);
+                app.Host.Paused = false; app.Host.TpsOverride = 15f;
+                float maxTurn = 0f, prev = float.NaN;
+                for (int f = 0; f < 120 && app.FirstPerson.Active; f++)
+                {
+                    app.Frame(1f / 30f);
+                    float hd = app.FirstPerson.Heading;
+                    if (f > 30 && !float.IsNaN(prev)) maxTurn = Mathf.Max(maxTurn, Mathf.Abs(Mathf.DeltaAngle(prev, hd)));
+                    prev = hd;
+                }
+                if (!app.FirstPerson.Active || app.FirstPerson.Slot < 0) Assert.Inconclusive("the rider died");
+                Assert.That(app.FirstPerson.Riding, Is.True);
+                int now = app.FirstPerson.Slot; var feet = p.Pos[now];
+                float h = FirstPersonView.EyeHeightOf(app, now);
+                var eye = app.FirstPerson.CameraPos;
+                Assert.That(eye.y - Mathf.Max(feet.y, app.Layout.HeightAt(feet.x, feet.z)), Is.GreaterThan(h * 1.2f), "above the fluid");
+                Assert.That(maxTurn, Is.LessThan(12f), "no whip at bends: at most 12 degrees a frame");
+            }
+            finally { app.Dispose(); }
+        }
+
         /// <summary>U2 leftover: a newborn whose mother is not shown rises out of inhabited ground. Staged: the birth event is
         /// handed to the population without its mother (OtherSlot -1), as when she is not shown.</summary>
         [Test]

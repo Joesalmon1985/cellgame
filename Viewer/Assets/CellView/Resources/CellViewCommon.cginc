@@ -8,6 +8,27 @@ float4 _CV_Ambient;
 float4 _CV_RimColor;
 float4 _CV_FogColor;
 float4 _CV_Fog;   // x start, y end, z max amount
+float4 _CV_Near;  // U3 first person: x on, y largest angular radius (radians)
+
+// U3: in first person an instance near the eye shrinks about its centre so that it never subtends more than _CV_Near.y
+// (a body pressed on the lens, a particle drifting past); very close ones collapse to nothing. Off (x = 0) elsewhere.
+// lift: the mesh centre above its origin in object units (0 for motes, about half a body for creatures); rad: the mesh
+// radius in object units
+// cap: share of the largest angular radius for this kind (particles and symbols smaller than bodies)
+float4 cv_near(float4 wp, float lift, float rad, float cap)
+{
+    if (_CV_Near.x < 0.5) return wp;
+    float3 o = float3(unity_ObjectToWorld._m03, unity_ObjectToWorld._m13, unity_ObjectToWorld._m23);
+    float sx = length(unity_ObjectToWorld._m00_m10_m20), sy = length(unity_ObjectToWorld._m01_m11_m21), sz = length(unity_ObjectToWorld._m02_m12_m22);
+    float s = max(sx, max(sy, sz));
+    float3 c = o + float3(0, sy * lift, 0);
+    float r = max(s * rad, 1e-4);
+    float d = distance(c, _WorldSpaceCameraPos);
+    float k = saturate(_CV_Near.y * cap * d / r);
+    k = k < 0.12 ? 0.0 : k;
+    wp.xyz = c + (wp.xyz - c) * k;
+    return wp;
+}
 
 float cv_hash(float3 p)
 {

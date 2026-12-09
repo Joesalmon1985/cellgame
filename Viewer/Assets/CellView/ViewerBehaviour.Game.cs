@@ -239,7 +239,10 @@ namespace CellView
             float dt = Time.unscaledDeltaTime;
             frameDt = Mathf.Lerp(frameDt, dt, 0.05f);
             Feed.Update(dt);
-            noticeAge += dt; stageCard += dt;
+            noticeAge += dt;
+            // U3: a death seen from inside is not covered by a stage title card; the card waits until the view has returned
+            if (App.FirstPerson.State == FirstPersonView.Phase.Dying || (App.FirstPerson.State == FirstPersonView.Phase.Leaving && App.FirstPerson.Died)) stageCard = Mathf.Min(stageCard, 0f);
+            else stageCard += dt;
             if (screen == GameScreen.Generating && adultJob != null && adultJob.Done)
             {
                 string err = adultJob.Error; adultJob = null;

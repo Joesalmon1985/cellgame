@@ -192,7 +192,7 @@ Shader "CellView/Creature"
                 float drop2 = dead * (0.72 - 0.35 * cAge);                                              // ageing sits down, the rest collapse
                 p.y *= 1.0 - drop2; p.xz *= 1.0 + 0.4 * dead * (1.0 - cAge * 0.6);
 
-                float4 wp = mul(unity_ObjectToWorld, float4(p, 1));
+                float4 wp = cv_near(mul(unity_ObjectToWorld, float4(p, 1)), 0.5, 0.8, 1.0);   // U3: nothing pressed on the first-person lens
                 o.wpos = wp.xyz;
                 o.pos = mul(UNITY_MATRIX_VP, wp);
                 o.nrm = UnityObjectToWorldNormal(n);

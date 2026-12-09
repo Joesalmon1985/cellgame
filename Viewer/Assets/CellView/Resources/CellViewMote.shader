@@ -28,7 +28,7 @@ Shader "CellView/Mote"
             {
                 v2f o;
                 UNITY_SETUP_INSTANCE_ID(v);
-                float4 wp = mul(unity_ObjectToWorld, v.vertex);
+                float4 wp = cv_near(mul(unity_ObjectToWorld, v.vertex), 0.0, 1.0, 0.45);   // U3: nothing pressed on the first-person lens
                 o.wpos = wp.xyz;
                 o.pos = mul(UNITY_MATRIX_VP, wp);
                 o.col = UNITY_ACCESS_INSTANCED_PROP(Props, _MoteColor);

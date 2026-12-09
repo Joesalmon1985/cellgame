@@ -342,7 +342,7 @@ namespace CellView
 
             DrawFirstPersonFade();
             DrawAttention(d);
-            if (!(App.FirstPerson.Active && App.Selection.Uid == App.FirstPerson.Uid)) DrawSelectedCreature();
+            if (!App.FirstPerson.Active) DrawSelectedCreature();   // in first person the caption names who is seen through
             DrawFirstPersonCaption();
 
             // ---- top left: Change View, then the life in plain text ----
