@@ -54,10 +54,12 @@ namespace Cell.Sim.Game
         /// <summary>The magnitudes (set from the laboratory; see GAMEPLAY.md section 6).</summary>
         public static class Level
         {
-            // pinch_points.json: maternal_o2 harm from 900, death at 800 (3 days; point of no return 10-14 hours in): 950 is a
-            // visible dip that resolves alone; maternal_fuel: no death even at 150 for 14 days: a shortage the fetus rides out
-            public const int MaternalO2 = 950, MaternalO2Hours = 24;
-            public const int MaternalFuel = 300, MaternalFuelDays = 8;
+            // pinch_points.json: maternal_o2 harm from 900, death at 800 (3 days; point of no return 10-14 hours in);
+            // maternal_fuel: no death even at 150 for 14 days. K2: 900 and 150 (were 950 and 300, which never crossed the early
+            // warning): the arterial O2 and sugar cross the catalogue's early warning, so the detector raises them, and the fetus
+            // rides both out alone (laboratory: 0-4 extra cell deaths, back in range)
+            public const int MaternalO2 = 900, MaternalO2Hours = 24;
+            public const int MaternalFuel = 150, MaternalFuelDays = 8;
             // birth_air: death at 40 % or less within half an hour, harm from about 50 %; not scheduled (see Plan)
             public const int BirthAir = 85;
             // hunger_child / hunger_adult: death after 8-14 days; malnutrition_child: harm from 887, death at 362 (30 days)

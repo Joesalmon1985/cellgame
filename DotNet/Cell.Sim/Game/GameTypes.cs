@@ -24,15 +24,21 @@ namespace Cell.Sim.Game
         public int Cell = -1, CellBorn = int.MinValue;
         /// <summary>Substance (Nourish), signal channel (Inspire), gene (Bless), rule id (Order); 1 = pathogens for Smite on a compartment.</summary>
         public int Param;
-        /// <summary>Bless: the new gene value.</summary>
+        /// <summary>Bless: the new gene value. K2: for Nourish, Hydrate, Oxygenate and Smite on an organ, the magnitude (dose
+        /// multiplier; 0 or 1 is the standard dose), with the cost multiplied alike.</summary>
         public int Value;
+        /// <summary>K2: Oxygenate on an organ only: the dose is repeated every <see cref="GameSession.SustainEvery"/> ticks for
+        /// this many hours (0: one dose). Paid in full when cast.</summary>
+        public int Hours;
+        /// <summary>K2: set by GameSession.Decide (a checkpoint answer). In a checkpoint campaign only these are accepted.</summary>
+        public bool FromDecision;
         public int Tick = -1;
         public int Cost;
         public CmdStatus Status;
         public string Result = "";
 
-        public Command Clone() => new Command { Power = Power, Comp = Comp, Cell = Cell, CellBorn = CellBorn, Param = Param, Value = Value, Tick = Tick };
-        public override string ToString() => $"t{Tick} {Power} comp {Comp} cell {Cell} p {Param} v {Value}: {Status} cost {Cost} {Result}";
+        public Command Clone() => new Command { Power = Power, Comp = Comp, Cell = Cell, CellBorn = CellBorn, Param = Param, Value = Value, Hours = Hours, FromDecision = FromDecision, Tick = Tick };
+        public override string ToString() => $"t{Tick} {Power} comp {Comp} cell {Cell} p {Param} v {Value}{(Hours > 0 ? " h " + Hours : "")}: {Status} cost {Cost} {Result}";
     }
 
     /// <summary>What a command would do now: validity, cost and a short description (shown before the player casts it).</summary>
@@ -70,6 +76,27 @@ namespace Cell.Sim.Game
         /// <summary>Power regained per simulated day (milli-power). 10 days are one campaign year.</summary>
         public int RechargeMilliPerDay = 5000;
         public int PossessCost = 5, OrderCost = 1;
+        /// <summary>K2: checkpoint decisions (Guardian only): the detector raises problems, the session waits for an answer
+        /// (GameSession.PendingDecision, Decide) and free commands are refused (O1: Sandbox keeps them). Saved in CGM3.</summary>
+        public bool Checkpoints;
+        /// <summary>K2: seed of the presentation generator (option choice and order), separate from the world's (C4). 0: derived
+        /// from Seed.</summary>
+        public ulong PresentationSeed;
+        /// <summary>K2: detector settings (checkpoint campaigns).</summary>
+        public DetectorSettings Detect = new DetectorSettings();
+
+        /// <summary>Meter of the checkpoint campaign (GAMEPLAY.md 3-G): power regained per simulated day, milli-power.</summary>
+        public const int CampaignRechargeMilliPerDay = 300;
+
+        /// <summary>K2: the Guardian campaign the game offers (GAMEPLAY.md O1-O3): the K1 Gameplay schedule, checkpoint decisions,
+        /// meter 100 of 100 that recharges slowly with simulated time. Classic stays selectable through the plain constructor.</summary>
+        public static GameConfig Campaign(ulong seed) => new GameConfig
+        {
+            Mode = GameMode.Guardian, Seed = seed, Schedule = ChallengeSchedule.Gameplay, Checkpoints = true,
+            MaxPowerMilli = 100000, StartPowerMilli = 100000, RechargeMilliPerDay = CampaignRechargeMilliPerDay,
+        };
+
+        public bool DecisionsOn => Checkpoints && Mode == GameMode.Guardian;
 
         public void Write(System.IO.BinaryWriter b)
         {

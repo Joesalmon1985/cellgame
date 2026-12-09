@@ -48,7 +48,15 @@ namespace Cell.Sim
             o.Uid = new long[cap]; o.ParentUid = new long[cap]; o.Children = new int[cap];
             o.LastRule = new int[cap]; o.LastTick = new int[cap]; o.LastFn = new Fn[cap]; o.SkippedSpec = new int[cap];
             for (int i = 0; i < cap; i++) { o.Uid[i] = -1; o.ParentUid[i] = -1; o.LastRule[i] = -1; o.LastTick[i] = -1; o.SkippedSpec[i] = -1; }
-            for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0) o.Uid[i] = o.NextUid++;
+            var keep = w.ObsRestore;
+            if (keep != null && keep.Uid.Length == cap)
+            {
+                // K2: a game save restored the creature identities (names are a function of seed and uid)
+                System.Array.Copy(keep.Uid, o.Uid, cap); System.Array.Copy(keep.ParentUid, o.ParentUid, cap); System.Array.Copy(keep.Children, o.Children, cap);
+                o.NextUid = keep.NextUid;
+            }
+            else for (int i = 0; i < w.High; i++) if (w.CAlive[i] != 0) o.Uid[i] = o.NextUid++;
+            w.ObsRestore = null;
             w.Obs = o;
             return o;
         }
@@ -111,5 +119,29 @@ namespace Cell.Sim
     {
         /// <summary>Optional observer (viewer). Written by the kernel when non-null, never read; not hashed, not checkpointed.</summary>
         public Observer Obs;
+        /// <summary>K2: creature identities restored from a game save (GameSession.Load), taken over by the next
+        /// <see cref="Observer.Attach"/>. Not hashed, not checkpointed.</summary>
+        public ObserverIds ObsRestore;
+    }
+
+    /// <summary>K2: the observer's identity arrays as a game save keeps them (GAMEPLAY.md C6).</summary>
+    public sealed class ObserverIds
+    {
+        public long[] Uid, ParentUid; public int[] Children; public long NextUid;
+
+        public static ObserverIds Of(Observer o) => o == null ? null : new ObserverIds { Uid = (long[])o.Uid.Clone(), ParentUid = (long[])o.ParentUid.Clone(), Children = (int[])o.Children.Clone(), NextUid = o.NextUid };
+
+        public void Write(System.IO.BinaryWriter b)
+        {
+            b.Write(Uid.Length); b.Write(NextUid);
+            for (int i = 0; i < Uid.Length; i++) { b.Write(Uid[i]); b.Write(ParentUid[i]); b.Write(Children[i]); }
+        }
+        public static ObserverIds Read(System.IO.BinaryReader b)
+        {
+            int n = b.ReadInt32();
+            var o = new ObserverIds { NextUid = b.ReadInt64(), Uid = new long[n], ParentUid = new long[n], Children = new int[n] };
+            for (int i = 0; i < n; i++) { o.Uid[i] = b.ReadInt64(); o.ParentUid[i] = b.ReadInt64(); o.Children[i] = b.ReadInt32(); }
+            return o;
+        }
     }
 }

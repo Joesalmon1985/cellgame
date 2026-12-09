@@ -61,6 +61,24 @@ namespace Cell.Sim.Game
         readonly List<Command> pending = new List<Command>();
         Command pendingOrder;
 
+        // ------------------------------------------------------------------ K2 checkpoint decisions (GAMEPLAY.md 3-D to 3-G)
+        /// <summary>The live detector (checkpoint campaigns only; null otherwise). Reads indicators, changes nothing.</summary>
+        public Detector Detector { get; private set; }
+        /// <summary>The decision the session is waiting for, or null. While it is set in Guardian mode the session does not step.</summary>
+        public Decision PendingDecision { get; private set; }
+        /// <summary>Decisions raised in this life so far (a counter the UI can watch).</summary>
+        public int DecisionsRaised { get; private set; }
+        /// <summary>Raised when a new decision becomes pending (not saved; the UI may also watch DecisionsRaised).</summary>
+        public event Action<Decision> DecisionRaised;
+        /// <summary>Every answered decision, in order (the replay log).</summary>
+        public readonly List<DecisionRecord> Decisions = new List<DecisionRecord>();
+        /// <summary>Automatic save taken when the latest decision was raised ("return to the last decision", O8); null before the first.</summary>
+        public byte[] LastDecisionSave { get; private set; }
+        /// <summary>True while a pending decision holds the clock (Guardian mode).</summary>
+        public bool WaitingForDecision => PendingDecision != null && Cfg.Mode == GameMode.Guardian;
+        Rng present2;
+        const ulong PresentationSalt = 0x5EED0DEC15UL;
+
         // alert state (saved)
         readonly int[] present;      // per type: 1 if the type had cells at the last measurement
         readonly int[] everSeen;     // per type: 1 once the type has had cells
@@ -76,7 +94,8 @@ namespace Cell.Sim.Game
             Plan = plan;
             Sim = new Simulation(w, ChallengeDirector.Build(Plan, "Life game (" + cfg.Mode + ", seed " + cfg.Seed + ")"));
             PowerMilli = cfg.Mode == GameMode.Guardian ? cfg.StartPowerMilli : cfg.MaxPowerMilli;
-            present = new int[w.CountByType.Length]; everSeen = new int[w.CountByType.Length];
+            this.present = new int[w.CountByType.Length]; everSeen = new int[w.CountByType.Length];
+            if (cfg.DecisionsOn) { Detector = new Detector(cfg.Detect); this.present2 = Rng.Create(cfg.PresentationSeed != 0 ? cfg.PresentationSeed : cfg.Seed ^ PresentationSalt); }
         }
 
         /// <summary>A new game from one founding cell.</summary>
@@ -155,6 +174,7 @@ namespace Cell.Sim.Game
         {
             if (Ended) return Bad("the life has ended");
             if (Cfg.Mode == GameMode.Observer) return Bad("observer mode: no intervention");
+            if (Cfg.DecisionsOn && !c.FromDecision) return Bad("the campaign answers checkpoints only (Sandbox keeps the free miracles)");
             bool onCell = c.Cell >= 0;
             string why;
             int cost; string effect;
@@ -167,7 +187,9 @@ namespace Cell.Sim.Game
                     int s = c.Power == Power.Hydrate ? S.Water : c.Param;
                     if (s != S.Glucose && s != S.AminoAcid && s != S.FattyAcid && s != S.Water) return Bad("choose glucose, amino acids or fatty acids");
                     long dose = s == S.Water ? Budget.DailyWater / 6 : s == S.Glucose ? Budget.DailyGlucose / 3 : s == S.AminoAcid ? Budget.DailyAminoAcid / 3 : Budget.DailyFattyAcid / 3;
-                    cost = CostFor(10);
+                    if (!MagOk(c, out int mag, out why)) return Bad(why);
+                    cost = CostFor(10 * (onCell ? 1 : mag));
+                    if (!onCell) dose *= mag;
                     if (onCell)
                     {
                         if (!CellOk(c, out why)) return Bad(why);
@@ -187,7 +209,8 @@ namespace Cell.Sim.Game
                 }
                 case Power.Oxygenate:
                 {
-                    cost = CostFor(10);
+                    if (!MagOk(c, out int mag, out why)) return Bad(why);
+                    cost = CostFor(onCell ? 10 : SustainCost(10 * mag, c.Hours));
                     if (onCell)
                     {
                         if (!CellOk(c, out why)) return Bad(why);
@@ -198,8 +221,8 @@ namespace Cell.Sim.Game
                     {
                         if (!CompOk(c.Comp)) return Bad("choose an organ");
                         int bp = w.BloodPool(c.Comp), tp = w.TissuePool(c.Comp);
-                        long a = w.PoolVol[bp] * 30, b2 = w.PoolVol[tp] * 30;
-                        effect = $"{a + b2} O2 into the {CompName(c.Comp)}";
+                        long a = w.PoolVol[bp] * 30 * mag, b2 = w.PoolVol[tp] * 30 * mag;
+                        effect = c.Hours > 0 ? $"{a + b2} O2 into the {CompName(c.Comp)} every {SustainEvery} ticks for {c.Hours} hours" : $"{a + b2} O2 into the {CompName(c.Comp)}";
                         if (execute) { w.DivineIn(bp, S.O2, a); w.DivineIn(tp, S.O2, b2); }
                     }
                     break;
@@ -288,7 +311,9 @@ namespace Cell.Sim.Game
                         int bp = w.BloodPool(c.Comp), tp = w.TissuePool(c.Comp);
                         long load = w.Pathogen[bp] + w.Pathogen[tp];
                         if (load <= 0) return Bad("no pathogens there");
-                        long kill = Math.Max(25000, load / 2);
+                        if (!MagOk(c, out int mag, out why)) return Bad(why);
+                        cost = CostFor(15 * mag);
+                        long kill = Math.Max(25000, load / 2) * mag;
                         effect = $"destroys {Math.Min(kill, load)} of {load} pathogens there";
                         if (execute) { long r = w.SmitePathogen(tp, kill); w.SmitePathogen(bp, kill - r); }
                     }
@@ -337,6 +362,21 @@ namespace Cell.Sim.Game
             return new Preview { Valid = true, Cost = cost, Reason = "", Effect = effect };
         }
 
+        /// <summary>K2: the magnitude of a Nourish, Hydrate, Oxygenate or Smite command (Value 0 or 1: standard) and the
+        /// sustained hours (Oxygenate on an organ only). Every other power ignores Value and Hours as before.</summary>
+        public const int MaxMagnitude = 6, MaxHours = 48;
+        /// <summary>K2: a sustained Oxygenate repeats its dose every this many ticks.</summary>
+        public const int SustainEvery = 10;
+        static bool MagOk(Command c, out int mag, out string why)
+        {
+            mag = Math.Max(1, c.Value); why = "";
+            if (c.Value < 0 || c.Value > MaxMagnitude) { why = "magnitude out of range"; return false; }
+            if (c.Hours < 0 || c.Hours > MaxHours || (c.Hours > 0 && (c.Power != Power.Oxygenate || c.Cell >= 0))) { why = "only oxygen for an organ can be sustained"; return false; }
+            return true;
+        }
+        /// <summary>Cost of a sustained miracle: the dose cost, plus half of it for every 6 hours.</summary>
+        public static int SustainCost(int doseCost, int hours) => hours <= 0 ? doseCost : doseCost + doseCost * hours / 12;
+
         static int InspireLevel(int ch) => ch == Sig.Insulin ? 500 : ch == Sig.Epo ? 400 : ch == Sig.NeuralDrive ? 100 : ch == Sig.Demand ? 5 : 0;
 
         void ForCellsIn(int comp, Action<int> f)
@@ -365,8 +405,27 @@ namespace Cell.Sim.Game
             Raise(AlertLevel.Info, "possession", "Possession ended: " + why, false, 0);
         }
 
+        /// <summary>K2: sustained miracles still delivering (Oxygenate with Hours): the dose again every SustainEvery ticks.</summary>
+        readonly List<Command> sustained = new List<Command>();
+
+        void Sustain()
+        {
+            for (int k = sustained.Count - 1; k >= 0; k--)
+            {
+                var c = sustained[k];
+                int dt = W.Tick - c.Tick;
+                if (dt >= c.Hours * 60 || Ended) { sustained.RemoveAt(k); continue; }
+                if (dt > 0 && dt % SustainEvery == 0 && CompOk(c.Comp))
+                {
+                    int bp = W.BloodPool(c.Comp), tp = W.TissuePool(c.Comp); int mag = Math.Max(1, c.Value);
+                    W.DivineIn(bp, S.O2, W.PoolVol[bp] * 30 * mag); W.DivineIn(tp, S.O2, W.PoolVol[tp] * 30 * mag);
+                }
+            }
+        }
+
         void ApplyPending()
         {
+            if (sustained.Count > 0) Sustain();
             for (int k = 0; k < pending.Count; k++)
             {
                 var c = pending[k];
@@ -379,6 +438,7 @@ namespace Cell.Sim.Game
                 else
                 {
                     c.Status = CmdStatus.Done; PowerMilli -= p.Cost * 1000; Stats.PowerSpentMilli += p.Cost * 1000;
+                    if (c.Hours > 0) sustained.Add(c);
                     if (c.Power != Power.Release) { Stats.Miracles++; Stats.ByPower[(int)c.Power]++; Stats.LastMiracleTick = W.Tick; }
                 }
                 History.Add(c);
@@ -391,7 +451,7 @@ namespace Cell.Sim.Game
         /// <summary>One tick: commands, then the simulation tick, then possession, power, challenges, alerts and the end check.</summary>
         public void Step()
         {
-            if (Ended) return;
+            if (Ended || WaitingForDecision) return;
             ApplyPending();
             W.PossessResult = World.PossessNone;
             Sim.StepTick();
@@ -402,7 +462,7 @@ namespace Cell.Sim.Game
         public int RunUntil(int tick, bool stopOnPause)
         {
             int n = 0;
-            while (W.Tick < tick && !Ended)
+            while (W.Tick < tick && !Ended && !WaitingForDecision)
             {
                 int before = NewAlerts.Count;
                 Step(); n++;
@@ -455,6 +515,106 @@ namespace Cell.Sim.Game
                 Ended = true;
                 Raise(AlertLevel.Critical, "death", "The organism has died: " + w.DeathCause, true, 0);
             }
+            if (Detector != null && !Ended && PendingDecision == null && Detector.Due(w.Tick, Plan)) Detect();
+        }
+
+        // ------------------------------------------------------------------ K2: detection and decisions
+
+        void Detect()
+        {
+            int tick = W.Tick;
+            var f = Detector.Check(tick, PinchIndicators.ReadAll(W), Plan);
+            if (f == null) return;
+            var e = PinchCatalogue.Find(f.Value.PinchId);
+            if (e == null) return;
+            var d = BuildDecision(f.Value, e);
+            Detector.Mark(f.Value, tick);
+            PendingDecision = d; DecisionsRaised++;
+            Raise(f.Value.EtaTicks < Budget.TicksPerDay ? AlertLevel.Critical : AlertLevel.Warning, "decision" + d.Number, d.Region + ": " + d.Message, true, 0);
+            LastDecisionSave = SaveCore(false);
+            DecisionRaised?.Invoke(d);
+        }
+
+        /// <summary>Options from the catalogue: one to three that the laboratory found beneficial (or partly), zero to two
+        /// plausible ones that were not, never more than three; chosen and ordered by the presentation generator (never the
+        /// world's). Do Nothing is always last.</summary>
+        Decision BuildDecision(Detector.Finding f, PinchCatalogue.Entry e)
+        {
+            var good = new List<DecisionOption>(); var bad = new List<DecisionOption>();
+            foreach (var m in e.Miracles)
+            {
+                var def = MiracleBook.Find(m.Id);
+                var cmd = def.Build(W); cmd.FromDecision = true;
+                var p = Resolve(cmd, false);
+                if (!p.Valid && p.Reason != "not enough power") continue;   // no target now (no damage, no pathogens): not offered
+                if (p.Cost * 1000 > Cfg.MaxPowerMilli) continue;                // never affordable: not offered
+                var o = new DecisionOption { MiracleId = def.Id, Name = def.Name, Effect = def.Effect, Cost = p.Cost, Comp = cmd.Comp, Command = cmd };
+                (m.Helps ? good : bad).Add(o);
+            }
+            int nGood = good.Count == 0 ? 0 : 1 + present2.NextInt(Math.Min(3, good.Count));
+            int maxBad = Math.Min(Math.Min(2, bad.Count), 3 - nGood);
+            int nBad = maxBad <= 0 ? 0 : present2.NextInt(maxBad + 1);
+            if (nGood == 0 && bad.Count > 0 && nBad == 0) nBad = 1;
+            var opts = new List<DecisionOption>();
+            Pick(good, nGood, opts); Pick(bad, nBad, opts);
+            for (int k = opts.Count - 1; k > 0; k--) { int j = present2.NextInt(k + 1); var t = opts[k]; opts[k] = opts[j]; opts[j] = t; }
+            opts.Add(new DecisionOption { MiracleId = null, Name = "Do Nothing", Effect = "Let the creatures manage on their own.", Cost = 0, Comp = -1, Command = null });
+            int comp = e.Comp;
+            if (e.RegionIsMostInfected) comp = MiracleBook.Find("purge").Build(W).Comp;
+            return new Decision
+            {
+                Number = DecisionsRaised + 1, Tick = W.Tick, PinchId = e.Id, Comp = comp, Region = CompName(comp), MessageKey = e.MessageKey, Message = e.Message,
+                Value = f.Value, EtaTicks = f.EtaTicks, Options = opts.ToArray(),
+            };
+        }
+
+        void Pick(List<DecisionOption> from, int n, List<DecisionOption> to)
+        {
+            for (int k = 0; k < n && from.Count > 0; k++) { int j = present2.NextInt(from.Count); to.Add(from[j]); from.RemoveAt(j); }
+        }
+
+        /// <summary>What option i would do now (validity, cost, effect). Do Nothing is always valid and free.</summary>
+        public Preview OptionPreview(int i)
+        {
+            var d = PendingDecision;
+            if (d == null || i < 0 || i >= d.Options.Length) return Bad("no such option");
+            var o = d.Options[i];
+            if (o.DoNothing) return new Preview { Valid = true, Cost = 0, Reason = "", Effect = o.Effect };
+            return Resolve(o.Command, false);
+        }
+
+        /// <summary>True when option i of the pending decision can be chosen now (the meter covers its cost).</summary>
+        public bool CanAfford(int i) => OptionPreview(i).Valid;
+
+        /// <summary>Answers the pending decision. A miracle goes through the command path (applied at the start of the next
+        /// tick, recorded, costed, booked to Iface.Divine); Do Nothing changes nothing. An invalid index or an unaffordable option
+        /// costs nothing and leaves the decision pending (returns false).</summary>
+        public bool Decide(int optionIndex)
+        {
+            var d = PendingDecision;
+            if (d == null || Ended || optionIndex < 0 || optionIndex >= d.Options.Length) return false;
+            var o = d.Options[optionIndex];
+            int cost = 0;
+            if (!o.DoNothing)
+            {
+                var p = Resolve(o.Command, false);
+                if (!p.Valid) return false;
+                var c = o.Command.Clone(); c.FromDecision = true; c.Tick = -1;
+                Submit(c); cost = p.Cost;
+            }
+            Decisions.Add(new DecisionRecord { Number = d.Number, Tick = d.Tick, Option = optionIndex, Cost = cost, PinchId = d.PinchId, MiracleId = o.MiracleId });
+            PendingDecision = null;
+            return true;
+        }
+
+        /// <summary>O8: a new session at the moment the latest decision was raised, with that decision pending again exactly as
+        /// it was (same options, same order). Null before the first decision. This session is not changed.</summary>
+        public GameSession ReturnToLastDecision()
+        {
+            if (LastDecisionSave == null) return null;
+            var g = Load(LastDecisionSave);
+            g.LastDecisionSave = LastDecisionSave;
+            return g;
         }
 
         // ------------------------------------------------------------------ measurement and alerts
@@ -662,15 +822,23 @@ namespace Cell.Sim.Game
 
         // ------------------------------------------------------------------ save, load, replay
 
-        const int SaveMagic1 = 0x43474D31, SaveMagic = 0x43474D32; // "CGM1" (before K1), "CGM2" (+ challenge schedule)
+        const int SaveMagic1 = 0x43474D31, SaveMagic2 = 0x43474D32, SaveMagic = 0x43474D33; // "CGM1" (before K1), "CGM2" (+ challenge schedule), "CGM3" (K2: decisions, detector, uids)
 
-        public byte[] Save()
+        /// <summary>The game save (CGM3): config, world checkpoint, meter, statistics, alerts, history, and (K2) the detector,
+        /// the presentation generator, the pending decision, the decision log, sustained miracles, queued commands, the creature
+        /// uids (outside the world hash) and the last-decision snapshot.</summary>
+        public byte[] Save() => SaveCore(true);
+
+        byte[] SaveCore(bool withSnapshot)
         {
             using (var ms = new MemoryStream())
             using (var b = new BinaryWriter(ms))
             {
                 b.Write(SaveMagic);
                 Cfg.Write(b); b.Write((byte)Cfg.Schedule);
+                b.Write(Cfg.Checkpoints); b.Write(Cfg.PresentationSeed); Cfg.Detect.Write(b);
+                // K2: the plan itself (a laboratory branch's or a test's plan survives save and load)
+                b.Write(Plan.Count); foreach (var c in Plan) { b.Write((byte)c.Kind); b.Write(c.Severity); b.Write(c.Start); b.Write(c.End); b.Write(c.Warn); b.Write(c.Level); }
                 var ck = Checkpoint.Save(W); b.Write(ck.Length); b.Write(ck);
                 b.Write(PowerMilli); b.Write(PossessedBorn); b.Write(Ended);
                 Stats.Write(b);
@@ -678,9 +846,21 @@ namespace Cell.Sim.Game
                 b.Write(liveDayAgo); b.Write(nextChallenge); b.Write(waterRefIdx); b.Write(waterScore); foreach (var x in waterRing) b.Write(x);
                 b.Write(cooldown.Count); foreach (var kv in cooldown) { b.Write(kv.Key); b.Write(kv.Value); }
                 b.Write(History.Count);
-                foreach (var c in History) WriteCmd(b, c);
+                foreach (var c in History) WriteCmd(b, c, true);
                 b.Write(Log.Count);
                 foreach (var a in Log) { b.Write(a.Tick); b.Write((byte)a.Level); b.Write(a.Key); b.Write(a.Text); b.Write(a.Pause); }
+                // K2
+                b.Write(Detector != null); Detector?.Write(b);
+                b.Write(present2.S0); b.Write(present2.S1); b.Write(present2.S2); b.Write(present2.S3);
+                b.Write(PendingDecision != null); PendingDecision?.Write(b);
+                b.Write(DecisionsRaised);
+                b.Write(Decisions.Count); foreach (var r in Decisions) r.Write(b);
+                b.Write(sustained.Count); foreach (var c in sustained) WriteCmd(b, c, true);
+                b.Write(pending.Count); foreach (var c in pending) WriteCmd(b, c, true);
+                var ids = W.Obs != null ? ObserverIds.Of(W.Obs) : W.ObsRestore;
+                b.Write(ids != null); ids?.Write(b);
+                var snap = withSnapshot ? LastDecisionSave : null;
+                b.Write(snap != null ? snap.Length : -1); if (snap != null) b.Write(snap);
                 b.Flush();
                 return ms.ToArray();
             }
@@ -692,11 +872,19 @@ namespace Cell.Sim.Game
             using (var b = new BinaryReader(ms))
             {
                 int magic = b.ReadInt32();
-                if (magic != SaveMagic && magic != SaveMagic1) throw new InvalidDataException("not a Cellular Life save");
+                if (magic != SaveMagic && magic != SaveMagic2 && magic != SaveMagic1) throw new InvalidDataException("not a Cellular Life save");
+                bool k2 = magic == SaveMagic;
                 var cfg = GameConfig.Read(b);
-                if (magic == SaveMagic) cfg.Schedule = (ChallengeSchedule)b.ReadByte();
+                if (magic != SaveMagic1) cfg.Schedule = (ChallengeSchedule)b.ReadByte();
+                List<Challenge> plan = null;
+                if (k2)
+                {
+                    cfg.Checkpoints = b.ReadBoolean(); cfg.PresentationSeed = b.ReadUInt64(); cfg.Detect = DetectorSettings.Read(b);
+                    int n = b.ReadInt32(); plan = new List<Challenge>(n);
+                    for (int k = 0; k < n; k++) plan.Add(new Challenge { Kind = (ChallengeKind)b.ReadByte(), Severity = b.ReadInt32(), Start = b.ReadInt32(), End = b.ReadInt32(), Warn = b.ReadInt32(), Level = b.ReadInt32() });
+                }
                 var w = Checkpoint.Load(Registry.Default, b.ReadBytes(b.ReadInt32()));
-                var g = new GameSession(cfg, w);
+                var g = plan != null ? new GameSession(cfg, w, plan) : new GameSession(cfg, w);
                 g.PowerMilli = b.ReadInt32(); g.PossessedBorn = b.ReadInt32(); g.Ended = b.ReadBoolean();
                 g.Stats.Read(b);
                 for (int k = 0; k < g.present.Length; k++) g.present[k] = b.ReadInt32();
@@ -704,36 +892,68 @@ namespace Cell.Sim.Game
                 g.liveDayAgo = b.ReadInt32(); g.nextChallenge = b.ReadInt32(); g.waterRefIdx = b.ReadInt32(); g.waterScore = b.ReadInt32();
                 for (int k = 0; k < g.waterRing.Length; k++) g.waterRing[k] = b.ReadInt64();
                 int nc = b.ReadInt32(); for (int k = 0; k < nc; k++) { string key = b.ReadString(); g.cooldown[key] = b.ReadInt32(); }
-                int nh = b.ReadInt32(); for (int k = 0; k < nh; k++) g.History.Add(ReadCmd(b));
+                int nh = b.ReadInt32(); for (int k = 0; k < nh; k++) g.History.Add(ReadCmd(b, k2));
                 int nl = b.ReadInt32();
                 for (int k = 0; k < nl; k++) g.Log.Add(new Alert { Tick = b.ReadInt32(), Level = (AlertLevel)b.ReadByte(), Key = b.ReadString(), Text = b.ReadString(), Pause = b.ReadBoolean() });
+                if (k2)
+                {
+                    g.Detector = b.ReadBoolean() ? Detector.Read(b) : null;
+                    g.present2 = new Rng { S0 = b.ReadUInt64(), S1 = b.ReadUInt64(), S2 = b.ReadUInt64(), S3 = b.ReadUInt64() };
+                    g.PendingDecision = b.ReadBoolean() ? Decision.Read(b) : null;
+                    g.DecisionsRaised = b.ReadInt32();
+                    int nd = b.ReadInt32(); for (int k = 0; k < nd; k++) g.Decisions.Add(DecisionRecord.Read(b));
+                    int ns = b.ReadInt32(); for (int k = 0; k < ns; k++) g.sustained.Add(ReadCmd(b, true));
+                    int np = b.ReadInt32(); for (int k = 0; k < np; k++) g.pending.Add(ReadCmd(b, true));
+                    if (b.ReadBoolean()) w.ObsRestore = ObserverIds.Read(b);
+                    int sn = b.ReadInt32(); if (sn >= 0) g.LastDecisionSave = b.ReadBytes(sn);
+                }
                 g.Measure();
                 return g;
             }
         }
 
-        static void WriteCmd(BinaryWriter b, Command c)
+        internal static void WriteCmd(BinaryWriter b, Command c, bool k2)
         {
             b.Write((byte)c.Power); b.Write(c.Comp); b.Write(c.Cell); b.Write(c.CellBorn); b.Write(c.Param); b.Write(c.Value); b.Write(c.Tick);
             b.Write(c.Cost); b.Write((byte)c.Status); b.Write(c.Result ?? "");
+            if (k2) { b.Write(c.Hours); b.Write(c.FromDecision); }
         }
-        static Command ReadCmd(BinaryReader b) => new Command
+        internal static Command ReadCmd(BinaryReader b, bool k2)
         {
-            Power = (Power)b.ReadByte(), Comp = b.ReadInt32(), Cell = b.ReadInt32(), CellBorn = b.ReadInt32(), Param = b.ReadInt32(), Value = b.ReadInt32(), Tick = b.ReadInt32(),
-            Cost = b.ReadInt32(), Status = (CmdStatus)b.ReadByte(), Result = b.ReadString(),
-        };
+            var c = new Command
+            {
+                Power = (Power)b.ReadByte(), Comp = b.ReadInt32(), Cell = b.ReadInt32(), CellBorn = b.ReadInt32(), Param = b.ReadInt32(), Value = b.ReadInt32(), Tick = b.ReadInt32(),
+                Cost = b.ReadInt32(), Status = (CmdStatus)b.ReadByte(), Result = b.ReadString(),
+            };
+            if (k2) { c.Hours = b.ReadInt32(); c.FromDecision = b.ReadBoolean(); }
+            return c;
+        }
 
         /// <summary>Rebuilds a run from its config and command history, up to the given tick: the deterministic replay.</summary>
-        public static GameSession Replay(GameConfig cfg, IList<Command> history, int untilTick)
+        public static GameSession Replay(GameConfig cfg, IList<Command> history, int untilTick) => Replay(cfg, history, untilTick, null);
+
+        /// <summary>K2: the replay of a checkpoint campaign: free commands at their ticks (as before) and each decision answered
+        /// as recorded (its miracle is re-created by Decide, so history entries from decisions are not resubmitted). Stops at a
+        /// decision with no recorded answer.</summary>
+        public static GameSession Replay(GameConfig cfg, IList<Command> history, int untilTick, IList<DecisionRecord> answers) => ReplayFrom(New(cfg), history, untilTick, answers);
+
+        /// <summary>K2: the same replay from a given fresh session (a new game, or a laboratory branch of a checkpoint).</summary>
+        public static GameSession ReplayFrom(GameSession g, IList<Command> history, int untilTick, IList<DecisionRecord> answers)
         {
-            var g = New(cfg);
-            foreach (var c in history)
+            int ai = 0, hi = 0;
+            var free = new List<Command>(); foreach (var c in history) if (!c.FromDecision) free.Add(c);
+            while (!g.Ended && g.W.Tick < untilTick)
             {
-                g.RunUntil(c.Tick, false);
-                if (g.Ended) break;
-                g.Submit(c.Clone());
+                if (g.WaitingForDecision)
+                {
+                    if (answers == null || ai >= answers.Count) break;
+                    var a = answers[ai++];
+                    if (a.Number != g.PendingDecision.Number || !g.Decide(a.Option)) break;
+                    continue;
+                }
+                while (hi < free.Count && free[hi].Tick <= g.W.Tick) g.Submit(free[hi++].Clone());
+                g.Step();
             }
-            g.RunUntil(untilTick, false);
             return g;
         }
     }
