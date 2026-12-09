@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Cell.Sim;
 using Cell.Sim.Game;
@@ -19,6 +20,8 @@ namespace Cell.Run
 
         /// <summary>Informed play: keep this much power in reserve unless the problem is urgent.</summary>
         public static int ReserveMilli = 30000;
+        /// <summary>K3: informed play casts a miracle dearer than this only when the problem is less than 6 hours from critical.</summary>
+        public static int ExpensiveCost = 60;
 
         public static int Choose(Strategy s, GameSession g, ref Rng rng)
         {
@@ -42,21 +45,54 @@ namespace Cell.Run
         static int Informed(GameSession g, Decision d)
         {
             if (RecoversAlone(g, d)) return d.NothingIndex;
-            // the option that saved the most endangered laboratory states (then the cheaper)
-            int best = -1, bestRank = 0;
+            // the option that did best in the campaign counterfactuals (lives, then neurons; K3 campaign_whatif in the
+            // catalogue), then saved the most endangered laboratory states (then the cheaper)
+            int best = -1; long bestRank = 0;
             var e = PinchCatalogue.Find(d.PinchId);
             for (int k = 0; k < d.NothingIndex; k++)
             {
                 var m = e.Miracles.FirstOrDefault(x => x.Id == d.Options[k].MiracleId);
                 if (!m.Helps || !g.CanAfford(k)) continue;
-                int rank = 1 + m.Survived * 1000 / Math.Max(1, m.Of) + (m.Class == "beneficial" ? 1000 : 0);
+                long rank = 1 + m.Survived * 1000 / Math.Max(1, m.Of) + (m.Class == "beneficial" ? 1000 : 0) + Evidence(d.PinchId, m.Id) * 10000L;
                 if (rank > bestRank || (rank == bestRank && d.Options[k].Cost < d.Options[best].Cost)) { best = k; bestRank = rank; }
             }
             if (best < 0) return d.NothingIndex;
+            // conserve power: a dear miracle (Energise, the strong doses) only when the problem is hours from critical
+            if (d.Options[best].Cost > ExpensiveCost && d.EtaTicks >= 6 * 60) return d.NothingIndex;
             bool urgent = d.EtaTicks < Budget.TicksPerDay || g.W.CountByType[Budget.TNeuron] <= g.Cfg.Detect.FewNeurons + 1;
             if (!urgent && g.PowerMilli - d.Options[best].Cost * 1000 < ReserveMilli) return d.NothingIndex;
             return best;
         }
+
+        /// <summary>K3: the campaign counterfactual evidence of the catalogue (pinch_points.json "campaign_whatif", written by
+        /// `cell-run game --bots --whatif --whatif-into`): per pinch point and miracle, permille of tried decisions on which it
+        /// saved a life that doing nothing lost, minus twice those it lost, plus a tenth of those on which it kept neurons that
+        /// doing nothing lost. 0 when the catalogue has no such section.</summary>
+        static int Evidence(string pinch, string miracle)
+        {
+            if (evidence == null)
+                lock (evLock)
+                    if (evidence == null)
+                    {
+                        var ev = new Dictionary<(string, string), int>();
+                        string path = Path.Combine("docs", "cellular", "pinch_points.json");
+                        if (File.Exists(path))
+                            foreach (var p in JsonNode.Parse(File.ReadAllText(path))["pinch_points"].AsArray())
+                            {
+                                var w = p["campaign_whatif"]; if (w == null) continue;
+                                foreach (var c in w["miracles"].AsArray())
+                                {
+                                    int tried = (int)c["tried"]; if (tried == 0) continue;
+                                    int score = ((int)c["saved"] - 2 * (int)c["lost"]) * 1000 / tried + ((int)c["kept_neurons"] - (int)c["lost_neurons"]) * 100 / tried;
+                                    ev[((string)p["id"], (string)c["miracle"])] = score;
+                                }
+                            }
+                        evidence = ev;
+                    }
+            return evidence.TryGetValue((pinch, miracle), out var v) ? v : 0;
+        }
+        static Dictionary<(string, string), int> evidence;
+        static readonly object evLock = new object();
 
         /// <summary>The catalogue's view of whether the body rides this out alone: below the deterioration onset of the
         /// laboratory (K1) for instant insults, problems with no option that saves (womb), and the slow drains while the brain
@@ -67,9 +103,17 @@ namespace Cell.Run
             switch (d.PinchId)
             {
                 // pinch_points.json: harm from 81k, death from 106k: below 95k the body fights it off (with some harm)
-                case "infection_child": case "infection_adult": return d.Value < 95000 && neurons > g.Cfg.Detect.FragileNeurons;
-                case "maternal_o2": case "maternal_fuel": case "dehydration_child": case "dehydration_adult": return true;
-                case "hunger_child": case "hunger_adult": case "malnutrition_child": return neurons > g.Cfg.Detect.FewNeurons + 1 && d.EtaTicks > 3 * Budget.TicksPerDay;
+                // K3: below the laboratory's harm onset (81k; was 95k, but in the K3 campaign a 92-94k infection killed bodies
+                // with 7 neurons: sepsis barely depends on the brain)
+                case "infection_child": case "infection_adult": return d.Value < 81000 && neurons > g.Cfg.Detect.FragileNeurons;
+                // K3: the womb's air at the campaign magnitude costs neurons for life, and the catalogue has a beneficial
+                // miracle for it; the womb's food has none (every miracle ineffective), so nothing is the informed answer
+                case "maternal_o2": return false;
+                case "maternal_fuel": case "dehydration_child": case "dehydration_adult": return true;
+                // K3: a child's hunger alarm never ended in harm in the campaign what-ifs (20 of 20), so a child with more than
+                // FewNeurons rides it out; an adult famine killed a 6-neuron body
+                case "hunger_child": case "malnutrition_child": return neurons > g.Cfg.Detect.FewNeurons && d.EtaTicks > 3 * Budget.TicksPerDay;
+                case "hunger_adult": return neurons > g.Cfg.Detect.FewNeurons + 1 && d.EtaTicks > 3 * Budget.TicksPerDay;
                 default: return false;
             }
         }
@@ -83,15 +127,165 @@ namespace Cell.Run
             public int Seed; public Strategy Strat;
             public bool Died; public int DeathTick = -1; public string Cause = "", Kind = "";
             public int Decisions, Miracles, PowerSpent, PowerEnd, NeuronsEnd, EndTick; public double Wall;
+            /// <summary>Womb: lowest fetal arterial O2 and glucose from day 4 to birth, neurons a day after birth (-1: not reached).</summary>
+            public long WombMinO2 = long.MaxValue, WombMinGlc = long.MaxValue; public int NeuronsBorn = -1;
             public readonly List<(Decision d, DecisionRecord r, int neurons, long stress, int power)> Log = new List<(Decision, DecisionRecord, int, long, int)>();
             public readonly List<Sample> Samples = new List<Sample>();
             public List<Challenge> Plan;
+            /// <summary>K3 --whatif: the world at each decision (checkpoint bytes), for counterfactual branches.</summary>
+            public readonly List<(Decision d, byte[] world)> At = new List<(Decision, byte[])>();
+        }
+
+        /// <summary>K3 `--whatif`: keep the world at every decision for the counterfactual branches.</summary>
+        public static bool KeepWorlds;
+        /// <summary>K3 `--whatif-days`: how long each counterfactual branch runs after the decision (days; 0 = to the run end).</summary>
+        public static int WhatIfDays = 5;
+
+        /// <summary>One counterfactual: the world at a decision continued with one option (cast as the decision would) and no
+        /// later miracles, on the same plan, for WhatIfDays. A Guardian session without checkpoints, so the command is applied
+        /// directly with unlimited power (cost is not the question here).</summary>
+        static (bool died, int deathTick, int neurons, long stress, string cause) Branch(Run r, int seed, byte[] world, string miracle, int endTick)
+        {
+            var cfg = new GameConfig { Mode = GameMode.Guardian, Seed = (ulong)seed, Schedule = ChallengeSchedule.Gameplay, MaxPowerMilli = 1000000000, StartPowerMilli = 1000000000, RechargeMilliPerDay = 0 };
+            var g = GameSession.Branch(cfg, Checkpoint.Load(Registry.Default, world), r.Plan);
+            long s0 = PinchIndicators.StressDeaths(g.W);
+            if (miracle != null) g.Submit(MiracleBook.Find(miracle).Build(g.W));
+            // womb harm shows at birth (neurons die weeks after the stress): womb branches run to two days after birth
+            int end = WhatIfDays > 0 ? Math.Min(endTick, Math.Max(g.W.Tick + WhatIfDays * Budget.TicksPerDay, g.W.Tick < GameTime.BirthTick ? GameTime.BirthTick + 2 * Budget.TicksPerDay : 0)) : endTick;
+            while (!g.Ended && g.W.Tick < end) g.Step();
+            return (g.W.OrganismDead, g.W.OrganismDead ? g.W.DeathTick : -1, g.W.CountByType[Budget.TNeuron], PinchIndicators.StressDeaths(g.W) - s0, g.W.DeathCause ?? "");
+        }
+
+        static List<string> WhatIf(List<Run> never, int endTick, int threads)
+        {
+            var jobs = new List<(Run r, int k, int i)>();
+            // every catalogue miracle of the pinch point (not only those offered), and nothing (index 0)
+            string[] Ids(Decision d) => new string[] { null }.Concat(PinchCatalogue.Find(d.PinchId).Miracles.Select(m => m.Id)).ToArray();
+            foreach (var r in never) for (int k = 0; k < r.At.Count; k++) for (int i = 0; i < Ids(r.At[k].d).Length; i++) jobs.Add((r, k, i));
+            var res = new Dictionary<(int, int, int), (bool died, int deathTick, int neurons, long stress, string cause)>();
+            Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = threads }, j =>
+            {
+                var x = Branch(j.r, j.r.Seed, j.r.At[j.k].world, Ids(j.r.At[j.k].d)[j.i], endTick);
+                lock (res) res[(j.r.Seed, j.k, j.i)] = x;
+            });
+            // per pinch point and miracle, against doing nothing on the same decision
+            var agg = new SortedDictionary<string, SortedDictionary<string, int[]>>(StringComparer.Ordinal);   // tried, saved, lost, kept, lostN
+            foreach (var r in never)
+                for (int k = 0; k < r.At.Count; k++)
+                {
+                    var d = r.At[k].d; var ids = Ids(d); var none = res[(r.Seed, k, 0)];
+                    if (!agg.TryGetValue(d.PinchId, out var pm)) agg[d.PinchId] = pm = new SortedDictionary<string, int[]>(StringComparer.Ordinal);
+                    for (int i = 1; i < ids.Length; i++)
+                    {
+                        var x = res[(r.Seed, k, i)];
+                        if (!pm.TryGetValue(ids[i], out var a)) pm[ids[i]] = a = new int[5];
+                        a[0]++;
+                        if (none.died && !x.died) a[1]++; else if (!none.died && x.died) a[2]++;
+                        else if (!x.died && x.neurons > none.neurons) a[3]++; else if (!x.died && x.neurons < none.neurons) a[4]++;
+                    }
+                }
+            WhatIfAgg = agg;
+            var l = new List<string> { "", $"what-if at each never-intervene decision (each option cast, then no help, {(WhatIfDays > 0 ? WhatIfDays + " days" : "to the run end")}): died (age) or neurons / extra stress deaths" };
+            foreach (var r in never)
+                for (int k = 0; k < r.At.Count; k++)
+                {
+                    var d = r.At[k].d;
+                    l.Add($"  seed {r.Seed,2} #{d.Number,-2} {GameSession.TickText(d.Tick),-18} {d.PinchId,-19} value {d.Value,-8} n {r.Log[k].neurons,2} | " + string.Join(" | ", Ids(d).Select((id, i) =>
+                    {
+                        var x = res[(r.Seed, k, i)];
+                        return $"{id ?? "nothing"}{(id != null && d.Options.Any(o => o.MiracleId == id) ? "*" : "")}: " + (x.died ? "DIED " + GameSession.TickText(x.deathTick) : $"n{x.neurons} s{x.stress}");
+                    })));
+                }
+            l.Add(""); l.Add("what-if summary per pinch point (tried, saved a life nothing lost, lost a life nothing kept, kept neurons, lost neurons):");
+            foreach (var kv in agg) l.Add($"  {kv.Key,-19} " + string.Join(" | ", kv.Value.Select(m => $"{m.Key} {m.Value[0]}/{m.Value[1]}/{m.Value[2]}/{m.Value[3]}/{m.Value[4]}")));
+            return l;
+        }
+
+        public static SortedDictionary<string, SortedDictionary<string, int[]>> WhatIfAgg;
+
+        /// <summary>Writes the what-if summary into the catalogue (each pinch point's "campaign_whatif"), replacing an old one.</summary>
+        static void MergeWhatIf(string path, string note)
+        {
+            var root = JsonNode.Parse(File.ReadAllText(path));
+            foreach (var p in root["pinch_points"].AsArray())
+            {
+                string id = (string)p["id"];
+                if (!WhatIfAgg.TryGetValue(id, out var pm)) continue;
+                var arr = new JsonArray();
+                foreach (var m in pm) arr.Add(new JsonObject { ["miracle"] = m.Key, ["tried"] = m.Value[0], ["saved"] = m.Value[1], ["lost"] = m.Value[2], ["kept_neurons"] = m.Value[3], ["lost_neurons"] = m.Value[4] });
+                p.AsObject().Remove("campaign_whatif");
+                p.AsObject().Add("campaign_whatif", new JsonObject { ["method"] = note, ["miracles"] = arr });
+            }
+            File.WriteAllText(path, root.ToJsonString(new System.Text.Json.JsonSerializerOptions { WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping }));
+        }
+
+        /// <summary>K3 tuning aid (`--tweak`): changes to the Gameplay plan before the life starts, e.g.
+        /// "MaternalHypoxia=850/36h;MaternalShortage=100/8d;Infection#3=100000". Kind[#n] picks the n-th (from 1) challenge of that
+        /// kind before age 27; value is Level, optionally "/Nh" or "/Nd" for the duration. Empty: the plan as the kernel has it.</summary>
+        public static string Tweak = "";
+
+        static GameSession NewSession(GameConfig cfg)
+        {
+            if (string.IsNullOrEmpty(Tweak)) return GameSession.New(cfg);
+            var plan = ChallengeDirector.Plan(cfg);
+            foreach (var item in Tweak.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = item.Split('='); var kn = kv[0].Split('#');
+                var kind = (ChallengeKind)Enum.Parse(typeof(ChallengeKind), kn[0], true); int nth = kn.Length > 1 ? int.Parse(kn[1]) : 0;
+                var vd = kv[1].Split('/');
+                int seen = 0;
+                foreach (var c in plan)
+                {
+                    if (c.Kind != kind || c.Start >= GameTime.BirthTick + GameplaySchedule.RandomFromYears * GameTime.TicksPerYear) continue;
+                    seen++;
+                    if (nth != 0 && seen != nth) continue;
+                    if (vd[0].Length > 0) c.Level = int.Parse(vd[0]);
+                    if (vd.Length > 1)
+                    {
+                        int n = int.Parse(vd[1].Substring(0, vd[1].Length - 1));
+                        c.End = c.Start + n * (vd[1].EndsWith("d") ? Budget.TicksPerDay : 60);
+                    }
+                }
+            }
+            // as GameSession.New, with the changed plan
+            var reg = Registry.Default;
+            var w = new Cell.Sim.Fixtures.LifeFixture().Build(cfg.Seed, reg);
+            w.WearOddsTicks = cfg.WearOddsTicks;
+            var evo = new EvoConfig { Mode = cfg.SomaticPermille > 0 ? EvoMode.M2 : EvoMode.M1, MutPermille = cfg.SomaticPermille, MutStep = 100, Seed = cfg.Seed };
+            if (cfg.SomaticPermille > 0)
+            {
+                evo.MutableGenes.Add(Gene.CrowdSense);
+                for (int t = 1; t < reg.TypeById.Length; t++) { var td = reg.TypeById[t]; if (td != null && td.B.Family != "Embryo") evo.MutableTypes.Add(t); }
+            }
+            w.EnableEvo(evo);
+            return GameSession.Branch(cfg, w, plan);
+        }
+
+        /// <summary>K3 tuning aid (`--detect`): "Field=value,Field=value" on DetectorSettings.</summary>
+        public static string DetectTweak = "";
+        /// <summary>K3 tuning aid (`--magnitude`): "miracle=magnitude[/hours],..." on MiracleBook (process-wide).</summary>
+        public static void ApplyMagnitudes(string spec)
+        {
+            foreach (var item in spec.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = item.Split('='); var m = MiracleBook.Find(kv[0]); var vh = kv[1].Split('/');
+                m.Magnitude = int.Parse(vh[0]); if (vh.Length > 1) m.Hours = int.Parse(vh[1]);
+            }
+        }
+        static void ApplyDetect(DetectorSettings d)
+        {
+            foreach (var item in DetectTweak.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var kv = item.Split('='); var f = typeof(DetectorSettings).GetField(kv[0]);
+                f.SetValue(d, f.FieldType == typeof(bool) ? (object)bool.Parse(kv[1]) : int.Parse(kv[1]));
+            }
         }
 
         public static Run Play(GameConfig cfg, Strategy s, int endTick, string outDir)
         {
             var sw = Stopwatch.StartNew();
-            var g = GameSession.New(cfg);
+            ApplyDetect(cfg.Detect);
+            var g = NewSession(cfg);
             var rng = Rng.Create(cfg.Seed * 7919 + 17);
             var r = new Run { Seed = (int)cfg.Seed, Strat = s, Plan = g.Plan };
             while (!g.Ended && g.W.Tick < endTick)
@@ -100,6 +294,7 @@ namespace Cell.Run
                 {
                     var d = g.PendingDecision;
                     int pw = g.PowerMilli;
+                    if (KeepWorlds && s == Strategy.Never) r.At.Add((d, Checkpoint.Save(g.W)));
                     int i = Choose(s, g, ref rng);
                     if (!g.Decide(i)) g.Decide(d.NothingIndex);
                     var rec = g.Decisions[g.Decisions.Count - 1];
@@ -107,6 +302,11 @@ namespace Cell.Run
                     continue;
                 }
                 g.Step();
+                if (g.W.Tick % 30 == 0 && g.W.Tick >= 4 * Budget.TicksPerDay && g.W.Tick < GameTime.BirthTick)
+                {
+                    r.WombMinO2 = Math.Min(r.WombMinO2, PinchIndicators.Read(g.W, Indicator.ArtO2)); r.WombMinGlc = Math.Min(r.WombMinGlc, PinchIndicators.Read(g.W, Indicator.ArtGlucose));
+                }
+                if (g.W.Tick == GameTime.BirthTick + Budget.TicksPerDay) r.NeuronsBorn = g.W.CountByType[Budget.TNeuron];
                 if (g.W.Tick % 60 == 0) r.Samples.Add(new Sample { Tick = g.W.Tick, Neurons = g.W.CountByType[Budget.TNeuron], StressDeaths = PinchIndicators.StressDeaths(g.W) });
             }
             r.Died = g.W.OrganismDead; r.DeathTick = r.Died ? g.W.DeathTick : -1; r.Cause = g.W.DeathCause ?? ""; r.Kind = g.DeathKind();
@@ -139,6 +339,9 @@ namespace Cell.Run
             string outDir = Program.Opt(o, "out", Path.Combine("out", "cell", "game", "bots"));
             int recharge = Program.OptI(o, "recharge", GameConfig.CampaignRechargeMilliPerDay);
             if (o.ContainsKey("reserve")) ReserveMilli = Program.OptI(o, "reserve", ReserveMilli);
+            Tweak = Program.Opt(o, "tweak", ""); DetectTweak = Program.Opt(o, "detect", "");
+            ApplyMagnitudes(Program.Opt(o, "magnitude", ""));
+            KeepWorlds = o.ContainsKey("whatif"); WhatIfDays = Program.OptI(o, "whatif-days", WhatIfDays);
             var jobs = new List<(int seed, Strategy s)>();
             foreach (var s in strats) foreach (var seed in seeds) jobs.Add((seed, s));
             var runs = new Dictionary<(int, Strategy), Run>();
@@ -148,9 +351,9 @@ namespace Cell.Run
                 var cfg = GameConfig.Campaign((ulong)j.seed); cfg.RechargeMilliPerDay = recharge;
                 var r = Play(cfg, j.s, endTick, Path.Combine(outDir, j.s.ToString().ToLowerInvariant() + "-s" + j.seed));
                 lock (runs) runs[(j.seed, j.s)] = r;
-                Console.WriteLine($"  {j.s,-11} seed {j.seed}: {(r.Died ? "died " + Age(r.DeathTick) + " (" + r.Cause + ")" : "alive at " + Age(r.EndTick))}, decisions {r.Decisions}, miracles {r.Miracles}, power spent {r.PowerSpent}, neurons {r.NeuronsEnd} ({r.Wall:F0} s)");
+                Console.WriteLine($"  {j.s,-11} seed {j.seed}: {(r.Died ? "died " + Age(r.DeathTick) + " (" + r.Cause + ")" : "alive at " + Age(r.EndTick))}, decisions {r.Decisions}, miracles {r.Miracles}, power spent {r.PowerSpent}, neurons {r.NeuronsEnd} (born {r.NeuronsBorn}), womb min O2 {r.WombMinO2} glucose {r.WombMinGlc}, womb decisions {r.Log.Count(x => x.d.Tick < GameTime.BirthTick)} ({r.Wall:F0} s)");
             });
-            var lines = new List<string> { $"cell-run game --bots: seeds {string.Join(",", seeds)}, {endTick / Budget.TicksPerDay} days, recharge {recharge} milli/day, reserve {ReserveMilli / 1000}; {sw.Elapsed.TotalSeconds:F0} s", "" };
+            var lines = new List<string> { $"cell-run game --bots: seeds {string.Join(",", seeds)}, {endTick / Budget.TicksPerDay} days, recharge {recharge} milli/day, reserve {ReserveMilli / 1000}{(Tweak.Length > 0 ? ", tweak " + Tweak : "")}{(DetectTweak.Length > 0 ? ", detect " + DetectTweak : "")}{(o.ContainsKey("magnitude") ? ", magnitude " + o["magnitude"] : "")}; {sw.Elapsed.TotalSeconds:F0} s", "" };
             lines.Add($"{"strategy",-12} {"alive",-6} {"ages at death",-34} {"decisions",-10} {"miracles",-9} {"power spent",-12} {"neurons at end",-16} decisions before age 25");
             foreach (var s in strats)
             {
@@ -162,6 +365,12 @@ namespace Cell.Run
             lines.Add("per seed (survival or age at death):");
             foreach (var seed in seeds) lines.Add($"  seed {seed}: " + string.Join("  ", strats.Select(s => { var r = runs[(seed, s)]; return $"{s} {(r.Died ? "died " + Age(r.DeathTick) : "alive")}"; })));
             if (strats.Contains(Strategy.Never)) lines.AddRange(Accuracy(seeds.Select(x => runs[(x, Strategy.Never)]).ToList()));
+            if (KeepWorlds && strats.Contains(Strategy.Never))
+            {
+                lines.AddRange(WhatIf(seeds.Select(x => runs[(x, Strategy.Never)]).ToList(), endTick, threads));
+                string into = Program.Opt(o, "whatif-into", "");
+                if (into.Length > 0) MergeWhatIf(into, $"K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds {string.Join(",", seeds)} played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run {WhatIfDays} days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end");
+            }
             Directory.CreateDirectory(outDir);
             File.WriteAllLines(Path.Combine(outDir, "summary.txt"), lines);
             foreach (var l in lines) Console.WriteLine(l);
