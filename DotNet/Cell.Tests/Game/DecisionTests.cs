@@ -126,6 +126,27 @@ namespace Cell.Tests.Game
         }
 
         [Test]
+        public void LastDecisionCommandAndPlaceNameForTheViewer()
+        {
+            var g = Branch(Cfg());
+            ToDecision(g, ckTick + Day);
+            var d = g.PendingDecision;
+            Assert.That(d.Place, Is.EqualTo("the womb"), "a womb problem speaks from the womb");
+            Assert.That(Decision.PlaceOf(Budget.CHeart), Is.EqualTo("the heart"));
+            Assert.That(Decision.PlaceOf(Budget.CGut), Is.EqualTo("the gut lining"));
+            Assert.That(Decision.PlaceOf(999), Is.EqualTo("the body"));
+            Assert.That(g.LastDecisionCommand, Is.Null, "nothing decided yet");
+            Assert.That(g.Decide(0), Is.True);
+            var sent = g.LastDecisionCommand;
+            Assert.That(sent, Is.Not.Null); Assert.That(sent.FromDecision, Is.True);
+            Assert.That(sent.Power, Is.EqualTo(d.Options[0].Command.Power)); Assert.That(sent.Comp, Is.EqualTo(d.Options[0].Comp));
+            g.Step();
+            Assert.That(g.History.Last(), Is.SameAs(sent), "the submitted command is the one applied and recorded");
+            ToDecision(g, ckTick + 3 * Day);
+            if (g.WaitingForDecision) { Assert.That(g.Decide(g.PendingDecision.NothingIndex), Is.True); Assert.That(g.LastDecisionCommand, Is.Null, "Do Nothing submits nothing"); }
+        }
+
+        [Test]
         public void FreeCommandsAreRefusedInTheCampaignButNotInSandbox()
         {
             var g = Branch(Cfg());

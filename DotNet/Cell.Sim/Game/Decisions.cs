@@ -50,6 +50,34 @@ namespace Cell.Sim.Game
         public long Value; public int EtaTicks;
         public DecisionOption[] Options;
         public int NothingIndex => Options.Length - 1;
+        /// <summary>K3: a short player-facing name of the organ that speaks, in plain English ("the heart", "the gut lining",
+        /// "the womb"); derived from Comp (not saved separately).</summary>
+        public string Place => PlaceOf(Comp);
+
+        /// <summary>K3: the player-facing name of a compartment ("the lungs"); "the body" for an unknown id.</summary>
+        public static string PlaceOf(int comp)
+        {
+            switch (comp)
+            {
+                case Budget.CArterial: return "the arteries";
+                case Budget.CVenous: return "the veins";
+                case Budget.CLung: return "the lungs";
+                case Budget.CBrain: return "the brain";
+                case Budget.CHeart: return "the heart";
+                case Budget.CGut: return "the gut lining";
+                case Budget.CLiver: return "the liver";
+                case Budget.CKidney: return "the kidneys";
+                case Budget.CMuscle: return "the muscles";
+                case Budget.CFat: return "the fat stores";
+                case Budget.CSkin: return "the skin";
+                case Budget.CMarrow: return "the marrow";
+                case Budget.CPancreas: return "the pancreas";
+                case Budget.CLymph: return "the lymph nodes";
+                case Budget.CEmbryoOuter: return "the womb";
+                case Budget.CEmbryoInner: case Budget.CEmbryoEctoderm: case Budget.CEmbryoMesoderm: case Budget.CEmbryoEndoderm: return "the embryo";
+                default: return "the body";
+            }
+        }
 
         internal void Write(BinaryWriter b)
         {

@@ -595,17 +595,24 @@ namespace Cell.Sim.Game
             if (d == null || Ended || optionIndex < 0 || optionIndex >= d.Options.Length) return false;
             var o = d.Options[optionIndex];
             int cost = 0;
+            Command sent = null;
             if (!o.DoNothing)
             {
                 var p = Resolve(o.Command, false);
                 if (!p.Valid) return false;
                 var c = o.Command.Clone(); c.FromDecision = true; c.Tick = -1;
-                Submit(c); cost = p.Cost;
+                Submit(c); cost = p.Cost; sent = c;
             }
+            LastDecisionCommand = sent;
             Decisions.Add(new DecisionRecord { Number = d.Number, Tick = d.Tick, Option = optionIndex, Cost = cost, PinchId = d.PinchId, MiracleId = o.MiracleId });
             PendingDecision = null;
             return true;
         }
+
+        /// <summary>K3: the command that the last successful Decide submitted (the same object that goes into History, so its
+        /// Tick, Status and Result fill in when it is applied at the next tick); null after Do Nothing, before any decision and
+        /// after Load (not saved).</summary>
+        public Command LastDecisionCommand { get; private set; }
 
         /// <summary>O8: a new session at the moment the latest decision was raised, with that decision pending again exactly as
         /// it was (same options, same order). Null before the first decision. This session is not changed.</summary>
