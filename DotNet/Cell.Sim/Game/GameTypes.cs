@@ -8,6 +8,10 @@ namespace Cell.Sim.Game
     /// <summary>Player commands (G2). Possess takes a creature; Order gives it one action; Release lets it go.</summary>
     public enum Power : byte { Nourish = 0, Hydrate = 1, Oxygenate = 2, Heal = 3, Cleanse = 4, Energise = 5, Inspire = 6, Smite = 7, Bless = 8, Possess = 9, Order = 10, Release = 11 }
 
+    /// <summary>Which challenge plan a game uses: Classic is G4 (MVP.md: first challenge at age 3, random); Gameplay is the K1
+    /// schedule (GAMEPLAY.md section 6: womb, birth and about ten problems to young adulthood, then G4's random challenges).</summary>
+    public enum ChallengeSchedule : byte { Classic = 0, Gameplay = 1 }
+
     public enum CmdStatus : byte { Pending = 0, Done = 1, Rejected = 2 }
 
     /// <summary>One player command. The session sets Tick (applied before that tick's step), Cost, Status and Result.</summary>
@@ -60,6 +64,8 @@ namespace Cell.Sim.Game
         public int SomaticPermille = GameTime.CampaignSomaticPermille;
         /// <summary>Challenges on (Guardian and Sandbox) or off.</summary>
         public bool Challenges = true;
+        /// <summary>K1: the challenge plan (saved after the other fields in a CGM2 save; a CGM1 save is Classic).</summary>
+        public ChallengeSchedule Schedule = ChallengeSchedule.Classic;
         public int MaxPowerMilli = 100000, StartPowerMilli = 100000;
         /// <summary>Power regained per simulated day (milli-power). 10 days are one campaign year.</summary>
         public int RechargeMilliPerDay = 5000;

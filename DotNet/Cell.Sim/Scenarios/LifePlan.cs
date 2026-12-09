@@ -12,12 +12,18 @@ namespace Cell.Sim.Scenarios
         /// <summary>S08 maternal supply from implantation until birth, then birth (the cord is cut, the placenta delivered).</summary>
         public static void GestationAndBirth(ScenarioBuilder b)
         {
+            b.MaternalLevel(Budget.ImplantTick, 1, Budget.CEmbryoOuter, MaternalBlood(), BirthTick);
+            b.Birth(BirthTick);
+        }
+
+        /// <summary>The mother's blood held in the Maternal pool during gestation (S08), per 1000 volume units.</summary>
+        public static long[] MaternalBlood()
+        {
             var mix = Budget.GasBlood(1000, Budget.MaternalO2PerVol, Budget.MaternalCO2PerVol);
             var level = new long[S.PoolCount];
             for (int k = 0; k + 1 < mix.Length; k += 2) level[mix[k]] = mix[k + 1];
             level[S.CO2] = 1000L * Budget.MaternalCO2PerVol;
-            b.MaternalLevel(Budget.ImplantTick, 1, Budget.CEmbryoOuter, level, BirthTick);
-            b.Birth(BirthTick);
+            return level;
         }
 
         /// <summary>Meals from fromDay (inclusive) to toDay (exclusive; 0 = open-ended) at foodPermille of the Life diet.</summary>

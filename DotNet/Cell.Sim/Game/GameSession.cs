@@ -68,10 +68,12 @@ namespace Cell.Sim.Game
         int liveDayAgo, nextChallenge, waterRefIdx;
         readonly long[] waterRing = new long[20];
 
-        GameSession(GameConfig cfg, World w)
+        GameSession(GameConfig cfg, World w) : this(cfg, w, ChallengeDirector.Plan(cfg)) { }
+
+        GameSession(GameConfig cfg, World w, List<Challenge> plan)
         {
             Cfg = cfg;
-            Plan = ChallengeDirector.Plan(cfg);
+            Plan = plan;
             Sim = new Simulation(w, ChallengeDirector.Build(Plan, "Life game (" + cfg.Mode + ", seed " + cfg.Seed + ")"));
             PowerMilli = cfg.Mode == GameMode.Guardian ? cfg.StartPowerMilli : cfg.MaxPowerMilli;
             present = new int[w.CountByType.Length]; everSeen = new int[w.CountByType.Length];
@@ -92,6 +94,17 @@ namespace Cell.Sim.Game
             }
             w.EnableEvo(evo);
             var g = new GameSession(cfg, w);
+            g.Measure();
+            return g;
+        }
+
+        /// <summary>K1 laboratory and counterfactuals: a session on a world loaded from a checkpoint (the caller's copy) with an
+        /// explicit challenge plan instead of the config's. Its scenario is ChallengeDirector.Build(plan), so a plan that equals
+        /// the run's own up to the checkpoint continues it exactly. Not for saves: GameSession.Load rebuilds the config's plan.</summary>
+        public static GameSession Branch(GameConfig cfg, World w, List<Challenge> plan)
+        {
+            var g = new GameSession(cfg, w, plan ?? new List<Challenge>());
+            for (int t = 0; t < g.present.Length; t++) if (w.CountByType[t] > 0) { g.present[t] = 1; g.everSeen[t] = 1; }
             g.Measure();
             return g;
         }
@@ -649,7 +662,7 @@ namespace Cell.Sim.Game
 
         // ------------------------------------------------------------------ save, load, replay
 
-        const int SaveMagic = 0x43474D31; // "CGM1"
+        const int SaveMagic1 = 0x43474D31, SaveMagic = 0x43474D32; // "CGM1" (before K1), "CGM2" (+ challenge schedule)
 
         public byte[] Save()
         {
@@ -657,7 +670,7 @@ namespace Cell.Sim.Game
             using (var b = new BinaryWriter(ms))
             {
                 b.Write(SaveMagic);
-                Cfg.Write(b);
+                Cfg.Write(b); b.Write((byte)Cfg.Schedule);
                 var ck = Checkpoint.Save(W); b.Write(ck.Length); b.Write(ck);
                 b.Write(PowerMilli); b.Write(PossessedBorn); b.Write(Ended);
                 Stats.Write(b);
@@ -678,8 +691,10 @@ namespace Cell.Sim.Game
             using (var ms = new MemoryStream(data))
             using (var b = new BinaryReader(ms))
             {
-                if (b.ReadInt32() != SaveMagic) throw new InvalidDataException("not a Cellular Life save");
+                int magic = b.ReadInt32();
+                if (magic != SaveMagic && magic != SaveMagic1) throw new InvalidDataException("not a Cellular Life save");
                 var cfg = GameConfig.Read(b);
+                if (magic == SaveMagic) cfg.Schedule = (ChallengeSchedule)b.ReadByte();
                 var w = Checkpoint.Load(Registry.Default, b.ReadBytes(b.ReadInt32()));
                 var g = new GameSession(cfg, w);
                 g.PowerMilli = b.ReadInt32(); g.PossessedBorn = b.ReadInt32(); g.Ended = b.ReadBoolean();
