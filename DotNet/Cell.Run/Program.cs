@@ -31,6 +31,7 @@ namespace Cell.Run
                     case "life": return Life.Cmd(o);
                     case "game": return GameCmd.Cmd(o);
                     case "probe": return GameCmd.Probe(o);
+                    case "lab": return Lab.Cmd(o);
                     default: return Usage();
                 }
             }
@@ -45,6 +46,7 @@ namespace Cell.Run
             Console.Error.WriteLine("  report [--scenario id] [--seed S] [--days N] [--name run-name]   -> out/cell/<run-name>/report.html");
             Console.Error.WriteLine("  ablate [--seed S] [--days 3]  -> out/cell/ablate/ablate.md + .csv");
             Console.Error.WriteLine("  all [--out out/cell/final] [--no-bench]  -> every adult report, the ablate table, the bench table and index.html");
+            Console.Error.WriteLine("  lab [--seeds 1,2,3] [--only id,..] [--threads N] [--regrow] [--catalogue docs/cellular/pinch_points.json]  -> pinch-point laboratory (out/cell/lab)");
             Console.Error.WriteLine("  life [--fixture embryo|adult] [--scenario id|file] [--seed S] [--days N] [--sample ticks] [--pools] [--types] [--evo preset] [--out dir]  -> streaming lifecycle telemetry");
             return ExitUsage;
         }
