@@ -837,7 +837,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "blood_air",
@@ -904,7 +904,8 @@
             "lost_neurons": 3
           }
         ]
-      }
+      },
+      "best_miracle": "brain_air_day"
     },
     {
       "id": "maternal_fuel",
@@ -1675,7 +1676,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "amino_big",
@@ -1734,7 +1735,8 @@
             "lost_neurons": 4
           }
         ]
-      }
+      },
+      "best_miracle": null
     },
     {
       "id": "birth_air",
@@ -3422,7 +3424,8 @@
             ]
           }
         ]
-      }
+      },
+      "best_miracle": "brain_air_2d"
     },
     {
       "id": "hunger_child",
@@ -4253,7 +4256,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "amino_big",
@@ -4275,7 +4278,7 @@
             "miracle": "fat_huge",
             "tried": 20,
             "saved": 0,
-            "lost": 0,
+            "lost": 10,
             "kept_neurons": 0,
             "lost_neurons": 0
           },
@@ -4320,7 +4323,8 @@
             "lost_neurons": 0
           }
         ]
-      }
+      },
+      "best_miracle": "sugar_big"
     },
     {
       "id": "malnutrition_child",
@@ -4992,7 +4996,8 @@
             ]
           }
         ]
-      }
+      },
+      "best_miracle": "fat_huge"
     },
     {
       "id": "dehydration_child",
@@ -5068,7 +5073,8 @@
           "runs": 4,
           "checkpoints": []
         }
-      ]
+      ],
+      "best_miracle": null
     },
     {
       "id": "infection_child",
@@ -5726,7 +5732,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "breath_long",
@@ -5777,7 +5783,8 @@
             "lost_neurons": 0
           }
         ]
-      }
+      },
+      "best_miracle": "purge_big"
     },
     {
       "id": "hunger_adult",
@@ -6606,7 +6613,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "amino_big",
@@ -6628,7 +6635,7 @@
             "miracle": "fat_huge",
             "tried": 19,
             "saved": 0,
-            "lost": 0,
+            "lost": 3,
             "kept_neurons": 0,
             "lost_neurons": 0
           },
@@ -6673,7 +6680,8 @@
             "lost_neurons": 0
           }
         ]
-      }
+      },
+      "best_miracle": "sugar_big"
     },
     {
       "id": "dehydration_adult",
@@ -6749,7 +6757,8 @@
           "runs": 4,
           "checkpoints": []
         }
-      ]
+      ],
+      "best_miracle": null
     },
     {
       "id": "low_air_adult",
@@ -7703,7 +7712,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "blood_air",
@@ -7786,7 +7795,8 @@
             "lost_neurons": 0
           }
         ]
-      }
+      },
+      "best_miracle": "brain_air_day"
     },
     {
       "id": "blood_loss_adult",
@@ -7920,7 +7930,8 @@
           "runs": 8,
           "checkpoints": []
         }
-      ]
+      ],
+      "best_miracle": null
     },
     {
       "id": "infection_adult",
@@ -8578,7 +8589,7 @@
         ]
       },
       "campaign_whatif": {
-        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "method": "K4 cell-run game --bots --whatif --whatif-days 12: the Campaign (gameplay schedule) on seeds 1-12 played with no intervention (build before K4: low arterial air is labelled low_air_adult whatever the outside air); at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 12 days (K3: 5 days, which missed the oil's gut failure 8-10 days later), against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
         "miracles": [
           {
             "miracle": "breath_long",
@@ -8629,7 +8640,8 @@
             "lost_neurons": 0
           }
         ]
-      }
+      },
+      "best_miracle": "purge_big"
     },
     {
       "id": "kidney_loss_adult",
@@ -8776,7 +8788,8 @@
           ],
           "checkpoints": []
         }
-      ]
+      ],
+      "best_miracle": null
     },
     {
       "id": "exertion_adult",
@@ -8853,7 +8866,412 @@
           "runs": 4,
           "checkpoints": []
         }
-      ]
+      ],
+      "best_miracle": null
+    },
+    {
+      "id": "gut_overload",
+      "stage": "child and adult (follow-up)",
+      "challenge_kind": "follow-up of a hunger decision",
+      "parameter": "Great Rich Oil (fat_huge, two days' fat into the gut) cast at a hunger decision, while the famine keeps the gut empty of protein",
+      "trigger": "hunger_child #1 (age 1.5) on seeds 1,2,3,4,6; hunger_adult #2 (age 18) on seeds 4,7,10,12",
+      "mechanism": "The gut lining lives half a day and renews itself by division, building each daughter from amino acids. Each lining creature does one thing per tick; while oil sits in the gut lumen its first applicable rules are to take oil from the lumen and pass it to the blood, so the rule that takes amino acids from its own pool is never reached, and in a famine the lumen holds no protein. No creature divides; the lining dies of age within 10-13 hours of the oil (28 -> 0 creatures). There are no gut stem cells: the gut never returns. Meals pile up in the lumen, the body lives on its fat stores (fat full 490 -> 47 permille over 8 days), and when they are empty the blood sugar collapses and the creatures with the highest upkeep die of energy within the hour: kidney tubules (3), heart muscle (2) or liver; death 8-14 days after the oil. Rich Oil (one day's fat) is carried across in about 5 hours and the lining dips (29 -> 23) but renews.",
+      "seeds": [
+        1,
+        2,
+        3,
+        4,
+        6,
+        7,
+        10,
+        12
+      ],
+      "indicator": {
+        "name": "GutCells",
+        "function": "PinchIndicators.Read(w, Indicator.GutCells)",
+        "direction": "falls",
+        "healthy_range": [
+          25,
+          37
+        ],
+        "early_warning_threshold": 14,
+        "early_warning_range": [
+          14,
+          0
+        ],
+        "critical_threshold": 0,
+        "basis": "healthy range: 1st-99th percentile of three healthy gameplay campaigns to age 26 (seeds 1-3, every 30 ticks, from birth plus 2 days); a famine alone takes the lining down to 16 (lowest seen), so the warning sits below that"
+      },
+      "secondary_indicators": [
+        "ArtFatty",
+        "FatFullPermille",
+        "ArtGlucose",
+        "DeathsEnergy"
+      ],
+      "failure_condition": "organism death (kidney tubules, heart muscle or liver dead of energy) 8-14 days after the oil",
+      "intervention_window_ticks": {
+        "detected_after_cast_ticks": [
+          360,
+          660
+        ],
+        "eta_at_detection_ticks": [
+          120,
+          780
+        ],
+        "point_of_no_return_after_cast_ticks": "Builder's Bread saves at 10 hours after the oil (3 of 3), fails at 12 hours on 2 of 3 (seed 1 saved)",
+        "basis": "fork with casts at fixed hours after the oil, child seeds 1,3,4"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "none: 0 of 9 lives with nothing at the follow-up (the lining never returns)"
+      },
+      "per_seed": [
+        {
+          "seed": 1,
+          "trigger": "hunger_child #1",
+          "decision_after_cast_hours": 10,
+          "value": 12,
+          "eta_hours": 3,
+          "nothing": "died age 2.5 (liver)"
+        },
+        {
+          "seed": 2,
+          "trigger": "hunger_child #1",
+          "decision_after_cast_hours": 8,
+          "value": 13,
+          "eta_hours": 6,
+          "nothing": "died age 2.6 (kidney)",
+          "note": "with Builder's Bread the gut renewed, but the brain (6 neurons) died 27 hours after the oil, at the first meal after the famine (air_demand)"
+        },
+        {
+          "seed": 3,
+          "trigger": "hunger_child #1",
+          "decision_after_cast_hours": 10,
+          "value": 11,
+          "eta_hours": 2,
+          "nothing": "died age 2.5 (kidney)"
+        },
+        {
+          "seed": 4,
+          "trigger": "hunger_child #1",
+          "decision_after_cast_hours": 8,
+          "value": 12,
+          "eta_hours": 6,
+          "nothing": "died age 2.5 (heart)"
+        },
+        {
+          "seed": 6,
+          "trigger": "hunger_child #1",
+          "decision_after_cast_hours": 9,
+          "value": 11,
+          "eta_hours": 4,
+          "nothing": "died age 2.3 (heart)"
+        },
+        {
+          "seed": 4,
+          "trigger": "hunger_adult #2",
+          "decision_after_cast_hours": 9,
+          "value": 12,
+          "eta_hours": 13,
+          "nothing": "died age 19.4 (kidney)",
+          "builders_bread_then": "low_sugar decision 6 hours later; Great Honey there: alive"
+        },
+        {
+          "seed": 7,
+          "trigger": "hunger_adult #2",
+          "decision_after_cast_hours": 6,
+          "value": 12,
+          "eta_hours": 3,
+          "nothing": "died age 19.2 (kidney)",
+          "builders_bread_then": "low_sugar 6 hours later; Great Honey: alive"
+        },
+        {
+          "seed": 12,
+          "trigger": "hunger_adult #2",
+          "decision_after_cast_hours": 6,
+          "value": 11,
+          "eta_hours": 3,
+          "nothing": "died age 19.5 (heart)",
+          "builders_bread_then": "low_sugar 5 hours later; Great Honey: alive"
+        },
+        {
+          "seed": 10,
+          "trigger": "hunger_adult #2",
+          "decision_after_cast_hours": 8,
+          "value": 11,
+          "eta_hours": 3,
+          "nothing": "died age 19.6 (heart)",
+          "builders_bread_then": "low_sugar 8 hours later; Great Honey: died age 18.5 (all neurons, 59 hours after the oil, the first meal after the famine)"
+        }
+      ],
+      "miracles": {
+        "method": "K4 cell-run fork: the Campaign played with no intervention to the decision named in 'trigger', branched, the trigger miracle cast through the decision path, the life run on with its live detector; at the follow-up decision each candidate cast (or nothing) and the life run on (gut_overload, low_sugar: 12 and 4 days; air_demand: 5 days) with no other help. survived/of: lives that lasted the run of the branches tried; classification against doing nothing as K2 (beneficial: better on at least half, worse on at most half as many; one better branch alone is noise: ineffective; harmful: worse more often than better); the classes count the five child branches (the adult ones are chained follow-ups, listed per seed)",
+        "candidates": [
+          {
+            "miracle": "amino_big",
+            "classification": "beneficial",
+            "survived": 4,
+            "of": 5,
+            "note": "protein in the lumen comes before the oil in the lining's rules: the lining divides again"
+          },
+          {
+            "miracle": "sugar_big",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 5
+          },
+          {
+            "miracle": "water",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 5
+          },
+          {
+            "miracle": "insulin",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 5
+          },
+          {
+            "miracle": "fat_big",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 5
+          }
+        ]
+      },
+      "best_miracle": "amino_big"
+    },
+    {
+      "id": "low_sugar",
+      "stage": "child and adult (follow-up)",
+      "challenge_kind": "follow-up of a hunger decision",
+      "parameter": "Builder's Bread (amino_big, a day's protein into the gut) cast at a hunger or poor-harvest decision (also after Builder's Bread given to save the gut)",
+      "trigger": "hunger_child #2 (age 9, the poor harvest) on seeds 6,7,10,11",
+      "mechanism": "A day's protein floods the blood with amino acids (arterial 1.8k -> 38k in 5 hours); in a lean time the arterial sugar then falls from about 6k to nothing 5-6 hours after the cast (insulin 0) and the neurons die of energy 7-16 hours after it. Seen in the indicators, not traced rule by rule: the liver's amino-acid rules come before its sugar release in its one-action-per-tick list. Healthy campaigns never take arterial sugar below 5.2k.",
+      "seeds": [
+        6,
+        7,
+        10,
+        11
+      ],
+      "indicator": {
+        "name": "ArtGlucose",
+        "function": "PinchIndicators.Read(w, Indicator.ArtGlucose)",
+        "direction": "falls",
+        "healthy_range": [
+          5211,
+          94867
+        ],
+        "early_warning_threshold": 4500,
+        "early_warning_range": [
+          4500,
+          1000
+        ],
+        "critical_threshold": 1000,
+        "basis": "healthy range: lowest and highest of three healthy gameplay campaigns to age 26 (seeds 1-3, every 30 ticks, from birth plus 2 days)"
+      },
+      "secondary_indicators": [
+        "ArtAmino",
+        "Neurons",
+        "DeathsEnergy"
+      ],
+      "failure_condition": "organism death (all neurons dead of energy) 7-16 hours after the protein",
+      "intervention_window_ticks": {
+        "detected_after_cast_ticks": [
+          240,
+          300
+        ],
+        "eta_at_detection_ticks": [
+          0,
+          60
+        ],
+        "point_of_no_return_after_cast_ticks": "Great Honey saves whole at 5 hours after the protein (3 of 3), keeps the life but loses 2 neurons at 6 hours, fails at 7 hours on 2 of 3",
+        "basis": "fork with casts at fixed hours after the protein, seeds 6,7,11"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 1,
+        "likelihood": "low: 1 of 4 with nothing (seed 10)"
+      },
+      "per_seed": [
+        {
+          "seed": 6,
+          "decision_after_cast_hours": 5,
+          "value": 3277,
+          "eta_hours": 1,
+          "nothing": "died age 9.3 (all neurons)"
+        },
+        {
+          "seed": 7,
+          "decision_after_cast_hours": 4,
+          "value": 2222,
+          "eta_hours": 0,
+          "nothing": "died age 9.2 (all neurons)"
+        },
+        {
+          "seed": 11,
+          "decision_after_cast_hours": 4,
+          "value": 2825,
+          "eta_hours": 0,
+          "nothing": "died age 9.0 (all neurons)"
+        },
+        {
+          "seed": 10,
+          "decision_after_cast_hours": 5,
+          "value": 2704,
+          "eta_hours": 1,
+          "nothing": "alive, 7 neurons"
+        }
+      ],
+      "miracles": {
+        "method": "K4 cell-run fork: the Campaign played with no intervention to the decision named in 'trigger', branched, the trigger miracle cast through the decision path, the life run on with its live detector; at the follow-up decision each candidate cast (or nothing) and the life run on (gut_overload, low_sugar: 12 and 4 days; air_demand: 5 days) with no other help. survived/of: lives that lasted the run of the branches tried; classification against doing nothing as K2 (beneficial: better on at least half, worse on at most half as many; one better branch alone is noise: ineffective; harmful: worse more often than better)",
+        "candidates": [
+          {
+            "miracle": "sugar_big",
+            "classification": "beneficial",
+            "survived": 4,
+            "of": 4
+          },
+          {
+            "miracle": "sugar",
+            "classification": "beneficial",
+            "survived": 4,
+            "of": 4
+          },
+          {
+            "miracle": "insulin",
+            "classification": "ineffective",
+            "survived": 2,
+            "of": 4,
+            "note": "seed 6 lived with 5 neurons"
+          },
+          {
+            "miracle": "amino_big",
+            "classification": "harmful",
+            "survived": 1,
+            "of": 4,
+            "note": "seed 10 lost a neuron"
+          }
+        ]
+      },
+      "best_miracle": "sugar_big"
+    },
+    {
+      "id": "air_demand",
+      "stage": "child and adult",
+      "challenge_kind": "none (the body's own demand)",
+      "parameter": "low arterial air while the air outside is normal (no thin-air challenge in force or ended less than 12 hours before)",
+      "trigger": "hunger_adult #1 (age 15, a 4-day famine) left to itself: never seed 2, informed seed 3 (K3, the death at 15.4)",
+      "mechanism": "At the first meal after a long famine the starved body refills its sugar stores in a burst (glycogen 156k -> 365k in about 100 ticks, arterial sugar 6k -> 21k) and the arterial air falls from 66k to 24k within about an hour; a brain of 6 neurons dies within the hour, and the kidneys (3 tubules) with it. The air outside is normal: the K3 message 'The lungs cannot find enough air' was untrue to the cause. The decision comes when the air is already near critical (eta 0-1 hour).",
+      "seeds": [
+        2,
+        3
+      ],
+      "indicator": {
+        "name": "ArtO2",
+        "function": "PinchIndicators.Read(w, Indicator.ArtO2)",
+        "direction": "falls",
+        "healthy_range": [
+          66040,
+          71958
+        ],
+        "early_warning_threshold": 59436,
+        "early_warning_range": [
+          59436,
+          28521
+        ],
+        "critical_threshold": 28521,
+        "basis": "as low_air_adult (same indicator and body)"
+      },
+      "secondary_indicators": [
+        "ArtGlucose",
+        "Glycogen",
+        "Neurons",
+        "KidneyCells"
+      ],
+      "failure_condition": "all neurons dead or all kidney tubules dead within 1-2 hours",
+      "intervention_window_ticks": {
+        "eta_at_detection_ticks": [
+          0,
+          480
+        ],
+        "basis": "none in practice: the crash takes about an hour; the famine decision before it is the real choice (Great Honey there kept informed seed 3 alive, but not never seed 2)"
+      },
+      "recovers_alone": {
+        "harmed_survivors": 0,
+        "recovered": 0,
+        "likelihood": "none in these 4 branches"
+      },
+      "per_seed": [
+        {
+          "seed": 2,
+          "branch": "nothing at the famine",
+          "value": 29968,
+          "eta_hours": 1,
+          "nothing": "died age 15.4 (all neurons)"
+        },
+        {
+          "seed": 2,
+          "branch": "Store the Sugar at the famine",
+          "value": 47880,
+          "eta_hours": 8,
+          "nothing": "died age 15.4"
+        },
+        {
+          "seed": 2,
+          "branch": "Great Rich Oil at the famine",
+          "value": 43677,
+          "eta_hours": 5,
+          "nothing": "died age 15.4"
+        },
+        {
+          "seed": 3,
+          "branch": "informed, nothing at the famine",
+          "value": 24567,
+          "eta_hours": 0,
+          "nothing": "died age 15.4 (all neurons)"
+        }
+      ],
+      "miracles": {
+        "method": "K4 cell-run fork: the Campaign played with no intervention to the decision named in 'trigger', branched, the trigger miracle cast through the decision path, the life run on with its live detector; at the follow-up decision each candidate cast (or nothing) and the life run on (gut_overload, low_sugar: 12 and 4 days; air_demand: 5 days) with no other help. survived/of: lives that lasted the run of the branches tried; classification against doing nothing as K2 (beneficial: better on at least half, worse on at most half as many; one better branch alone is noise: ineffective; harmful: worse more often than better)",
+        "candidates": [
+          {
+            "miracle": "breath_day_strong",
+            "classification": "ineffective",
+            "survived": 1,
+            "of": 4,
+            "note": "the one life kept 6 neurons but lost 2 kidney tubules"
+          },
+          {
+            "miracle": "brain_air_day",
+            "classification": "ineffective",
+            "survived": 1,
+            "of": 4,
+            "note": "the one life kept 4 neurons, 1 kidney tubule"
+          },
+          {
+            "miracle": "drive",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 4
+          },
+          {
+            "miracle": "blood_air_strong",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 4
+          },
+          {
+            "miracle": "sugar_big",
+            "classification": "ineffective",
+            "survived": 0,
+            "of": 4
+          }
+        ]
+      },
+      "best_miracle": null
     },
     {
       "id": "feast_adult",
@@ -9129,5 +9547,6 @@
       ],
       "verdict": "harmless accumulation: no extra cell deaths, no organism death"
     }
-  ]
+  ],
+  "k4": "K4 (GAMEPLAY.md section 6): campaign_whatif rerun over 12 days; follow-up pinch points gut_overload and air_demand; best_miracle per pinch point (the option every decision offers)"
 }

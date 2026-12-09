@@ -84,6 +84,52 @@ namespace Cell.Tests.Game
             Assert.That(g.NewAlerts.Any(a => a.Key == "decision1" && a.Pause), Is.True, "an alert asks the viewer to stop");
         }
 
+        /// <summary>K4: whatever the presentation draw, the catalogue's best helper is among the options when it can be cast.</summary>
+        [Test]
+        public void TheBestHelperIsAlwaysOffered()
+        {
+            int seen = 0;
+            for (ulong p = 1; p <= 8; p++)
+            {
+                var g = Branch(Cfg(p));
+                ToDecision(g, ckTick + Day);
+                Assert.That(g.WaitingForDecision, Is.True);
+                var d = g.PendingDecision; var e = PinchCatalogue.Find(d.PinchId);
+                if (e.Best == null) continue;
+                seen++;
+                Assert.That(d.Options.Any(o => o.MiracleId == e.Best), Is.True, $"presentation {p}: {d.PinchId} offers {e.Best}");
+                Assert.That(d.Options.Count(o => o.MiracleId == e.Best), Is.EqualTo(1));
+            }
+            Assert.That(seen, Is.GreaterThan(0), "the womb decision has a best helper");
+        }
+
+        /// <summary>K4: the gut lining watch raises an urgent gut_overload decision when the lining empties (and not while it is
+        /// healthy), and low arterial air is "low air" only under thin air, otherwise the body's own demand (air_demand).</summary>
+        [Test]
+        public void GutWatchAndAirMapping()
+        {
+            var det = new Detector(new DetectorSettings());
+            var ind = new long[PinchIndicators.Count];
+            ind[(int)Indicator.ArtO2] = 68000; ind[(int)Indicator.ArtGlucose] = 20000; ind[(int)Indicator.FatFullPermille] = 800;
+            ind[(int)Indicator.RedCells] = 500; ind[(int)Indicator.BodyWater] = 165000000; ind[(int)Indicator.Neurons] = 8; ind[(int)Indicator.GutCells] = 30;
+            var plan = new List<Challenge>();
+            int t = GameTime.BirthTick + 3 * Day; t -= t % 30;
+            for (int k = 0; k < 40; k++, t += 30) Assert.That(det.Check(t, ind, plan), Is.Null, "a healthy gut raises nothing");
+            ind[(int)Indicator.GutCells] = 16;   // a famine's dip (healthy campaigns reach 16)
+            for (int k = 0; k < 6; k++, t += 30) Assert.That(det.Check(t, ind, plan), Is.Null, "a famine's dip is not an overload");
+            Detector.Finding? f = null;
+            foreach (var v in new[] { 12, 9, 6 }) { ind[(int)Indicator.GutCells] = v; f = det.Check(t, ind, plan); t += 30; if (f != null) break; }
+            Assert.That(f, Is.Not.Null);
+            Assert.That(f.Value.PinchId, Is.EqualTo("gut_overload"));
+            Assert.That(f.Value.Priority, Is.GreaterThanOrEqualTo(det.S.UrgentPriority), "urgent: the lining never comes back");
+            Assert.That(PinchCatalogue.Find("gut_overload").Message, Does.Contain("gut lining"));
+            int at = GameTime.BirthTick + 21 * GameTime.TicksPerYear;
+            var thin = new List<Challenge> { new Challenge { Kind = ChallengeKind.LowOxygen, Level = 50, Start = at, End = at + Day, Warn = at - Day } };
+            Assert.That(Detector.PinchOf(Detector.Watch.Air, at + 60, 0, thin), Is.EqualTo("low_air_adult"));
+            Assert.That(Detector.PinchOf(Detector.Watch.Air, at - 60, 0, thin), Is.EqualTo("air_demand"), "normal air outside: the body's own demand");
+            Assert.That(Detector.PinchOf(Detector.Watch.Air, at - 60, 0), Is.EqualTo("low_air_adult"), "the old overload keeps its answer");
+        }
+
         [Test]
         public void SteppingIsBlockedWhileADecisionIsPending()
         {
@@ -323,6 +369,9 @@ namespace Cell.Tests.Game
                     foreach (var c in m.GetProperty("candidates").EnumerateArray())
                         json.Add((c.GetProperty("miracle").GetString(), c.GetProperty("classification").GetString(), c.GetProperty("survived").GetInt32(), c.GetProperty("of").GetInt32()));
                 Assert.That(e.Miracles.Select(x => (x.Id, x.Class, x.Survived, x.Of)), Is.EqualTo(json), id + ": miracle classifications");
+                // K4: the best helper a decision always offers
+                Assert.That(e.Best, Is.EqualTo(p.TryGetProperty("best_miracle", out var bm) && bm.ValueKind == JsonValueKind.String ? bm.GetString() : null), id + ": best miracle");
+                if (e.Best != null) Assert.That(e.Miracles.Any(x => x.Id == e.Best && x.Helps), Is.True, id + ": the best miracle is a helper");
                 foreach (var x in e.Miracles) Assert.That(MiracleBook.Find(x.Id), Is.Not.Null, x.Id);
                 n++;
             }

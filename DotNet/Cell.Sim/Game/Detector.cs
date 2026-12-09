@@ -16,8 +16,10 @@ namespace Cell.Sim.Game
     public sealed class Detector
     {
         /// <summary>A watched condition. Each maps to one or more catalogue pinch points by stage and rate.</summary>
-        public enum Watch : byte { WombAir = 0, WombFood = 1, Air = 2, Reserves = 3, Infection = 4, Blood = 5, Water = 6, BirthAirOmen = 7 }
-        public const int WatchCount = 8;
+        public enum Watch : byte { WombAir = 0, WombFood = 1, Air = 2, Reserves = 3, Infection = 4, Blood = 5, Water = 6, BirthAirOmen = 7, Gut = 8, Sugar = 9 }
+        /// <summary>K4: 10 (the gut lining and blood sugar watches added after the omen); CGM3 saves hold 8.</summary>
+        public const int WatchCount = 10;
+        const int WatchCountV3 = 8;
         public const int Ring = 48;
 
         public readonly DetectorSettings S;
@@ -46,7 +48,7 @@ namespace Cell.Sim.Game
             return false;
         }
 
-        static readonly Indicator[] Ind = { Indicator.ArtO2, Indicator.ArtGlucose, Indicator.ArtO2, Indicator.FatFullPermille, Indicator.Pathogen, Indicator.RedCells, Indicator.BodyWater, Indicator.ArtO2 };
+        static readonly Indicator[] Ind = { Indicator.ArtO2, Indicator.ArtGlucose, Indicator.ArtO2, Indicator.FatFullPermille, Indicator.Pathogen, Indicator.RedCells, Indicator.BodyWater, Indicator.ArtO2, Indicator.GutCells, Indicator.ArtGlucose };
 
         /// <summary>The catalogue pinch point that a watched condition stands for now (stage, age and rate decide).</summary>
         public static string PinchOf(Watch wa, int tick, long ratePerHour)
@@ -64,9 +66,28 @@ namespace Cell.Sim.Game
                 case Watch.Infection: return ageY < 12 ? "infection_child" : "infection_adult";
                 case Watch.Blood: return "blood_loss_adult";
                 case Watch.Water: return ageY < 12 ? "dehydration_child" : "dehydration_adult";
+                case Watch.Gut: return "gut_overload";
+                case Watch.Sugar: return "low_sugar";
                 default: return "birth_air";
             }
         }
+
+        /// <summary>K4: as <see cref="PinchOf(Watch, int, long)"/>, with the plan: low arterial air while the air outside is
+        /// normal (no thin-air challenge in force or just over) is not "low air" but the body using air faster than the lungs
+        /// bring it in (the first meal after a famine, a weak lung), pinch point air_demand.</summary>
+        public static string PinchOf(Watch wa, int tick, long ratePerHour, List<Challenge> plan)
+        {
+            if (wa == Watch.Air && plan != null && !ThinAir(tick, plan)) return "air_demand";
+            return PinchOf(wa, tick, ratePerHour);
+        }
+
+        /// <summary>K4: a thin-air challenge is in force at this tick, or ended less than ThinAirAfterTicks ago (its harm runs on).</summary>
+        public static bool ThinAir(int tick, List<Challenge> plan)
+        {
+            foreach (var c in plan) if (c.Kind == ChallengeKind.LowOxygen && c.Start <= tick && tick < c.End + ThinAirAfterTicks) return true;
+            return false;
+        }
+        public const int ThinAirAfterTicks = 12 * 60;
 
         bool Applies(Watch wa, int tick)
         {
@@ -83,6 +104,10 @@ namespace Cell.Sim.Game
                 // fat stores fill in the first year
                 case Watch.Reserves: return tick >= b + S.ReservesFrom;
                 case Watch.Infection: return tick >= b;
+                // K4: the gut lining feeds the body from the first meal on
+                case Watch.Gut: return S.WatchGut && tick >= b + S.SettleTicks;
+                // K4: blood sugar after birth (a protein flood in a lean time empties it within hours)
+                case Watch.Sugar: return S.WatchSugar && tick >= b + S.SettleTicks;
                 default: return false;
             }
         }
@@ -98,23 +123,24 @@ namespace Cell.Sim.Game
             int vul = neurons <= S.FragileNeurons ? 3 : neurons <= S.FewNeurons ? 2 : 1;
             bool interval = tick % S.CheckEvery == 0;
             Finding? best = null;
-            for (int k = 0; k < WatchCount - 1; k++)
+            for (int k = 0; k < WatchCount; k++)
             {
                 var wa = (Watch)k;
+                if (wa == Watch.BirthAirOmen) continue;
                 if (!Applies(wa, tick)) { filled[k] = 0; persist[k] = 0; armed[k] = false; continue; }
                 long v = ind[(int)Ind[k]];
                 // rolling samples on the interval only (milestone checks read without pushing, so the rate keeps its time base)
                 if (interval) { Array.Copy(ring, k * Ring, ring, k * Ring + 1, Ring - 1); ring[k * Ring] = v; if (filled[k] < Ring) filled[k]++; }
-                int n = Math.Max(1, Math.Min(filled[k], S.MeanOf));
+                int n = Math.Max(1, Math.Min(filled[k], Fast(wa) ? S.FastMeanOf : S.MeanOf));
                 long mean = 0; for (int j = 0; j < n; j++) mean += j == 0 && !interval ? v : ring[k * Ring + j];
                 mean /= n;
                 int back = Math.Min(filled[k] - 1, wa == Watch.Reserves ? S.ReservesRateOver : S.RateOver);
                 long rate = back > 0 ? (ring[k * Ring] - ring[k * Ring + back]) * 60 / (back * S.CheckEvery) : 0;
-                var e = PinchCatalogue.Find(PinchOf(wa, tick, rate));
+                var e = PinchCatalogue.Find(PinchOf(wa, tick, rate, plan));
                 if (e == null) continue;
                 // a fragile brain (few neurons) moves the warning edge toward the healthy edge, for the conditions that kill
                 // neurons (air, food, infection); harmless drifts (water) and slow regrowth (red cells) keep the edge
-                bool shifts = vul > 1 && wa != Watch.Water && wa != Watch.Blood;
+                bool shifts = vul > 1 && wa != Watch.Water && wa != Watch.Blood && !Fast(wa);
                 long warn = e.Warn + (shifts ? (e.HealthyEdge - e.Warn) * S.VulnerabilityShiftPermille / 1000 : 0);
                 // both the rolling mean and the value now (a brief dip that is already over is not a problem)
                 bool beyond = e.Falls ? mean < warn && v < warn : mean > warn && v > warn;
@@ -143,7 +169,7 @@ namespace Cell.Sim.Game
                 }
                 if (!interval && !beyond) continue;
                 persist[k] = beyond ? persist[k] + 1 : 0;
-                int need = Math.Max(1, (wa == Watch.Infection ? 1 : S.Persistence) - (vul - 1));
+                int need = Math.Max(1, (wa == Watch.Infection || Fast(wa) ? 1 : S.Persistence) - (vul - 1));
                 bool neuronLoss = beyond && neuronDropTick >= tick - S.CheckEvery;
                 if (tick < coolUntil[k] || (persist[k] < need && !neuronLoss)) continue;
                 // time to the critical value at the present rate (ticks), long.MaxValue when not heading there
@@ -155,6 +181,10 @@ namespace Cell.Sim.Game
                     eta = gap <= 0 ? 0 : toward > 0 ? (int)Math.Min(int.MaxValue / 2, gap * 60 / toward) : int.MaxValue;
                 }
                 int pr = (eta == int.MaxValue ? 1 : eta < 6 * 60 ? 4 : eta < 24 * 60 ? 3 : 2) * vul + (neuronLoss ? 3 : 0);
+                // K4: a gut lining that is emptying is lost within hours and never comes back (no gut stem cells), and blood
+                // sugar that has left the healthy range empties within hours: urgent, and not the same problem as the hunger or
+                // the meal that went before them
+                if (Fast(wa)) pr = Math.Max(pr, S.UrgentPriority);
                 // a condition that follows from a problem already raised and not yet recovered is the same problem (no
                 // nagging), unless it is urgent
                 bool other = false; for (int j = 0; j < WatchCount; j++) if (j != k && active[j] && tick - raisedAt[j] < S.SameProblemTicks) other = true;
@@ -175,6 +205,9 @@ namespace Cell.Sim.Game
             return best;
         }
 
+        /// <summary>K4: the follow-up watches (gut lining, blood sugar): short mean, one check beyond the edge, always urgent.</summary>
+        static bool Fast(Watch wa) => wa == Watch.Gut || wa == Watch.Sugar;
+
         /// <summary>Marks a finding as raised (a decision was offered): the condition stays active until it recovers.</summary>
         public void Mark(Finding f, int tick)
         {
@@ -191,11 +224,15 @@ namespace Cell.Sim.Game
             b.Write(lastCheck); b.Write(lastRaise); b.Write(lastNeurons); b.Write(neuronDropTick); b.Write(Checks); b.Write(Raised);
         }
 
-        public static Detector Read(BinaryReader b)
+        public static Detector Read(BinaryReader b) => Read(b, true);
+
+        /// <summary>K4: k4 false reads a CGM3 detector (8 watches; the gut and sugar watches stay off).</summary>
+        public static Detector Read(BinaryReader b, bool k4)
         {
-            var d = new Detector(DetectorSettings.Read(b));
-            for (int k = 0; k < d.ring.Length; k++) d.ring[k] = b.ReadInt64();
-            for (int k = 0; k < WatchCount; k++) { d.filled[k] = b.ReadInt32(); d.persist[k] = b.ReadInt32(); d.recoverChecks[k] = b.ReadInt32(); d.coolUntil[k] = b.ReadInt32(); d.active[k] = b.ReadBoolean(); d.armed[k] = b.ReadBoolean(); d.raisedAt[k] = b.ReadInt32(); }
+            var d = new Detector(DetectorSettings.Read(b, k4));
+            int nw = k4 ? WatchCount : WatchCountV3;
+            for (int k = 0; k < nw * Ring; k++) d.ring[k] = b.ReadInt64();
+            for (int k = 0; k < nw; k++) { d.filled[k] = b.ReadInt32(); d.persist[k] = b.ReadInt32(); d.recoverChecks[k] = b.ReadInt32(); d.coolUntil[k] = b.ReadInt32(); d.active[k] = b.ReadBoolean(); d.armed[k] = b.ReadBoolean(); d.raisedAt[k] = b.ReadInt32(); }
             d.lastCheck = b.ReadInt32(); d.lastRaise = b.ReadInt32(); d.lastNeurons = b.ReadInt32(); d.neuronDropTick = b.ReadInt32(); d.Checks = b.ReadInt32(); d.Raised = b.ReadInt32();
             return d;
         }
@@ -220,6 +257,10 @@ namespace Cell.Sim.Game
         public int FewNeurons = 5, FragileNeurons = 3, VulnerabilityShiftPermille = 250;
         public int WombFrom = 4 * Budget.TicksPerDay, SettleTicks = 2 * Budget.TicksPerDay, ReservesFrom = GameTime.TicksPerYear / 2;
         public bool WatchBlood, WatchWater;
+        /// <summary>K4: watch the gut lining (GutCells) and the blood sugar after birth (ArtGlucose; on in new campaigns, off
+        /// in a CGM3 save), and the samples in their rolling mean (both empty within hours, so the mean is short).</summary>
+        public bool WatchGut = true, WatchSugar = true;
+        public int FastMeanOf = 2;
         /// <summary>Fat stores count as draining at this fall (permille of full per hour) or faster.</summary>
         public int ReservesFallPerHour = 2;
         /// <summary>A condition raised within this many ticks and not yet recovered absorbs other non-urgent findings.</summary>
@@ -229,8 +270,18 @@ namespace Cell.Sim.Game
         {
             foreach (var x in new[] { CheckEvery, MeanOf, RateOver, Persistence, RecoverMarginPermille, RecoverChecks, CooldownTicks, MinGapTicks, UrgentPriority, FewNeurons, FragileNeurons, VulnerabilityShiftPermille, WombFrom, SettleTicks, ReservesFrom }) b.Write(x);
             b.Write(WatchBlood); b.Write(WatchWater); b.Write(ReservesFallPerHour); b.Write(SameProblemTicks); b.Write(ReservesRateOver);
+            b.Write(WatchGut); b.Write(WatchSugar); b.Write(FastMeanOf);   // K4
         }
-        public static DetectorSettings Read(BinaryReader b) => new DetectorSettings
+        public static DetectorSettings Read(BinaryReader b) => Read(b, true);
+
+        /// <summary>K4: k4 false reads CGM3 settings (no gut watch).</summary>
+        public static DetectorSettings Read(BinaryReader b, bool k4)
+        {
+            var d = ReadV3(b);
+            if (k4) { d.WatchGut = b.ReadBoolean(); d.WatchSugar = b.ReadBoolean(); d.FastMeanOf = b.ReadInt32(); } else { d.WatchGut = false; d.WatchSugar = false; }
+            return d;
+        }
+        static DetectorSettings ReadV3(BinaryReader b) => new DetectorSettings
         {
             CheckEvery = b.ReadInt32(), MeanOf = b.ReadInt32(), RateOver = b.ReadInt32(), Persistence = b.ReadInt32(), RecoverMarginPermille = b.ReadInt32(), RecoverChecks = b.ReadInt32(),
             CooldownTicks = b.ReadInt32(), MinGapTicks = b.ReadInt32(), UrgentPriority = b.ReadInt32(), FewNeurons = b.ReadInt32(), FragileNeurons = b.ReadInt32(), VulnerabilityShiftPermille = b.ReadInt32(),

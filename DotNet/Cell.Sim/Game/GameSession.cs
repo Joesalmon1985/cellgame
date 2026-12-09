@@ -537,10 +537,12 @@ namespace Cell.Sim.Game
 
         /// <summary>Options from the catalogue: one to three that the laboratory found beneficial (or partly), zero to two
         /// plausible ones that were not, never more than three; chosen and ordered by the presentation generator (never the
-        /// world's). Do Nothing is always last.</summary>
+        /// world's). Do Nothing is always last. K4: the catalogue's best helper (<see cref="PinchCatalogue.Entry.Best"/>) is
+        /// always among them when it can be cast now and costs no more than the meter holds at most (it takes the place of the
+        /// first helper drawn, so the draws and the order are made exactly as before).</summary>
         Decision BuildDecision(Detector.Finding f, PinchCatalogue.Entry e)
         {
-            var good = new List<DecisionOption>(); var bad = new List<DecisionOption>();
+            var good = new List<DecisionOption>(); var bad = new List<DecisionOption>(); DecisionOption best = null;
             foreach (var m in e.Miracles)
             {
                 var def = MiracleBook.Find(m.Id);
@@ -550,6 +552,7 @@ namespace Cell.Sim.Game
                 if (p.Cost * 1000 > Cfg.MaxPowerMilli) continue;                // never affordable: not offered
                 var o = new DecisionOption { MiracleId = def.Id, Name = def.Name, Effect = def.Effect, Cost = p.Cost, Comp = cmd.Comp, Command = cmd };
                 (m.Helps ? good : bad).Add(o);
+                if (m.Helps && m.Id == e.Best) best = o;
             }
             int nGood = good.Count == 0 ? 0 : 1 + present2.NextInt(Math.Min(3, good.Count));
             int maxBad = Math.Min(Math.Min(2, bad.Count), 3 - nGood);
@@ -557,6 +560,7 @@ namespace Cell.Sim.Game
             if (nGood == 0 && bad.Count > 0 && nBad == 0) nBad = 1;
             var opts = new List<DecisionOption>();
             Pick(good, nGood, opts); Pick(bad, nBad, opts);
+            if (best != null && !opts.Contains(best)) opts[0] = best;   // K4: never an unwinnable draw
             for (int k = opts.Count - 1; k > 0; k--) { int j = present2.NextInt(k + 1); var t = opts[k]; opts[k] = opts[j]; opts[j] = t; }
             opts.Add(new DecisionOption { MiracleId = null, Name = "Do Nothing", Effect = "Let the creatures manage on their own.", Cost = 0, Comp = -1, Command = null });
             int comp = e.Comp;
@@ -829,9 +833,9 @@ namespace Cell.Sim.Game
 
         // ------------------------------------------------------------------ save, load, replay
 
-        const int SaveMagic1 = 0x43474D31, SaveMagic2 = 0x43474D32, SaveMagic = 0x43474D33; // "CGM1" (before K1), "CGM2" (+ challenge schedule), "CGM3" (K2: decisions, detector, uids)
+        const int SaveMagic1 = 0x43474D31, SaveMagic2 = 0x43474D32, SaveMagic3 = 0x43474D33, SaveMagic = 0x43474D34; // "CGM1" (before K1), "CGM2" (+ challenge schedule), "CGM3" (K2: decisions, detector, uids), "CGM4" (K4: the detector's gut watch)
 
-        /// <summary>The game save (CGM3): config, world checkpoint, meter, statistics, alerts, history, and (K2) the detector,
+        /// <summary>The game save (CGM4; K4 added the detector's gut watch to CGM3): config, world checkpoint, meter, statistics, alerts, history, and (K2) the detector,
         /// the presentation generator, the pending decision, the decision log, sustained miracles, queued commands, the creature
         /// uids (outside the world hash) and the last-decision snapshot.</summary>
         public byte[] Save() => SaveCore(true);
@@ -879,14 +883,14 @@ namespace Cell.Sim.Game
             using (var b = new BinaryReader(ms))
             {
                 int magic = b.ReadInt32();
-                if (magic != SaveMagic && magic != SaveMagic2 && magic != SaveMagic1) throw new InvalidDataException("not a Cellular Life save");
-                bool k2 = magic == SaveMagic;
+                if (magic != SaveMagic && magic != SaveMagic3 && magic != SaveMagic2 && magic != SaveMagic1) throw new InvalidDataException("not a Cellular Life save");
+                bool k2 = magic == SaveMagic || magic == SaveMagic3, k4 = magic == SaveMagic;
                 var cfg = GameConfig.Read(b);
                 if (magic != SaveMagic1) cfg.Schedule = (ChallengeSchedule)b.ReadByte();
                 List<Challenge> plan = null;
                 if (k2)
                 {
-                    cfg.Checkpoints = b.ReadBoolean(); cfg.PresentationSeed = b.ReadUInt64(); cfg.Detect = DetectorSettings.Read(b);
+                    cfg.Checkpoints = b.ReadBoolean(); cfg.PresentationSeed = b.ReadUInt64(); cfg.Detect = DetectorSettings.Read(b, k4);
                     int n = b.ReadInt32(); plan = new List<Challenge>(n);
                     for (int k = 0; k < n; k++) plan.Add(new Challenge { Kind = (ChallengeKind)b.ReadByte(), Severity = b.ReadInt32(), Start = b.ReadInt32(), End = b.ReadInt32(), Warn = b.ReadInt32(), Level = b.ReadInt32() });
                 }
@@ -904,7 +908,7 @@ namespace Cell.Sim.Game
                 for (int k = 0; k < nl; k++) g.Log.Add(new Alert { Tick = b.ReadInt32(), Level = (AlertLevel)b.ReadByte(), Key = b.ReadString(), Text = b.ReadString(), Pause = b.ReadBoolean() });
                 if (k2)
                 {
-                    g.Detector = b.ReadBoolean() ? Detector.Read(b) : null;
+                    g.Detector = b.ReadBoolean() ? Detector.Read(b, k4) : null;
                     g.present2 = new Rng { S0 = b.ReadUInt64(), S1 = b.ReadUInt64(), S2 = b.ReadUInt64(), S3 = b.ReadUInt64() };
                     g.PendingDecision = b.ReadBoolean() ? Decision.Read(b) : null;
                     g.DecisionsRaised = b.ReadInt32();

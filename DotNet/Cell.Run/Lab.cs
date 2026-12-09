@@ -170,7 +170,7 @@ namespace Cell.Run
         // ------------------------------------------------------------------ analysis helpers
 
         static long Floor(Indicator i) => i == Indicator.Pathogen ? 10000 : i == Indicator.VenUrea ? 1000 : 1;
-        static bool IsDeathCount(Indicator i) => i >= Indicator.DeathsOxygen;
+        static bool IsDeathCount(Indicator i) => i >= Indicator.DeathsOxygen && i <= Indicator.DeathsStress;
 
         /// <summary>Matched-control band of an indicator over [from, to].</summary>
         static (long lo, long hi) Band(RunRes ctrl, Indicator i, int from, int to)

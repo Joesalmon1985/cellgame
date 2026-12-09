@@ -44,16 +44,19 @@ namespace Cell.Sim.Game
         DeathsWaste = 22,
         /// <summary>Cumulative deaths of every cause except Removed, Injury and Age (cells lost to the stress itself).</summary>
         DeathsStress = 23,
+        /// <summary>K4: live gut lining cells (they live half a day and are renewed by division; a gut that stops renewing
+        /// empties within hours and food can no longer be absorbed).</summary>
+        GutCells = 24,
     }
 
     public static class PinchIndicators
     {
-        public const int Count = 24;
+        public const int Count = 25;
         public static readonly string[] Names =
         {
             "ArtO2", "ArtGlucose", "ArtAmino", "ArtFatty", "VenUrea", "BodyWater", "StoredFat", "FatFullPermille", "Glycogen", "Pathogen",
             "Live", "RedCells", "HeartCells", "Neurons", "KidneyCells", "InjuryPermille", "PumpWork", "HeartAtp",
-            "DeathsOxygen", "DeathsEnergy", "DeathsNutrition", "DeathsHydration", "DeathsWaste", "DeathsStress",
+            "DeathsOxygen", "DeathsEnergy", "DeathsNutrition", "DeathsHydration", "DeathsWaste", "DeathsStress", "GutCells",
         };
 
         public static Indicator Parse(string name)
@@ -91,6 +94,7 @@ namespace Cell.Sim.Game
                 case Indicator.DeathsHydration: return w.Ledger.DeathsBy(Cause.Hydration);
                 case Indicator.DeathsWaste: return w.Ledger.DeathsBy(Cause.Waste);
                 case Indicator.DeathsStress: return StressDeaths(w);
+                case Indicator.GutCells: return w.CountByType[Budget.TGutLining];
                 default: return 0;
             }
         }
