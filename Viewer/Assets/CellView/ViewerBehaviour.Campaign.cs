@@ -153,15 +153,9 @@ namespace CellView
             if (v.Kind == ViewKind.Region && v.Region >= 0)
             {
                 App.LookAtRegion(v.Region);
-                if (App.Growth.Active)
-                {
-                    // the drawn world is scaled while the embryo grows: aim at where the region is drawn
-                    var f = App.Growth.WorldScale().MultiplyPoint3x4(new Vector3(c.Focus.x, 0f, c.Focus.z));
-                    c.Focus = new Vector3(f.x, gF0.y, f.z);
-                    c.Distance = Mathf.Clamp(App.Layout.Regions[v.Region].Radius * 2.4f * App.Growth.View, 10f, 100f);
-                }
             }
             else c.Overview();
+            glideFrames = v.Kind != ViewKind.Region;
             gF1 = c.Focus; gD1 = c.Distance; gY1 = c.Yaw; gP1 = c.Pitch;
             c.Focus = gF0; c.Distance = gD0; c.Yaw = gY0; c.Pitch = gP0;
             gF1.y = gF0.y;
@@ -183,8 +177,9 @@ namespace CellView
             c.Distance = Mathf.Exp(Mathf.Lerp(Mathf.Log(gD0), Mathf.Log(gD1), k));
             c.Yaw = Mathf.LerpAngle(gY0, gY1, k); c.Pitch = Mathf.Lerp(gP0, gP1, k);
             gSetF = c.Focus; gSetD = c.Distance; gSetY = c.Yaw; gSetP = c.Pitch;
-            if (glideT >= 1f) gliding = false;
+            if (glideT >= 1f) { gliding = false; if (glideFrames) c.Overview(); }   // U2: an overview keeps framing the growing body
         }
+        bool glideFrames;
 
         /// <summary>Finishes a running glide at once (captures and tests).</summary>
         public void FinishGlide() { if (!gliding) return; glideT = 1f - 1e-4f; gSetF = App.View.Focus; gSetD = App.View.Distance; gSetY = App.View.Yaw; gSetP = App.View.Pitch; UpdateGlide(1f); }

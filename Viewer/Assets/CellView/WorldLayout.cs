@@ -105,17 +105,20 @@ namespace CellView
         /// <summary>Per grid vertex: (local region index, weight) of the two strongest organ regions, the weights scaled so that
         /// they saturate inside an organ (as the terrain mesh UVs carry them to the flesh shader).</summary>
         public readonly Vector2[] Reg1, Reg2;
-        /// <summary>Embryo growth (EmbryoGrowth): how formed each organ region is, 0 (not yet: flat plain tissue) .. 1 (its
-        /// mound, pattern and face). All 1 outside gestation. The flesh shader mirrors <see cref="FlatAt(int)"/> through _CV_RegE.</summary>
+        /// <summary>Embryo growth (EmbryoGrowth): how formed each organ region's relief is, 0 (not yet: plain tissue) .. 1 (its
+        /// mound and pattern). All 1 outside gestation. The flesh shader mirrors <see cref="FlatAt(int)"/> through _CV_RegE.</summary>
         public readonly float[] Formed;
-        /// <summary>True while some region or the vessels are not fully formed (HeightAt and FluidAt then flatten).</summary>
+        /// <summary>U2: shown organ stage per region, 0 nothing, 1 founders arriving, 2 small organic growth, 3 forming tissue,
+        /// 4 recognisable organ (its face appears), 5 mature (EmbryoGrowth). All 5 outside gestation.</summary>
+        public readonly float[] Stage;
+        /// <summary>U2: per region, how busily its residents are building it (0..1, the flesh shader's weaving glow) and how
+        /// immature it still is (0 mature .. 1 just recognisable: activity glow and motion are fainter). 0 outside gestation.</summary>
+        public readonly float[] Build, Immature;
+        /// <summary>True while some region is not fully formed or the territory limits the body (HeightAt and FluidAt then flatten).</summary>
         public bool Growing;
-        /// <summary>How unformed the trunk vessels are (0 = formed): their channels sink to plain tissue (embryo growth).</summary>
-        public float VesselUnformed;
-        /// <summary>Embryo growth: the body so far is a disc of GrowReach around GrowCenter (unscaled world); beyond it there
-        /// is no body yet (the flesh shader melts it into the background, faces are hidden). Unbounded outside gestation.</summary>
-        public Vector2 GrowCenter;
-        public float GrowReach = float.MaxValue;
+        /// <summary>U2: the ground the developing body has so far (null or off = all of it). Hidden ground sinks below the plain
+        /// tissue; channels exist only where its vessel field says blood or lining cells have been.</summary>
+        public Territory Terr;
         /// <summary>Largest body outline radius (from BodyCenter).</summary>
         public float BodyExtent { get { float m = 0f; foreach (var r in OutlineR) m = Mathf.Max(m, r); return m; } }
         /// <summary>How far below the plain tissue (Plain) flattened fluid sinks.</summary>
@@ -157,6 +160,8 @@ namespace CellView
             BakeFields();
             Formed = new float[Regions.Length];
             for (int l = 0; l < Formed.Length; l++) Formed[l] = 1f;
+            Stage = new float[Regions.Length]; Build = new float[Regions.Length]; Immature = new float[Regions.Length];
+            for (int l = 0; l < Stage.Length; l++) Stage[l] = 5f;
             Reg1 = new Vector2[GridW * GridH]; Reg2 = new Vector2[GridW * GridH];
             var weights = new float[Regions.Length];
             for (int j = 0; j < GridH; j++)
@@ -191,10 +196,31 @@ namespace CellView
             return Mathf.Clamp01(ws) * (1f - f);
         }
 
-        /// <summary>A trunk channel before the blood, or a capillary loop of an unformed organ: the groove fills back to the ground
-        /// around it (Uncut). Walls count too (x ChannelFlat, saturated), so no half-filled groove outlines the vessel.</summary>
-        public float ChannelFlatAt(int k) =>
-            Mathf.Max(Mathf.Clamp01(TrunkGroove[k] * ChannelFlat) * VesselUnformed, Mathf.Clamp01(CapGroove[k] * ChannelFlat) * (1f - Formed[CapRegion[k]]));
+        Vector2 VertexPos(int k) => GridMin + new Vector2(k % GridW, k / GridW) * GridStep;
+
+        /// <summary>U2: a trunk channel or capillary loop where no blood has ridden and no vessel lining cell sits yet (the
+        /// territory's vessel field): the groove fills back to the ground around it (Uncut). Walls count too (x ChannelFlat,
+        /// saturated), so no half-filled groove outlines the vessel.</summary>
+        public float ChannelFlatAt(int k)
+        {
+            if (Terr == null || !Terr.On) return 0f;
+            float g = Mathf.Max(TrunkGroove[k], CapGroove[k]);
+            if (g <= 0f) return 0f;
+            return Mathf.Clamp01(g * ChannelFlat) * (Terr.W == GridW ? Terr.ChannelUnformedCell(k) : ChannelUnformedSampled(k));
+        }
+
+        float ChannelUnformedSampled(int k) { var p = VertexPos(k); return Terr.ChannelUnformedAt(p.x, p.y); }
+
+        /// <summary>U2: how far a ground point is from existing yet (0 grown or adult .. 1 not there).</summary>
+        public float HiddenAt(float x, float z) => Terr == null || !Terr.On ? 0f : Terr.HiddenAt(x, z);
+        /// <summary>U2: how hidden vertex k is (ground the body does not have yet): it sinks Territory.SinkDepth below the plain tissue.</summary>
+        public float HiddenAt(int k)
+        {
+            if (Terr == null || !Terr.On) return 0f;
+            if (Terr.W == GridW) return Terr.HiddenCell(k);
+            var p = VertexPos(k);
+            return Terr.HiddenAt(p.x, p.y);
+        }
 
         // ---------------------------------------------------------------- regions
 
@@ -623,26 +649,39 @@ namespace CellView
             return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
         }
 
-        public float HeightAt(float x, float z) => Growing ? SampleFlat(Height, 0f, x, z) : Sample(Height, x, z);
+        public float HeightAt(float x, float z) => Growing ? SampleFlat(Height, 0f, x, z, true) : Sample(Height, x, z);
+
+        /// <summary>U2: the ground where a creature stands. Every creature reveals the ground round itself (EmbryoGrowth stamps
+        /// the territory after it moves), so its feet go by the ground as it is once revealed: organs and channels flatten as
+        /// they form, but the territory's sinking does not apply (a walker at the edge of the known world does not dip into the
+        /// darkness in front of it).</summary>
+        public float StandAt(float x, float z) => Growing ? SampleFlat(Height, 0f, x, z, false) : Sample(Height, x, z);
+        /// <summary>U2: fluid surface (else ground) where a swimming creature is, as <see cref="StandAt"/>.</summary>
+        public float SwimAt(float x, float z) => Growing
+            ? Mathf.Max(SampleFlat(FluidLevel, FlatFluidBelow, x, z, false), SampleFlat(Height, 0f, x, z, false))
+            : Mathf.Max(Sample(FluidLevel, x, z), Sample(Height, x, z));
 
         // Sample with unformed organs pulled towards a floor level (embryo growth), as the shader does per vertex.
         /// <summary>Plain tissue height (no organ, no channel) at a world point.</summary>
         public float PlainAt(float x, float z) => Sample(Plain, x, z);
 
-        /// <summary>Field value at vertex k after embryo flattening: channels fill to Uncut, then unformed organs sink to Plain.</summary>
-        float Flat(float[] f, int k, float below)
+        /// <summary>Field value at vertex k after embryo flattening: channels fill to Uncut, unformed organs sink to Plain, and
+        /// ground the body does not have yet sinks below it (mirrored in the shader).</summary>
+        float Flat(float[] f, int k, float below, bool terr)
         {
             float v = Mathf.Lerp(f[k], Uncut[k] - below, ChannelFlatAt(k));
-            return Mathf.Lerp(v, Plain[k] - below, OrganFlatAt(k));
+            v = Mathf.Lerp(v, Plain[k] - below, OrganFlatAt(k));
+            float hid = terr ? HiddenAt(k) : 0f;
+            return hid > 0f ? Mathf.Lerp(v, Plain[k] - below - Territory.SinkDepth, hid) : v;
         }
 
-        float SampleFlat(float[] f, float below, float x, float z)
+        float SampleFlat(float[] f, float below, float x, float z, bool terr)
         {
             float gx = (x - GridMin.x) / GridStep, gz = (z - GridMin.y) / GridStep;
             gx = Mathf.Clamp(gx, 0f, GridW - 1.001f); gz = Mathf.Clamp(gz, 0f, GridH - 1.001f);
             int i = (int)gx, j = (int)gz; float u = gx - i, v = gz - j;
             int k = j * GridW + i;
-            float a = Flat(f, k, below), b = Flat(f, k + 1, below), c = Flat(f, k + GridW, below), d = Flat(f, k + GridW + 1, below);
+            float a = Flat(f, k, below, terr), b = Flat(f, k + 1, below, terr), c = Flat(f, k + GridW, below, terr), d = Flat(f, k + GridW + 1, below, terr);
             return (a + (b - a) * u) + ((c + (d - c) * u) - (a + (b - a) * u)) * v;
         }
 
@@ -655,7 +694,7 @@ namespace CellView
 
         /// <summary>Fluid surface height where there is fluid, else the terrain height.</summary>
         public float FluidAt(float x, float z) => Growing
-            ? Mathf.Max(SampleFlat(FluidLevel, FlatFluidBelow, x, z), SampleFlat(Height, 0f, x, z))
+            ? Mathf.Max(SampleFlat(FluidLevel, FlatFluidBelow, x, z, true), SampleFlat(Height, 0f, x, z, true))
             : Mathf.Max(Sample(FluidLevel, x, z), Sample(Height, x, z));
 
         /// <summary>Organ weights at a point (for colouring), into w (length Regions.Length). Returns the sum.</summary>

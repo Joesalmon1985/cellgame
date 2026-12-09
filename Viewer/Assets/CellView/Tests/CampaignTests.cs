@@ -167,7 +167,7 @@ namespace CellView.Tests
                     foreach (int r in list)
                     {
                         Assert.That(app.Layout.Regions[r].IsTrunk, Is.False);
-                        Assert.That(app.Layout.Formed[r], Is.GreaterThanOrEqualTo(CampaignViews.FormedAt), app.Layout.Regions[r].Name + " formed");
+                        Assert.That(app.Layout.Stage[r], Is.GreaterThanOrEqualTo(CampaignViews.FormedAt), app.Layout.Regions[r].Name + " recognisable");
                         Assert.That(app.Living.Organs.Last[r].Cells, Is.GreaterThan(0), app.Layout.Regions[r].Name + " inhabited");
                     }
                 }

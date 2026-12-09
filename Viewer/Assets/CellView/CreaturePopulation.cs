@@ -161,7 +161,10 @@ namespace CellView
             Act = new ActKind[Cap]; ActStart = new float[Cap]; ActDur = new float[Cap];
             SeenTick = new int[Cap]; SeenSkip = new int[Cap]; MorphFrom = new short[Cap]; MorphStart = new float[Cap];
             spawnFromParent = new byte[Cap]; spawnPos = new Vector3[Cap]; prevPos = new Vector3[Cap]; snapped = new byte[Cap];
-            bornUid = new long[Cap]; bornPool = new int[Cap];
+            bornUid = new long[Cap]; bornPool = new int[Cap]; bornMother = new int[Cap]; bornMotherUid = new long[Cap]; bornTick = new int[Cap];
+            EmergeStart = new float[Cap]; EmergeDur = new float[Cap]; FirstPos = new Vector3[Cap]; FirstFrom = new byte[Cap]; FirstRevealed = new byte[Cap];
+            LabourUntil = new float[Cap]; LabourWhat = new byte[Cap];
+            for (int i = 0; i < Cap; i++) { EmergeStart[i] = -1f; bornMother[i] = -1; LabourUntil[i] = -1f; }
             prevO2 = new int[Cap]; litterTick = new int[Cap]; litterCount = new int[Cap]; litterIdx = new byte[Cap];
             BodyScale = new float[Cap]; BudStart = new float[Cap]; BudDur = new float[Cap]; BudFrom = new Vector3[Cap]; BudDir = new Vector2[Cap]; Generous = new float[Cap]; BurstBorn = new byte[Cap];
             for (int i = 0; i < Cap; i++) { SlotUid[i] = -1; MorphFrom[i] = -1; DisStart[i] = -1f; bornUid[i] = -1; BudStart[i] = -1f; litterTick[i] = -1; }
@@ -250,24 +253,13 @@ namespace CellView
                     case ObsKind.Birth:
                     case ObsKind.BurstBirth:
                         spawnFromParent[ev.Slot] = 0; litterIdx[ev.Slot] = 0; BurstBorn[ev.Slot] = (byte)(ev.Kind == ObsKind.BurstBirth ? 1 : 0);
+                        bornMother[ev.Slot] = ev.OtherSlot; bornMotherUid[ev.Slot] = ev.OtherUid;
+                        int bp = ev.Pool;
+                        bornTick[ev.Slot] = ev.Tick;
                         if (ev.OtherSlot >= 0 && ev.OtherSlot < Cap && Active[ev.OtherSlot] != 0 && SlotUid[ev.OtherSlot] == ev.OtherUid)
-                        {
-                            int m = ev.OtherSlot;
-                            spawnFromParent[ev.Slot] = 1;
-                            // litter: several daughters of one mother in one tick (burst births) leave one after another, spread round her
-                            if (litterTick[m] == ev.Tick) litterCount[m]++; else { litterTick[m] = ev.Tick; litterCount[m] = 0; }
-                            int idx = litterCount[m];
-                            litterIdx[ev.Slot] = (byte)Mathf.Min(idx, 255);
-                            // the bud forms on the mother's flank (her local x axis, where the shader draws the waist), siblings spread
-                            float a = -Yaw[m] * Mathf.Deg2Rad + (ev.Kind == ObsKind.BurstBirth ? idx * 2.39996f : ((idx & 1) * Mathf.PI + (idx >> 1) * 0.5f));
-                            var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-                            float hm = HeightOf(SlotType[m]);
-                            BudFrom[ev.Slot] = Pos[m] + dir * (0.22f * hm);
-                            float th = a + Yaw[m] * Mathf.Deg2Rad; BudDir[m] = new Vector2(Mathf.Cos(th), Mathf.Sin(th));
-                            spawnPos[ev.Slot] = Pos[m] + dir * (0.62f * hm + 0.25f);
-                        }
-                        Queue.Push(ev.Slot, AnimKind.Birth, new PendingAnim { AtTick = ev.Tick, A = ev.OtherSlot, B = ev.Pool, Queued = Time });
-                        bornUid[ev.Slot] = ev.Uid; bornPool[ev.Slot] = ev.Pool;
+                            BudOn(ev.Slot, ev.OtherSlot, ev.Tick, ref bp);
+                        Queue.Push(ev.Slot, AnimKind.Birth, new PendingAnim { AtTick = ev.Tick, A = ev.OtherSlot, B = bp, Queued = Time });
+                        bornUid[ev.Slot] = ev.Uid; bornPool[ev.Slot] = bp;
                         break;
                     case ObsKind.Death:
                         if (SlotUid[ev.Slot] == ev.Uid && Active[ev.Slot] != 0)
@@ -298,6 +290,26 @@ namespace CellView
         }
 
         readonly long[] bornUid; readonly int[] bornPool;
+        readonly int[] bornMother; readonly long[] bornMotherUid;
+
+        // ---- U2: the world grows into existence ----
+        /// <summary>Is a ground point inside the body grown so far (EmbryoGrowth's territory)? Null = everywhere (adult).</summary>
+        public System.Func<float, float, bool> Revealed;
+        /// <summary>Is a region being built by its residents right now (EmbryoGrowth: in the womb, organ stage below mature)?</summary>
+        public System.Func<int, bool> Constructing;
+        /// <summary>Emergence out of the ground (a newborn whose mother is not shown): animation time it started, -1 none.</summary>
+        public readonly float[] EmergeStart, EmergeDur;
+        /// <summary>Where a creature was first shown and how: 1 budding from her shown mother, 2 out of the ground, 3 placed at
+        /// its home (start, reconciliation: no birth to show), 0 not yet.</summary>
+        public readonly Vector3[] FirstPos; public readonly byte[] FirstFrom;
+        /// <summary>1 when the first shown position lay on ground already grown (EmbryoGrowth's territory) at that moment.</summary>
+        public readonly byte[] FirstRevealed;
+        /// <summary>Cosmetic labour (organ under construction): animation time it ends and what it is (LabourTable index).</summary>
+        public readonly float[] LabourUntil; public readonly byte[] LabourWhat;
+        public long Emerged, EmergedAtMother, EmergedUnrevealed, Treks, LabourCosmetic, LabourReal;
+        public const byte FromMother = 1, FromGround = 2, FromHome = 3;
+        /// <summary>The slot of the latest journey started and the latest emergence (captures), -1 none.</summary>
+        public int LastTrek = -1, LastEmerge = -1;
 
         /// <summary>Seconds the remains of a death by this kernel cause stay at slow speed (the sequence runs over them).</summary>
         public static float CorpseBase(int cause)
@@ -320,6 +332,8 @@ namespace CellView
         {
             if (s < 0 || s >= Cap || Active[s] == 0) return "-";
             if (BudStart[s] >= 0f) return "simulated: birth (budding from her mother, Birth event)";
+            if (EmergeStart[s] >= 0f) return "simulated: birth (rising out of the ground: her mother is not shown, Birth event)";
+            if (LabourUntil[s] > Time && ActProgress(s) >= 0f) return "building its organ: " + Labour.Of(LabourWhat[s]).Label + " (cosmetic: the organ is still forming)";
             if (DisStart[s] >= 0f) return "simulated: relocation to pool " + SlotPool[s] + " (dissolve and reform: no route)";
             if (LegCount[s] > 0) return "simulated: relocation (" + MoveKind[s] + ") to pool " + SlotPool[s];
             if (ActProgress(s) >= 0f)
@@ -439,18 +453,55 @@ namespace CellView
         }
         int O2Design(int t) { IsExchanger(t); return o2Design[t]; }
 
+        readonly int[] bornTick;
+
+        /// <summary>A daughter starts as a bud on her shown mother m: on the mother's flank (her local x axis, where the shader
+        /// draws the waist), siblings of one litter spread round her. U2: she is born where her mother is shown (a germ-layer
+        /// mother's daughter may belong to a distant organ: the journey there follows the birth as its own transition).</summary>
+        void BudOn(int d, int m, int tick, ref int bp)
+        {
+            spawnFromParent[d] = 1;
+            if (DispPool[m] >= 0) bp = DispPool[m];
+            if (litterTick[m] == tick) litterCount[m]++; else { litterTick[m] = tick; litterCount[m] = 0; }
+            int idx = litterCount[m];
+            litterIdx[d] = (byte)Mathf.Min(idx, 255);
+            float a = -Yaw[m] * Mathf.Deg2Rad + (BurstBorn[d] != 0 ? idx * 2.39996f : ((idx & 1) * Mathf.PI + (idx >> 1) * 0.5f));
+            var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            float hm = HeightOf(SlotType[m]);
+            BudFrom[d] = Pos[m] + dir * (0.22f * hm);
+            float th = a + Yaw[m] * Mathf.Deg2Rad; BudDir[m] = new Vector2(Mathf.Cos(th), Mathf.Sin(th));
+            spawnPos[d] = Pos[m] + dir * (0.62f * hm + 0.25f);
+        }
+
         void Spawn(int s, long uid)
         {
+            if (bornUid[s] == uid && spawnFromParent[s] == 0)
+            {
+                // U2: her mother was born in the same frame (not shown yet when the events came): show the mother first, then
+                // the daughter buds from her like any other
+                int m = bornMother[s];
+                if (m >= 0 && m < Cap && m != s && m < W.High && W.CAlive[m] != 0 && O.Uid[m] == bornMotherUid[s])
+                {
+                    if (Active[m] == 0 || SlotUid[m] != O.Uid[m]) { if (Active[m] != 0) Retire(m); Spawn(m, O.Uid[m]); }
+                    if (Active[m] != 0 && SlotUid[m] == bornMotherUid[s])
+                    {
+                        int bp = bornPool[s];
+                        BudOn(s, m, bornTick[s], ref bp);
+                        bornPool[s] = bp;
+                    }
+                }
+            }
             Active[s] = 1; SlotUid[s] = uid; SlotType[s] = W.CType[s];
             Lateral[s] = Noise.U01(uid, 13U) * 2f - 1f; Phase[s] = Noise.U01(uid, 14U) * 6.2831853f;
             Yaw[s] = Noise.U01(uid, 15U) * 360f; Speed[s] = 0f; Pitch[s] = 0f; GaitPhase[s] = 0f;
             Act[s] = ActKind.None; MorphFrom[s] = -1;
             SeenTick[s] = O.LastTick[s]; SeenSkip[s] = O.SkippedSpec[s]; Generous[s] = -1f;
-            LegCount[s] = 0; DisStart[s] = -1f; latOff[s] = Vector2.zero; BudStart[s] = -1f;
+            LegCount[s] = 0; DisStart[s] = -1f; latOff[s] = Vector2.zero; BudStart[s] = -1f; EmergeStart[s] = -1f; LabourUntil[s] = -1f;
             prevO2[s] = W.Inv[s * World.CS + S.O2]; BodyScale[s] = ScaleOf(s);
             int pool = W.CPool[s];
             SlotPool[s] = pool;
             bool born = bornUid[s] == uid;
+            FirstFrom[s] = born ? (spawnFromParent[s] != 0 ? FromMother : FromGround) : FromHome;
             if (spawnFromParent[s] != 0 && born)
             {
                 // a daughter: she starts at her mother's side in the birth pool; settling and any relocation follow as
@@ -464,14 +515,71 @@ namespace CellView
                 if (away.sqrMagnitude > 1e-6f) Yaw[s] = Mathf.Atan2(away.x, away.z) * Mathf.Rad2Deg;
                 if (pool != bornPool[s]) Queue.Push(s, AnimKind.Movement, new PendingAnim { AtTick = W.Tick, A = pool, B = 1, Queued = Time });
             }
+            else if (born)
+            {
+                // U2: a newborn whose mother is not shown (born and gone within one frame's ticks, or her slot not shown yet):
+                // she rises out of the ground inside the body grown so far, at her own place if it is there, else where her
+                // mother lives, and walks on to her own place from there
+                var home = Routes.Home(uid, pool, SlotType[s]);
+                var hp = Routes.PosOf(home, out _, out _);
+                DispPool[s] = pool;
+                if (Revealed != null && !Revealed(hp.x, hp.y))
+                {
+                    // her own place is not grown yet: where her mother lives, else beside a creature of her pool or her
+                    // mother's (inhabited ground); she walks to her own place from there
+                    int m = bornMother[s];
+                    bool motherKnown = m >= 0 && m < Cap && m < W.High && W.CAlive[m] != 0 && O.Uid[m] == bornMotherUid[s];
+                    bool found = false;
+                    if (motherKnown)
+                    {
+                        int mp = W.CPool[m];
+                        bool shown = Active[m] != 0 && SlotUid[m] == O.Uid[m];
+                        var mh = shown ? At[m] : Routes.Home(O.Uid[m], mp, W.CType[m]);
+                        var q = Routes.PosOf(mh, out _, out _);
+                        if (Revealed(q.x, q.y)) { SetAt(s, mh); DispPool[s] = shown ? DispPool[m] : mp; found = true; EmergedAtMother++; }
+                    }
+                    for (int pass = 0; pass < 2 && !found; pass++)
+                    {
+                        int want = pass == 0 ? pool : motherKnown ? W.CPool[m] : -1;
+                        if (want < 0) break;
+                        for (int o = 0; o < Cap && !found; o++)
+                        {
+                            if (o == s || Active[o] == 0 || DispPool[o] != want || LegCount[o] != 0) continue;
+                            if (!Revealed(Pos[o].x, Pos[o].z)) continue;
+                            SetAt(s, At[o]); DispPool[s] = want; found = true;
+                        }
+                    }
+                    if (!found)
+                    {
+                        // else the inhabited ground nearest her own place
+                        int best = -1; float bd = float.MaxValue;
+                        for (int o = 0; o < Cap; o++)
+                        {
+                            if (o == s || Active[o] == 0 || LegCount[o] != 0 || DispPool[o] < 0 || !Revealed(Pos[o].x, Pos[o].z)) continue;
+                            float d2 = (new Vector2(Pos[o].x, Pos[o].z) - hp).sqrMagnitude;
+                            if (d2 < bd) { bd = d2; best = o; }
+                        }
+                        if (best >= 0) { SetAt(s, At[best]); DispPool[s] = DispPool[best]; found = true; }
+                    }
+                    if (!found) { EmergedUnrevealed++; SetAt(s, home); }   // nobody anywhere: her own place (revealed by her arrival)
+                    else if (DispPool[s] != pool || (Pos[s] - new Vector3(hp.x, Pos[s].y, hp.y)).sqrMagnitude > 0.04f)
+                        Queue.Push(s, AnimKind.Movement, new PendingAnim { AtTick = W.Tick, A = pool, B = 1, Queued = Time });
+                }
+                else SetAt(s, home);
+                Grow[s] = 0.35f; growRate[s] = 0.65f;
+                EmergeStart[s] = Time; EmergeDur[s] = Tier == PlayTier.Slow ? 1.6f : Tier == PlayTier.Medium ? 0.9f : 0.45f;
+                Emerged++; LastEmerge = s;
+            }
             else
             {
-                // no visible mother (start, or she was not shown): appears at her own place, growing in if newly born
+                // no birth to show (start, restart, a loaded save): at her own place
                 DispPool[s] = pool;
-                Grow[s] = born ? 0.2f : 1f; growRate[s] = born ? 0.8f : 0f;
+                Grow[s] = 1f; growRate[s] = 0f;
                 SetAt(s, Routes.Home(uid, pool, SlotType[s]));
             }
             spawnFromParent[s] = 0;
+            FirstPos[s] = FirstFrom[s] == FromMother ? BudFrom[s] : Pos[s];
+            FirstRevealed[s] = (byte)(Revealed == null || Revealed(FirstPos[s].x, FirstPos[s].z) ? 1 : 0);
             prevPos[s] = Pos[s];
             snapped[s] = 1 + (byte)SnapCause.Spawn;
             SnapCounts[(int)SnapCause.Spawn]++;
@@ -485,7 +593,7 @@ namespace CellView
             for (int s = 0; s < Cap; s++)
             {
                 if (Active[s] == 0) continue;
-                LegCount[s] = 0; DisStart[s] = -1f; BudStart[s] = -1f;
+                LegCount[s] = 0; DisStart[s] = -1f; BudStart[s] = -1f; EmergeStart[s] = -1f;
                 DispPool[s] = SlotPool[s];
                 var before = Pos[s];
                 Grow[s] = 1f; growRate[s] = 0f;
@@ -546,6 +654,10 @@ namespace CellView
                     if (actRule == null) actRule = new int[Cap];
                     actRule[s] = d.B;
                     if (d.B != -1) EmitFor(s, d.B, d.C);
+                    // U2: real work (synthesis, repair, storing, contraction, connection) by a resident of an organ still being
+                    // built also shows as building material laid into it
+                    var ak = (ActKind)(byte)d.A;
+                    if (Constructing != null && Labour.Builds(ak) && Constructing(DispPool[s] / 3)) { EmitBuild(s, true); LabourReal++; }
                     return dur;
                 }
             }
@@ -595,6 +707,73 @@ namespace CellView
             }
             Fx.ByWhat[what] += n;
             Fx.Log?.Invoke(s, rule, what);
+        }
+
+        // ---------------------------------------------------------------- U2: organs built by their residents
+
+        byte[] labourOfType;
+        byte LabourIndex(int t)
+        {
+            if (labourOfType == null)
+            {
+                var types = W.Reg.TypeById; labourOfType = new byte[types.Length];
+                for (int i = 0; i < types.Length; i++) labourOfType[i] = Labour.IndexOf(types[i] != null ? types[i].Name : null);
+            }
+            return t >= 0 && t < labourOfType.Length ? labourOfType[t] : (byte)0;
+        }
+
+        /// <summary>True when the creature can be shown building (resting at its place, nothing else playing).</summary>
+        public bool Idle(int s) => Active[s] != 0 && LegCount[s] == 0 && DisStart[s] < 0f && BudStart[s] < 0f && EmergeStart[s] < 0f && ActProgress(s) < 0f;
+
+        /// <summary>Cosmetic labour of a resident of an organ under construction (no kernel event: the organ grows with its
+        /// head count and age): the gesture of its kind of work and building material carried into the organ. Returns false
+        /// when it is busy with something real.</summary>
+        public bool StartLabour(int s)
+        {
+            if (!Idle(s)) return false;
+            byte li = LabourIndex(SlotType[s]);
+            var row = Labour.Of(li);
+            float dur = StartAction(s, row.Act, Playback.ActionSeconds(1.7f, PlaybackTps));
+            LabourUntil[s] = Time + dur; LabourWhat[s] = li;
+            EmitBuild(s, false);
+            LabourCosmetic++;
+            return true;
+        }
+
+        /// <summary>Building material from the creature into its organ: fibres, channel wall, muscle, stores, branches, sacs (by
+        /// type, Labour table). real = the trigger was a kernel action of the creature (more material).</summary>
+        void EmitBuild(int s, bool real)
+        {
+            int t = SlotType[s];
+            float h = HeightOf(t) * Mathf.Max(Grow[s], 0.3f);
+            var c = Pos[s] + Vector3.up * (0.5f * h);
+            float dist = Vector3.Distance(c, Eye);
+            if (dist > FxRange) return;
+            var row = Labour.Of(LabourIndex(t));
+            int pool = DispPool[s]; if (pool < 0) return;
+            var r = L.Regions[Mathf.Clamp(pool / 3, 0, L.Regions.Length - 1)];
+            var me = new Vector2(Pos[s].x, Pos[s].z);
+            float ang = Noise.U01(SlotUid[s] * 17 + (long)(Time * 3f), 53U) * 6.2831853f;
+            var dir = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang));
+            Vector2 q;
+            switch (row.Site)
+            {
+                case Labour.SiteChannel: q = r.CapLoop != null && !r.IsTrunk ? Nearest(r.CapLoop, me) + dir * 0.6f : me + dir * 2f; break;
+                case Labour.SiteCentre: q = r.IsRim || r.IsTrunk ? me + dir * 1.5f : Vector2.Lerp(me, r.Center, 0.55f) + dir * 0.8f; break;
+                case Labour.SiteBranch: q = me + dir * (3f + 3f * Noise.U01(SlotUid[s] + (long)(Time * 5f), 54U)); break;
+                default: q = me + dir * (1.2f + 1.6f * Noise.U01(SlotUid[s] + (long)(Time * 5f), 55U)); break;
+            }
+            float y = L.HeightAt(q.x, q.y) + 0.15f;
+            var b = new Vector3(q.x, y, q.y);
+            int n = real ? 4 : 3;
+            if (Tier == PlayTier.Medium) n = (n + 1) / 2; else if (Tier == PlayTier.Fast) n = 1;
+            float far = Mathf.Clamp(dist / 12f, 1f, 3f);
+            float span = Vector3.Distance(c, b);
+            for (int k = 0; k < n; k++)
+            {
+                var j = new Vector3(Noise.U01(SlotUid[s] + k, 63U) - 0.5f, 0f, Noise.U01(SlotUid[s] + k, 64U) - 0.5f) * 0.8f;
+                Fx.Emit(Time + k * 0.2f, c, b + j, row.Color, Mathf.Clamp(0.7f + span * 0.2f, 0.9f, 1.8f), far * row.Size, Mathf.Min(1.5f, 0.3f + span * 0.15f), row.Particle);
+            }
         }
 
         /// <summary>The other end of a rule's movement, from its Target: own pool = the fluid round the creature; paired pool =
@@ -663,12 +842,31 @@ namespace CellView
             int k; float len;
             if (from == to) k = Routes.Settle(ref place, to, SlotUid[s], SlotType[s], buf, 0, out len);
             else k = Routes.Build(ref place, from, to, SlotUid[s], SlotType[s], buf, 0, out len);
+            bool trek = false;
+            if (k < 0 && Revealed != null && to % 3 != 0 && from % 3 != 0)
+            {
+                // U2, in the womb: no kernel connection between the two places (a developing creature leaving its germ layer for
+                // its organ): a journey on foot over the ground, laying the first trail (EmbryoGrowth reveals the ground it walks)
+                place = At[s];
+                k = Routes.Trek(ref place, to, SlotUid[s], SlotType[s], buf, 0, out len);
+                trek = k > 0;
+                if (trek) { Treks++; LastTrek = s; }
+            }
             float budget = Playback.MoveBudget(tps);
             if (k == 0) { DispPool[s] = to; return 0f; }
             bool fluid = false;
             for (int i = 0; i < k; i++) fluid |= buf[i].Fluid;
+            // U2: in the womb a long developmental walk is a journey too (no sinking away mid-ground)
+            if (k > 0 && !fluid && !trek && developmental && Revealed != null && to % 3 != 0 && len / MaxRunSpeed > Playback.MaxMoveSeconds) { trek = true; Treks++; LastTrek = s; }
             RelocKind kind; float speed;
             if (k < 0) { kind = RelocKind.Dissolve; speed = 0f; }
+            else if (trek)
+            {
+                // a journey takes its time (animation never holds the kernel): a steady walk or run, faster at high speeds
+                kind = RelocKind.Migrate;
+                float most = tier == PlayTier.Slow ? 6.5f : tier == PlayTier.Medium ? 10f : 16f;
+                speed = Mathf.Clamp(len / Mathf.Max(budget, 4f), WalkSpeed * 1.5f, most);
+            }
             else if (developmental) { kind = RelocKind.Migrate; speed = Mathf.Clamp(len / budget, WalkSpeed, fluid ? Playback.MaxChannelSpeed(tps) : MaxRunSpeed); }
             else if (fluid) { kind = RelocKind.Channel; speed = Mathf.Clamp(len / budget, 6f, Playback.MaxChannelSpeed(tps)); }
             else
@@ -677,7 +875,7 @@ namespace CellView
                 speed = Mathf.Clamp(len / budget, kind == RelocKind.Walk ? WalkSpeed : RunSpeed, MaxRunSpeed);
             }
             // a journey on foot that cannot finish in time, or no route: the organic dissolve-and-reform
-            if (k > 0 && !fluid && len / MaxRunSpeed > Playback.MaxMoveSeconds) { kind = RelocKind.Dissolve; DissolveTooFar++; }
+            if (k > 0 && !fluid && !trek && len / MaxRunSpeed > Playback.MaxMoveSeconds) { kind = RelocKind.Dissolve; DissolveTooFar++; }
             else if (k < 0) DissolveNoRoute++;
             RelocCounts[(int)kind]++;
             MoveKind[s] = kind;
@@ -727,11 +925,11 @@ namespace CellView
         /// the surface, never below the channel floor.</summary>
         float YAt(int s, Vector2 q, bool fluid)
         {
-            float ground = L.HeightAt(q.x, q.y);
+            float ground = L.StandAt(q.x, q.y);
             int t = SlotType[s];
             if (fluid)
             {
-                float surf = L.FluidAt(q.x, q.y);
+                float surf = L.SwimAt(q.x, q.y);
                 if (surf - ground > 0.05f) { Swimming[s] = 1; return Mathf.Max(ground + 0.02f, surf - 0.55f * HeightOf(t) * Mathf.Max(Grow[s], 0.3f)); }
             }
             Swimming[s] = 0;
@@ -817,6 +1015,13 @@ namespace CellView
                     }
                 }
                 p = new Vector3(q.x, YAt(s, q, fluid), q.y);
+                if (EmergeStart[s] >= 0f)
+                {
+                    // U2: rising out of the ground (newborn without a shown mother): starts sunk to the top of her head
+                    float e = (Time - EmergeStart[s]) / Mathf.Max(EmergeDur[s], 1e-3f);
+                    if (e >= 1f) EmergeStart[s] = -1f;
+                    else p.y -= (1f - Mathf.SmoothStep(0f, 1f, e)) * HeightOf(t) * 0.95f;
+                }
                 Pos[s] = p;
                 if (budding) { Speed[s] = 0f; Finish(s, old, limit); continue; }
                 // facing, pitch and gait from the shown motion
@@ -831,7 +1036,7 @@ namespace CellView
                 if (Swimming[s] == 0 && sp > 0.1f)
                 {
                     float yr = Yaw[s] * Mathf.Deg2Rad; float fx = Mathf.Sin(yr) * 0.4f * size, fz = Mathf.Cos(yr) * 0.4f * size;
-                    float slope = (L.HeightAt(p.x + fx, p.z + fz) - L.HeightAt(p.x - fx, p.z - fz)) / (0.8f * size);
+                    float slope = (L.StandAt(p.x + fx, p.z + fz) - L.StandAt(p.x - fx, p.z - fz)) / (0.8f * size);
                     pitch = Mathf.Clamp(-Mathf.Atan(slope) * Mathf.Rad2Deg, -25f, 25f);
                 }
                 Pitch[s] = Mathf.MoveTowards(Pitch[s], pitch, 90f * dt);

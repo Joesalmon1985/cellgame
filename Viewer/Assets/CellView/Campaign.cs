@@ -90,11 +90,12 @@ namespace CellView
         public ViewEntry Back() { if (stack.Count > 1) stack.RemoveAt(stack.Count - 1); return Current; }
     }
 
-    /// <summary>U1: which regions Change View offers. A region is developed when the embryo growth state (Growth.cs) has formed
-    /// it, it has live residents (OrganLife), and it is not a blood trunk. Regions join the cycle as they form.</summary>
+    /// <summary>U1: which regions Change View offers. A region is developed when the embryo growth state (Growth.cs, U2) shows
+    /// it as a recognisable organ (stage 4 and up), it has live residents (OrganLife), and it is not a blood trunk. Regions
+    /// join the cycle as they become recognisable.</summary>
     public static class CampaignViews
     {
-        public const float FormedAt = 0.99f;
+        public const float FormedAt = EmbryoGrowth.Recognisable;
 
         public static void Developed(ViewerApp app, List<int> into)
         {
@@ -103,7 +104,7 @@ namespace CellView
             for (int r = 0; r < L.Regions.Length; r++)
             {
                 var reg = L.Regions[r];
-                if (reg.IsTrunk || r >= L.Formed.Length || L.Formed[r] < FormedAt) continue;
+                if (reg.IsTrunk || r >= L.Stage.Length || L.Stage[r] < FormedAt) continue;
                 if (r >= last.Length || last[r].Cells <= 0) continue;
                 into.Add(r);
             }

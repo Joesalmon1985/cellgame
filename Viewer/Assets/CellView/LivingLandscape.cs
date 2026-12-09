@@ -34,7 +34,7 @@ namespace CellView
         readonly float[] orgPh = new float[MaxRegions];
 
         static readonly int RegAId = Shader.PropertyToID("_CV_RegA"), RegBId = Shader.PropertyToID("_CV_RegB"), LivingId = Shader.PropertyToID("_CV_Living");
-        static readonly int RegCId = Shader.PropertyToID("_CV_RegC"), RegDId = Shader.PropertyToID("_CV_RegD"), RegEId = Shader.PropertyToID("_CV_RegE"), VesselId = Shader.PropertyToID("_CV_Vessel");
+        static readonly int RegCId = Shader.PropertyToID("_CV_RegC"), RegDId = Shader.PropertyToID("_CV_RegD"), RegEId = Shader.PropertyToID("_CV_RegE");
         static readonly int[] PropIds =
         {
             Shader.PropertyToID("_Overlay"), Shader.PropertyToID("_P0"), Shader.PropertyToID("_P1"), Shader.PropertyToID("_P2"),
@@ -125,9 +125,9 @@ namespace CellView
                 regC[i] = new Vector4((float)kd, a.x, a.y, a.z);
                 regD[i] = new Vector4(r.Center.x, r.Center.y, r.IsRim ? 1000f : r.Radius, orgPh[i]);
             }
-            for (int i = 0; i < n; i++) regE[i] = new Vector4(1f - L.Formed[i], 0f, 0f, 0f);   // embryo growth: how unformed (EmbryoGrowth)
+            // U2 embryo growth (EmbryoGrowth): how unformed, how busily being built, how immature (all 0 for the adult)
+            for (int i = 0; i < n; i++) regE[i] = new Vector4(1f - L.Formed[i], L.Build[i], L.Immature[i], 0f);
             Shader.SetGlobalVectorArray(RegEId, regE);
-            Shader.SetGlobalVector(VesselId, new Vector4(L.VesselUnformed, 0f, 0f, 0f));
             Shader.SetGlobalVectorArray(RegCId, regC);
             Shader.SetGlobalVectorArray(RegDId, regD);
             Shader.SetGlobalVectorArray(RegAId, regA);
@@ -155,11 +155,13 @@ namespace CellView
                     if (ch.DesignTotal[i] <= 0 && !(ok == OrganKind.Placenta ? Organs.Shown[i].z < 0.98f || Organs.Last[i].Cells > 0 : ok == OrganKind.Nursery && Organs.Last[i].Cells > 0)) continue;
                     wb = ch.Regions[i].State.Face; v = vit[i]; d = dmg[i]; tint = r.Tint;
                 }
-                // embryo growth: an organ shows its face once it is mostly formed, growing in as it fills
-                float formedK = i >= 0 ? Mathf.Clamp01((L.Formed[i] - 0.4f) / 0.6f) : 1f;
+                // U2 embryo growth: an organ's face appears when it becomes recognisable (stage 4) and grows to full size as it
+                // matures (stage 5); nothing is shown on ground the body has not grown yet
+                float formedK = i >= 0 ? Mathf.Clamp01((L.Stage[i] - (EmbryoGrowth.Recognisable - 0.2f)) / 1.2f) : 1f;
                 if (formedK <= 0f) continue;
+                formedK = 0.35f + 0.65f * formedK;
                 var pos = FacePosition(i, out float size);
-                if (L.GrowReach < float.MaxValue && (new Vector2(pos.x, pos.z) - L.GrowCenter).magnitude > L.GrowReach * 0.8f) continue;   // not grown yet
+                if (L.HiddenAt(pos.x, pos.z) > 0.5f) continue;   // not grown yet
                 size *= formedK;
                 size *= FaceScale * (0.8f + 0.2f * v);                                   // withered faces shrink a little
                 float beat = 0f;

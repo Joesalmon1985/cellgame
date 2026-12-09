@@ -112,6 +112,11 @@ namespace CellView
             public long WearSum;       // sum of World.WearOf over the live cells resident in the region (mean wear = WearSum / Cells)
             public int Trophoblasts;   // placenta: World.CountByType[TTrophoblast]
             public bool CordOpen;      // placenta: World.CordOpen
+            // U2 (embryo growth, Growth.cs): the organ's own residents
+            public int Tissue;         // live cells in the region's tissue and exterior pools
+            public int Blood;          // live cells in the region's blood pool
+            public int Lining;         // vessel lining cells in its tissue pool (they lay the capillary loop)
+            public int FirstBorn;      // earliest World.CBornTick of its tissue residents (int.MaxValue when none): the organ's age
         }
 
         /// <summary>Activity values (x main, y second, z third), each 0..1.5, as a pure function of the inputs:
@@ -191,6 +196,10 @@ namespace CellView
             }
         }
 
+        /// <summary>Samples the kernel now if the tick changed since the last sample (U2: the growth reads it before the frame's
+        /// LivingLandscape update).</summary>
+        public void SampleIfStale(World w, Observer o) { if (w.Tick != sampled) { Sample(w, o); sampled = w.Tick; } }
+
         public void Snap() { for (int r = 0; r < n; r++) Shown[r] = Target[r]; }
 
         void Sample(World w, Observer o)
@@ -198,6 +207,7 @@ namespace CellView
             var reg = w.Reg;
             if (liverKind == null) BuildLiverKinds(reg);
             var inp = new Inputs[n];
+            for (int r = 0; r < n; r++) inp[r].FirstBorn = int.MaxValue;
             int now = w.Tick - 1;
             var types = reg.TypeById;
             int tFatDesign = 0;
@@ -214,6 +224,13 @@ namespace CellView
                 if (fired) i.Fired++;
                 if (w.CBornTick[s] == now) i.Born++;
                 int t = w.CType[s];
+                if (pool % 3 == 0) i.Blood++;
+                else
+                {
+                    i.Tissue++;
+                    if (w.CBornTick[s] < i.FirstBorn) i.FirstBorn = w.CBornTick[s];
+                    if (t == Budget.TVesselLining) i.Lining++;
+                }
                 switch (k)
                 {
                     case OrganKind.Heart:

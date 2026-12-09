@@ -377,6 +377,39 @@ namespace CellView
             return n - off;
         }
 
+        /// <summary>U2: a journey on foot over the ground from `at` to the creature's own place in pool `to`, for moves the
+        /// kernel graph has no channel for (a developing cell leaving its germ layer for a distant organ). A gentle curve
+        /// (bend and side from the uid) cut into straight legs; the last leg steps into the channel when the place is a
+        /// blood pool. `at` becomes the arrival place. Returns the number of legs (0 when already there).</summary>
+        public int Trek(ref Place at, int to, long uid, short type, Leg[] buf, int off, out float length)
+        {
+            length = 0f;
+            var dest = Home(uid, to, type);
+            var p0 = PosOf(at, out _, out _);
+            var p1 = PosOf(dest, out _, out _);
+            var d = p1 - p0; float dist = d.magnitude;
+            if (dist < 0.05f) { at = dest; return 0; }
+            int n = Mathf.Clamp(Mathf.CeilToInt(dist / 3f), 1, MaxLegs - 2);
+            float wob = Mathf.Min(2.2f, 0.05f * dist), ph = Noise.U01(uid, 59U) * 6.2831853f, waves = 1f + Mathf.Floor(dist / 25f);
+            var perp = new Vector2(-d.y, d.x) / dist;
+            float bend = (Noise.U01(uid, 57U) < 0.5f ? -1f : 1f) * (0.08f + 0.14f * Noise.U01(uid, 58U)) * dist;
+            var ctrl = (p0 + p1) * 0.5f + perp * bend;
+            int k = off; var prev = p0;
+            bool startOnChannel = at.Kind != PlaceKind.Point, endOnChannel = dest.Kind != PlaceKind.Point;
+            for (int i = 1; i <= n; i++)
+            {
+                float t = i / (float)n;
+                var b = (1 - t) * (1 - t) * p0 + 2 * (1 - t) * t * ctrl + t * t * p1;
+                if (i < n) b += perp * (wob * Mathf.Sin(t * Mathf.PI * waves + ph) * Mathf.Sin(t * Mathf.PI));   // meandering, ends fixed
+                float latA = i == 1 && startOnChannel ? 1f : 0f, latB = i == n && endOnChannel ? 1f : 0f;
+                buf[k++] = Line(prev, b, latA, latB, i == n && dest.Fluid);
+                prev = b;
+            }
+            for (int i = off; i < k; i++) length += buf[i].Len;
+            at = dest;
+            return k - off;
+        }
+
         static bool Room(Leg[] buf, int n, int k) => n + k <= buf.Length;
 
         Leg OnPath(Path2 p, float a, float b, bool fluid)

@@ -25,11 +25,15 @@ Shader "CellView/Flesh"
             #include "CellViewCommon.cginc"
 
             float _Wet, _Emit, _Wave, _Veins, _FlatOnly;
-            // embryo growth (EmbryoGrowth via LivingLandscape): x = how UNformed each organ region is (0 = formed, the default),
-            // so its mound, grooves and fluid sink to plain tissue; mirrors WorldLayout.FlatAt
+            // embryo growth (U2, EmbryoGrowth via LivingLandscape): x = how UNformed each organ region is (0 = formed, the default),
+            // so its mound and pattern sink to plain tissue (mirrors WorldLayout.OrganFlatAt); y = how busily its residents are
+            // building it (a weaving glow); z = how immature it still is (activity glow fainter). All 0 for the adult.
             float4 _CV_RegE[32];
-            float4 _CV_Vessel;     // x = how unformed the trunk vessels are (their channels sink too)
-            float4 _CV_Grow;       // embryo growth: (centre x, z, reach, 1 while bounded); beyond the reach there is no body yet
+            // territory (U2, Territory.Apply): r = ground grown, g = vessel laid, sampled per vertex; x of _CV_TerrOn = 1 while on.
+            // Ground not grown sinks SinkDepth below plain tissue and melts into the background; channels not laid fill back
+            // to the uncut ground (mirrors WorldLayout.Flat / ChannelFlatAt / HiddenAt)
+            sampler2D _CV_Terr;
+            float4 _CV_TerrRect, _CV_TerrOn;
             float4 _CV_Bg;         // camera background (rgb), a = 1 when set: the ground outside the body melts into it
             // living landscape (D5): per organ region, set by LivingLandscape from kernel-derived conditions
             float4 _CV_RegA[32];   // vitality 0..1, crowding 0..1, damage 0..1, activity 0..1
@@ -40,7 +44,7 @@ Shader "CellView/Flesh"
             float4 _CV_RegD[32];   // region centre x, z, radius, organ cycle phase (rate from the activity; the phase is cosmetic)
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; float2 r1 : TEXCOORD0; float2 r2 : TEXCOORD1; float2 r3 : TEXCOORD2; float2 r4 : TEXCOORD3; float2 r5 : TEXCOORD4; };
-            struct v2f { float4 pos : SV_POSITION; float3 wpos : TEXCOORD0; float3 nrm : TEXCOORD1; float4 col : COLOR; float4 cond : TEXCOORD2; float2 extra : TEXCOORD3; float4 org : TEXCOORD4; float outside : TEXCOORD5; };
+            struct v2f { float4 pos : SV_POSITION; float3 wpos : TEXCOORD0; float3 nrm : TEXCOORD1; float4 col : COLOR; float4 cond : TEXCOORD2; float2 extra : TEXCOORD3; float4 org : TEXCOORD4; float outside : TEXCOORD5; float2 grow : TEXCOORD6; };
 
             // organ signature (mirrors OrganShapes.Static in OrganLife.cs): the static relief is baked into the terrain (WorldLayout),
             // so creatures stand on it; here only the pattern mask (y) and the activity-driven motion (x, height change) are made
@@ -130,16 +134,21 @@ Shader "CellView/Flesh"
                 v2f o;
                 float4 wp = mul(unity_ObjectToWorld, v.vertex);
                 float t = _Time.y;
-                float flat = 0, flatCh = 0;   // WorldLayout.OrganFlatAt / ChannelFlatAt
+                float flat = 0, flatCh = 0, hid = 0, build = 0;   // WorldLayout.OrganFlatAt / ChannelFlatAt / HiddenAt
                 {
                     float a1 = v.r1.y, a2 = v.r2.y, as2 = a1 + a2;
                     if (as2 > 0.001)
                     {
                         int j1 = (int)(v.r1.x + 0.5), j2 = (int)(v.r2.x + 0.5);
                         flat = saturate(as2) * (_CV_RegE[j1].x * a1 + _CV_RegE[j2].x * a2) / as2;
+                        build = saturate(as2) * (_CV_RegE[j1].y * a1 + _CV_RegE[j2].y * a2) / as2;
                     }
-                    flatCh = saturate(v.r3.x * 4.0) * _CV_Vessel.x;                          // trunk vessels not yet formed (x WorldLayout.ChannelFlat)
-                    flatCh = max(flatCh, saturate(v.r4.y * 4.0) * _CV_RegE[(int)(v.r4.x + 0.5)].x);   // an unformed organ's capillary loop
+                    if (_CV_TerrOn.x > 0.5)
+                    {
+                        float4 tr = tex2Dlod(_CV_Terr, float4((wp.xz - _CV_TerrRect.xy) * _CV_TerrRect.zw, 0, 0));
+                        hid = 1.0 - smoothstep(0.3, 0.62, tr.r);                              // Territory.Lo, Hi
+                        flatCh = saturate(max(v.r3.x, v.r4.y) * 4.0) * (1.0 - smoothstep(0.3, 0.62, tr.g));   // no lining or blood here yet (x WorldLayout.ChannelFlat)
+                    }
                 }
                 wp.y = lerp(wp.y, v.r5.y, flatCh);                                      // the channel fills back to the uncut ground (WorldLayout.Uncut)
                 wp.y = lerp(wp.y, v.r5.x, flat);                                        // the unformed organ sinks to plain tissue (WorldLayout.Plain)
@@ -184,7 +193,9 @@ Shader "CellView/Flesh"
                 else o.org = float4(0, 0, 0, 0);
                 wp.y = yFlat + (wp.y - yFlat) * (1.0 - flat);                           // an unformed organ has no relief or motion yet
                 o.org.w = flat;
+                wp.y = lerp(wp.y, v.r5.x - 3.2, hid);                                   // not grown yet: sunk below the body (Territory.SinkDepth)
                 o.outside = v.r3.y;
+                o.grow = float2(hid, build * (1.0 - flat * 0.5));
                 o.cond = float4(A.x, A.y, A.z, saturate(ws));
                 o.extra = float2(A.w, B.x);
                 o.wpos = wp.xyz;
@@ -227,7 +238,9 @@ Shader "CellView/Flesh"
                 {
                     float kind = i.org.x, m = i.org.y * (1.0 - i.org.w); int id = (int)(i.org.z + 0.5);
                     float4 C = _CV_RegC[id], D = _CV_RegD[id];
-                    albedo *= lerp(float3(1, 1, 1), organTint(kind), infl);
+                    float young = _CV_RegE[id].z;                                // U2: an organ just recognisable glows and moves less
+                    C.yzw *= 1.0 - 0.65 * young;
+                    albedo *= lerp(float3(1, 1, 1), organTint(kind), infl * (1.0 - 0.4 * young));
                     albedo *= 1.0 - 0.42 * m;                                    // pattern grooves (bands, folds, pores, ridges)
                     float pulseA = 0.5 + 0.5 * sin(D.w);
                     if (kind < 1.5) orgEm = float3(0.9, 0.1, 0.1) * m * C.y * pulseA * 0.35;                                  // heart: bands flush on the beat
@@ -261,10 +274,31 @@ Shader "CellView/Flesh"
                 float pulse = 0.75 + 0.25 * sin(_Time.y * 1.6 + p.x * 0.06 + p.z * 0.045);
                 float3 emis = (i.col.rgb * 1.3 + float3(0.15, 0.0, 0.05)) * i.col.a * _Emit * pulse * glowK + float3(0.5, 0.05, 0.2) * vein * 0.12 * pulse * saturate(dot(i.col.rgb, float3(0.6, 0.3, 0.1)) * 5.0);
                 emis *= 1.0 - i.org.w;                                                   // unformed tissue does not glow
+                // U2 construction: residents weaving the organ, a drifting net of warm fibres over it while it is being built
+                float build = i.grow.y;
+                if (build > 0.001)
+                {
+                    float t2 = _Time.y;
+                    float f1 = pow(saturate(1.0 - abs(sin(p.x * 1.7 + 1.6 * sin(p.z * 0.45 + t2 * 0.3)))), 10.0);
+                    float f2 = pow(saturate(1.0 - abs(sin(p.z * 1.9 - 1.4 * sin(p.x * 0.5 - t2 * 0.25)))), 10.0);
+                    float patch = smoothstep(0.35, 0.75, cv_noise(p * 0.22 + float3(0, t2 * 0.08, 0)));
+                    float weave = saturate(f1 + f2) * (0.35 + 0.65 * patch);
+                    albedo = lerp(albedo, float3(0.85, 0.62, 0.55), weave * build * 0.45);
+                    orgEm += float3(1.0, 0.7, 0.55) * weave * build * 0.38 * (0.7 + 0.3 * sin(t2 * 2.0 + p.x * 0.3));
+                }
                 float3 c = cv_light(albedo, n, p, wet) + emis + orgEm;
                 c = cv_fog(c, p);
-                float grown = _CV_Grow.w * smoothstep(_CV_Grow.z * 0.78, _CV_Grow.z, length(p.xz - _CV_Grow.xy));
-                c = lerp(c, _CV_Bg.rgb, saturate(max(i.outside, grown)) * _CV_Bg.a);
+                // U2 territory: ground not grown yet melts into the darkness; a faint living membrane glows at the growing edge
+                float hid = i.grow.x;
+                if (_CV_TerrOn.x > 0.5)
+                {
+                    // per pixel: the field sampled here, so the edge follows a smooth ragged contour, not the vertex grid
+                    float gr = tex2D(_CV_Terr, (p.xz - _CV_TerrRect.xy) * _CV_TerrRect.zw).r + 0.16 * (cv_noise(p * 0.7) - 0.5);
+                    hid = max(1.0 - smoothstep(0.3, 0.62, gr), hid * 0.6);
+                }
+                float edge = saturate(hid * (1.0 - hid) * 4.0) * (0.6 + 0.4 * cv_noise(p * 0.6 + float3(0, _Time.y * 0.4, 0)));
+                c += float3(0.55, 0.16, 0.22) * edge * 0.35 * (1.0 - hid);
+                c = lerp(c, _CV_Bg.rgb, saturate(max(i.outside, smoothstep(0.15, 0.85, hid + 0.12 * (cv_noise(p * 0.5) - 0.5)))) * _CV_Bg.a);
                 return fixed4(c, 1);
             }
             ENDCG
