@@ -46,6 +46,168 @@ namespace CellView
             for (int i = 0; i < maxFrames && !cond(); i++) yield return null;
         }
 
+        /// <summary>Steps flat out (AdvanceTicks, no drawing) until a decision is pending, the life ends or the tick limit.</summary>
+        void AdvanceToDecision(int limit)
+        {
+            var h = App.Host;
+            while (!h.WaitingForDecision && !h.Over && h.Tick < limit) App.AdvanceTicks(System.Math.Min(1440, limit - h.Tick));
+        }
+
+        string DecisionText(Decision d)
+        {
+            var g = App.Host.Game; var sb = new StringBuilder();
+            sb.Append("decision #" + d.Number + " at " + GameSession.TickText(d.Tick) + ", " + d.PinchId + ", " + d.Region + ": \"" + d.Message + "\"; power " + g.PowerMilli / 1000 + "; options:");
+            for (int i = 0; i < d.Options.Length; i++) sb.Append(" [" + (i == d.NothingIndex ? 4 : i + 1) + "] " + d.Options[i].Name + " (" + d.Options[i].Cost + (g.CanAfford(i) ? "" : ", unaffordable") + ")");
+            return sb.ToString();
+        }
+
+        /// <summary>U1 campaign capture: campaign seed 5 (K2 probe: a maternal air decision at gestation day 12 and a hunger
+        /// decision at age 1.6). Miracle at the first decision, Do Nothing at the second. The end screen comes from a staged
+        /// lethal thin-air branch of the same body (GameSession.Branch, the laboratory's API), which raises its own decision.</summary>
+        IEnumerator CampaignCapture(string dir, StringBuilder log, StringBuilder fails, System.Action<bool> done)
+        {
+            var inv = CultureInfo.InvariantCulture;
+            const ulong seed = 5;
+            NewCampaign(seed);
+            var h = App.Host; var g = h.Game;
+            if (!IsCampaign) { fails.AppendLine("Guardian did not start a campaign"); done(false); yield break; }
+            yield return Frames(150);
+            yield return Shot(dir, "c01_conception", log, fails);
+            log.AppendLine("campaign seed " + seed + ": step " + CampaignStep + " (" + CampaignSpeed.Label(CampaignStep) + "), developed regions " + DevelopedRegions.Count);
+
+            // the slowest step: the world keeps moving between ticks
+            SetCampaignSpeed(1);
+            int t0 = h.Tick; float anim0 = App.Pop.Time;
+            yield return Frames(180);
+            yield return Shot(dir, "c02_speed_slowest", log, fails);
+            log.AppendLine(string.Format(inv, "slowest step ({0}): {1} ticks in {2:0.0} s of animation", CampaignSpeed.Label(1), h.Tick - t0, App.Pop.Time - anim0));
+
+            // to the first decision at x15
+            SetCampaignSpeed(7);
+            var sw = Stopwatch.StartNew();
+            AdvanceToDecision(30 * Budget.TicksPerDay);
+            sw.Stop();
+            log.AppendLine(string.Format(inv, "flat out to the first decision: tick {0} in {1:0.0} s", h.Tick, sw.Elapsed.TotalSeconds));
+            if (!h.WaitingForDecision) { fails.AppendLine("no first decision by day 30"); done(false); yield break; }
+            var d = g.PendingDecision;
+            log.AppendLine(DecisionText(d));
+            yield return Frames(90);
+            int tWait = h.Tick;
+            yield return Shot(dir, "c03_decision_pending", log, fails);
+            if (h.Tick != tWait) fails.AppendLine("the clock moved while a decision was pending");
+            // a narrower window
+            Screen.SetResolution(1100, 800, FullScreenMode.Windowed);
+            yield return Frames(40);
+            yield return Shot(dir, "c03n_decision_narrow", log, fails);
+            Screen.SetResolution(1600, 900, FullScreenMode.Windowed);
+            yield return Frames(40);
+            // choose the first affordable miracle
+            int pick = -1;
+            for (int b = 0; b < 3 && pick < 0; b++) { int o = DecisionButtons.OptionOf(d, b); if (o >= 0 && g.CanAfford(o)) pick = b; }
+            if (pick < 0) { fails.AppendLine("no affordable miracle at the first decision"); done(false); yield break; }
+            int p0 = g.PowerMilli, hist = g.History.Count;
+            if (!ChooseButton(pick)) { fails.AppendLine("ChooseButton refused an affordable miracle"); done(false); yield break; }
+            yield return WaitUntil(() => g.History.Count > hist, 600);
+            yield return Frames(12);
+            var cmd = g.History.Count > hist ? g.History[g.History.Count - 1] : null;
+            log.AppendLine("chose button " + (pick + 1) + ": " + (cmd != null ? cmd.ToString() : "NOT APPLIED") + "; power " + p0 / 1000 + " -> " + g.PowerMilli / 1000 + "; resumed at step " + CampaignStep + " (before the decision " + SpeedBeforeDecision + ")");
+            if (cmd == null || cmd.Status != CmdStatus.Done) fails.AppendLine("the chosen miracle did not resolve Done");
+            if (CampaignStep != 7) fails.AppendLine("did not resume at the speed before the decision");
+            yield return Shot(dir, "c04_after_choice", log, fails);
+
+            // Change View on two organs (smooth glides)
+            int regions = 0;
+            for (int k = 0; k < 12 && regions < 2; k++)
+            {
+                ChangeView();
+                if (CurrentView.Kind != ViewKind.Region) continue;
+                regions++;
+                yield return Frames(110);
+                string rn = App.Layout.Regions[CurrentView.Region].Name;
+                yield return Shot(dir, "c0" + (4 + regions) + "_view_" + rn.ToLowerInvariant(), log, fails);
+                log.AppendLine("change view -> " + rn + " (developed: " + string.Join(", ", DevelopedNames()) + "), glide finished " + !Gliding);
+            }
+            if (regions < 2) fails.AppendLine("Change View found fewer than two developed regions");
+
+            // a selected creature with its name, then a second click (the first-person hook, no effect yet)
+            int cell = -1;
+            if (CurrentView.Kind == ViewKind.Region)
+                for (int i = 0; i < App.Pop.Cap && cell < 0; i++)
+                    if (App.Pop.Active[i] != 0 && h.W.IsAlive(i) && h.W.PoolOf(i) / 3 == CurrentView.Region) cell = i;
+            for (int i = 0; i < App.Pop.Cap && cell < 0; i++) if (App.Pop.Active[i] != 0 && h.W.IsAlive(i)) cell = i;
+            if (cell < 0) { fails.AppendLine("no creature to select"); done(false); yield break; }
+            SetCampaignSpeed(CampaignSpeed.Start);
+            App.Selection.Select(cell, App.Pop.SlotUid[cell]); CampaignClick(-1);
+            App.View.LookAt(App.Pop.Pos[cell], 24f, App.View.Yaw, 50f);
+            yield return Frames(40);
+            yield return Shot(dir, "c07_creature_selected", log, fails);
+            string expect = CreatureNames.Of(seed, h.Obs.Uid[cell]);
+            log.AppendLine("selected slot " + cell + ": \"" + SelectedName + "\" (CreatureNames.Of " + expect + ")");
+            if (SelectedName != expect) fails.AppendLine("selected name differs from CreatureNames.Of");
+            CampaignClick(App.Selection.Uid);
+            log.AppendLine("second click on the same creature: hook raised " + SecondClicks + " time(s), view " + CurrentView);
+
+            // a fast step: the fastest, with the existing aggregation
+            App.Selection.Clear(); Views.Replace(ViewEntry.Overview); GlideTo(ViewEntry.Overview); FinishGlide();
+            SetCampaignSpeed(CampaignSpeed.Max);
+            long s0 = h.TotalTicksStepped; var ws = Stopwatch.StartNew(); int frames = 0; double fsum = 0;
+            while (ws.Elapsed.TotalSeconds < 4.0 && !h.WaitingForDecision && !h.Over) { yield return null; frames++; fsum += Time.unscaledDeltaTime; }
+            yield return Shot(dir, "c08_speed_fast", log, fails);
+            log.AppendLine(string.Format(inv, "fastest step at {0}: {1:0} ticks/s, {2:0.0} frames/s (frame {3:0.0} ms), {4} creatures", GameTime.AgeText(h.W), (h.TotalTicksStepped - s0) / ws.Elapsed.TotalSeconds, frames / ws.Elapsed.TotalSeconds, fsum / System.Math.Max(1, frames) * 1000, h.W.Live));
+
+            // the second decision: Do Nothing
+            SetCampaignSpeed(9);
+            sw.Restart();
+            AdvanceToDecision(75 * Budget.TicksPerDay);
+            sw.Stop();
+            log.AppendLine(string.Format(inv, "flat out to the second decision: tick {0} in {1:0.0} s", h.Tick, sw.Elapsed.TotalSeconds));
+            if (!h.WaitingForDecision) { fails.AppendLine("no second decision by day 75" + (h.Over ? " (died: " + h.W.DeathCause + ")" : "")); done(false); yield break; }
+            d = g.PendingDecision;
+            log.AppendLine(DecisionText(d));
+            yield return Frames(60);
+            yield return Shot(dir, "c09_decision2_pending", log, fails);
+            p0 = g.PowerMilli; int nd = g.Decisions.Count;
+            if (!ChooseButton(3)) fails.AppendLine("Do Nothing was refused");
+            yield return Frames(30);
+            log.AppendLine("chose Do Nothing: power " + p0 / 1000 + " -> " + g.PowerMilli / 1000 + ", decisions answered " + g.Decisions.Count + ", resumed at step " + CampaignStep);
+            if (g.Decisions.Count != nd + 1 || g.Decisions[g.Decisions.Count - 1].MiracleId != null) fails.AppendLine("Do Nothing was not recorded");
+            yield return Shot(dir, "c10_after_nothing", log, fails);
+
+            // the Esc menu
+            OpenPause(); yield return Frames(8);
+            yield return Shot(dir, "c11_esc_menu", log, fails);
+            Resume();
+
+            // end of life with the retry button: a staged lethal thin-air branch of this body
+            var plan = new System.Collections.Generic.List<Challenge> { new Challenge { Kind = ChallengeKind.LowOxygen, Level = 15, Warn = h.Tick + 30 - Budget.TicksPerDay, Start = h.Tick + 30, End = h.Tick + 30 + 3 * Budget.TicksPerDay } };
+            var staged = GameSession.Branch(GameConfig.Campaign(seed), Checkpoint.Load(Registry.Default, Checkpoint.Save(h.W)), plan);
+            StartGame(staged, GuardianSpeed, null);
+            h = App.Host; g = h.Game;
+            int answered = 0;
+            for (int guard = 0; guard < 400 && !h.Over; guard++)
+            {
+                AdvanceToDecision(h.Tick + 120);
+                if (h.WaitingForDecision) { ChooseButton(3); answered++; }
+            }
+            log.AppendLine("staged thin air (15 %): " + (h.Over ? "died at " + GameTime.AgeText(h.W) + ", " + h.W.DeathCause : "still alive") + "; decisions answered with Do Nothing " + answered + "; last decision save " + (g.LastDecisionSave != null));
+            yield return WaitUntil(() => screen == GameScreen.EndOfLife, 600);
+            yield return Frames(20);
+            if (screen != GameScreen.EndOfLife) fails.AppendLine("no end screen in the campaign");
+            if (g.LastDecisionSave == null) fails.AppendLine("no last decision to return to");
+            yield return Shot(dir, "c12_end_retry", log, fails);
+            if (ReturnToLastDecision())
+            {
+                yield return Frames(60);
+                log.AppendLine("return to the last decision: pending " + (App.Host.WaitingForDecision ? DecisionText(App.Host.Game.PendingDecision) : "NONE"));
+                if (!App.Host.WaitingForDecision) fails.AppendLine("return to the last decision did not restore a pending decision");
+                yield return Shot(dir, "c13_retry_pending", log, fails);
+            }
+            else fails.AppendLine("ReturnToLastDecision returned nothing");
+            done(true);
+        }
+
+        System.Collections.Generic.IEnumerable<string> DevelopedNames() { foreach (int r in DevelopedRegions) yield return App.Layout.Regions[r].Name; }
+
         IEnumerator CaptureRun(string dir)
         {
             Directory.CreateDirectory(dir);
@@ -63,6 +225,16 @@ namespace CellView
             helpOpen = true; yield return Frames(5);
             yield return Shot(dir, "02_help", log, fails);
             helpOpen = false;
+
+            // 1b the campaign (U1): seven buttons, two decisions answered by script, views, speeds, a named creature, the Esc
+            // menu, and an end screen with "return to the last decision"
+            {
+                bool ok = true;
+                var e = CampaignCapture(dir, log, fails, r => ok = r);
+                while (e.MoveNext()) yield return e.Current;
+                if (!ok) goto End;
+            }
+            h = App.Host;
 
             // 2 gestation HUD: Guardian seed 1, grown flat out to day 4, then x4 with the heart selected
             NewGame(GameMode.Guardian, 1);
@@ -192,12 +364,12 @@ namespace CellView
             yield return Shot(dir, "10_end_of_life", log, fails);
 
         End:
-            bool ok = fails.Length == 0;
-            log.AppendLine(ok ? "GAME CAPTURE PASS" : "GAME CAPTURE FAIL\n" + fails);
+            bool pass = fails.Length == 0;
+            log.AppendLine(pass ? "GAME CAPTURE PASS" : "GAME CAPTURE FAIL\n" + fails);
             File.WriteAllText(Path.Combine(dir, "game_capture.txt"), log.ToString());
             UnityEngine.Debug.Log("CellView game capture:\n" + log);
             yield return Frames(2);
-            Application.Quit(ok ? 0 : 1);
+            Application.Quit(pass ? 0 : 1);
         }
     }
 }
