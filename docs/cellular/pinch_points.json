@@ -11,7 +11,7 @@
     "early_warning": "the primary indicator 100 permille (10 %) beyond the healthy range; first_warning is when a fatal run crosses it",
     "critical": "lasting stresses: primary value when the point of no return is reached in the fatal runs (median of seeds); instantaneous insults: midway between the most severe survived and the least severe fatal extreme",
     "deterioration": "harm: organism death, or at least 10 extra cell deaths (not removal, injury or age) over the control, or (lasting stresses) the primary indicator beyond the early-warning edge",
-    "point_of_no_return": "lasting stresses: the earliest stress end (ticks after the stress start) at which the fatal level is still fatal; ending the stress earlier is survived. Bisected at the pinch point\u0027s resolution.",
+    "point_of_no_return": "lasting stresses: the earliest stress end (ticks after the stress start) at which the fatal level is still fatal; ending the stress earlier is survived. Bisected at the pinch point's resolution.",
     "intervention_window_ticks": "point of no return minus first warning, per seed; instantaneous insults: death minus first warning (an upper bound: no miracle was tried)",
     "recovers_alone": "harmed but surviving runs whose primary indicator was back within 50 permille of the healthy range at the run end, over all harmed surviving runs",
     "checkpoints": "World checkpoints (Checkpoint.Load) of the fatal level; continue with PinchPoints.Find(id).Branch(bytes, level) to replay the stress (out/ is not committed: regenerate with cell-run lab)"
@@ -214,7 +214,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -835,6 +835,75 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "blood_air",
+            "tried": 12,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 1,
+            "lost_neurons": 3
+          },
+          {
+            "miracle": "blood_air_strong",
+            "tried": 12,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 3,
+            "lost_neurons": 3
+          },
+          {
+            "miracle": "brain_air",
+            "tried": 12,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 1,
+            "lost_neurons": 6
+          },
+          {
+            "miracle": "brain_air_day",
+            "tried": 12,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 4,
+            "lost_neurons": 4
+          },
+          {
+            "miracle": "breath_long",
+            "tried": 12,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 2,
+            "lost_neurons": 5
+          },
+          {
+            "miracle": "heal_brain",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "sugar_big",
+            "tried": 12,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 1,
+            "lost_neurons": 6
+          },
+          {
+            "miracle": "vigour_brain",
+            "tried": 12,
+            "saved": 2,
+            "lost": 1,
+            "kept_neurons": 2,
+            "lost_neurons": 3
+          }
+        ]
       }
     },
     {
@@ -1053,7 +1122,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -1255,7 +1324,7 @@
           },
           {
             "miracle": "amino_big",
-            "name": "Builder\u0027s Bread",
+            "name": "Builder's Bread",
             "power": "Nourish",
             "magnitude": 3,
             "hours": 0,
@@ -1604,6 +1673,67 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "amino_big",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 3,
+            "lost_neurons": 4
+          },
+          {
+            "miracle": "blood_air",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 4,
+            "lost_neurons": 1
+          },
+          {
+            "miracle": "fat_big",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 2,
+            "lost_neurons": 2
+          },
+          {
+            "miracle": "insulin",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 1,
+            "lost_neurons": 2
+          },
+          {
+            "miracle": "sugar",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 2,
+            "lost_neurons": 4
+          },
+          {
+            "miracle": "sugar_big",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 5,
+            "lost_neurons": 3
+          },
+          {
+            "miracle": "vigour_heart",
+            "tried": 11,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 2,
+            "lost_neurons": 4
+          }
+        ]
       }
     },
     {
@@ -1789,7 +1919,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -3500,7 +3630,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -3842,7 +3972,7 @@
           },
           {
             "miracle": "amino_big",
-            "name": "Builder\u0027s Bread",
+            "name": "Builder's Bread",
             "power": "Nourish",
             "magnitude": 3,
             "hours": 0,
@@ -4121,6 +4251,75 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "amino_big",
+            "tried": 20,
+            "saved": 0,
+            "lost": 3,
+            "kept_neurons": 0,
+            "lost_neurons": 2
+          },
+          {
+            "miracle": "fat_big",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "fat_huge",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "insulin",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "sugar",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "sugar_big",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "vigour_brain",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "water",
+            "tried": 20,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          }
+        ]
       }
     },
     {
@@ -4312,7 +4511,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -4584,7 +4783,7 @@
           },
           {
             "miracle": "amino_big",
-            "name": "Builder\u0027s Bread",
+            "name": "Builder's Bread",
             "power": "Nourish",
             "magnitude": 3,
             "hours": 0,
@@ -5044,7 +5243,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -5525,6 +5724,59 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "breath_long",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "cleanse_kidney",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "heal_skin",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "purge",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "purge_big",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "vigour_heart",
+            "tried": 10,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          }
+        ]
       }
     },
     {
@@ -5731,7 +5983,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -6073,7 +6325,7 @@
           },
           {
             "miracle": "amino_big",
-            "name": "Builder\u0027s Bread",
+            "name": "Builder's Bread",
             "power": "Nourish",
             "magnitude": 3,
             "hours": 0,
@@ -6352,6 +6604,75 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "amino_big",
+            "tried": 19,
+            "saved": 0,
+            "lost": 2,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "fat_big",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "fat_huge",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "insulin",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "sugar",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "sugar_big",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "vigour_brain",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "water",
+            "tried": 19,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          }
+        ]
       }
     },
     {
@@ -6619,7 +6940,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -7380,6 +7701,91 @@
             ]
           }
         ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "blood_air",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "brain_air",
+            "tried": 12,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "brain_air_day",
+            "tried": 12,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 9,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "breath",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "breath_day",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "breath_day_strong",
+            "tried": 12,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "breath_long",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "drive",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "epo",
+            "tried": 12,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "vigour_brain",
+            "tried": 12,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          }
+        ]
       }
     },
     {
@@ -7689,7 +8095,7 @@
         }
       ],
       "miracles": {
-        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point\u0027s run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
+        "method": "K2 cell-run lab --miracles: matched branches of each endangered checkpoint, cast at the checkpoint tick, observed to the pinch point's run end plus 5 days (gestation: birth plus 6 days); classification against doing nothing: beneficial when it does better (survival first; when both die no difference counts; among survivors at least 1 neuron or 10 fewer stress deaths) on at least half the checkpoints and worse on at most half as many; partial when better on at least two checkpoints and more often than worse, but below that (one better checkpoint alone is within the seed-to-seed noise of these marginal states); harmful when worse more often than better; else ineffective",
         "nothing": [
           {
             "seed": 1,
@@ -8168,6 +8574,59 @@
                 "window_saved_at_ticks": null
               }
             ]
+          }
+        ]
+      },
+      "campaign_whatif": {
+        "method": "K3 cell-run game --bots --whatif: the Campaign (gameplay schedule) on seeds 1,2,3,4,5,6,7,8,9,10,11,12 played with no intervention; at every decision the world is branched and each catalogue miracle cast (unlimited power, no later help) and run 5 days, against doing nothing on the same branch. saved: nothing died, the miracle lived; lost: the reverse; kept/lost_neurons: both lived, more/fewer neurons at the end",
+        "miracles": [
+          {
+            "miracle": "breath_long",
+            "tried": 18,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "cleanse_kidney",
+            "tried": 18,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "heal_skin",
+            "tried": 18,
+            "saved": 1,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "purge",
+            "tried": 18,
+            "saved": 2,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "purge_big",
+            "tried": 18,
+            "saved": 7,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
+          },
+          {
+            "miracle": "vigour_heart",
+            "tried": 18,
+            "saved": 0,
+            "lost": 0,
+            "kept_neurons": 0,
+            "lost_neurons": 0
           }
         ]
       }

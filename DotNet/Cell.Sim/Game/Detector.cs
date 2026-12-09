@@ -213,7 +213,9 @@ namespace Cell.Sim.Game
         public int Persistence = 2;
         /// <summary>Back this far inside the warning edge (permille of the gap to the healthy edge) for RecoverChecks checks: recovered.</summary>
         public int RecoverMarginPermille = 250, RecoverChecks = 4;
-        public int CooldownTicks = 3 * Budget.TicksPerDay;
+        /// <summary>K3: a campaign year (was 3 days): a condition that recovers is not raised again within the year (no nagging
+        /// about a slow drain or a weak lung; the womb's food is raised once).</summary>
+        public int CooldownTicks = 10 * Budget.TicksPerDay;
         public int MinGapTicks = 12 * 60, UrgentPriority = 9;
         public int FewNeurons = 5, FragileNeurons = 3, VulnerabilityShiftPermille = 250;
         public int WombFrom = 4 * Budget.TicksPerDay, SettleTicks = 2 * Budget.TicksPerDay, ReservesFrom = GameTime.TicksPerYear / 2;

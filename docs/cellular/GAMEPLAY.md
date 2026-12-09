@@ -63,6 +63,7 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 ## 5. Checklist
 
 - [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
+- [x] K3 balance pass (headless)
 - [x] K2 miracles evaluated  - [x] K2 detector and accuracy  - [x] K2 decisions and meter  - [x] K2 saves keep uids, retry point  - [x] K2 three strategies
 - [x] U1 seven buttons  - [x] U1 checkpoints on screen  - [x] U1 Change View and speeds  - [x] U1 Esc menu, Sandbox, retry  - [ ] U1 capture (written, not run: Unity licence, section 7)
 - [ ] U2 lit patch at conception  - [ ] U2 terrain follows populations  - [ ] U2 births, journeys, emergence  - [ ] U2 organs built by labour  - [ ] U2 names
@@ -149,19 +150,11 @@ Tests: `PinchTests` (7: indicator determinism and no side effect, a branch leave
 | brain_air_2d | 50 | | | P 2/8 (keeps neurons) | | | | | | |
 | breath, breath_2d, drive, epo, cleanse_kidney, heal_brain | 0-50 | i | | i 2/8 | | | i | | i | i |
 
-**Detector** (`Cell.Sim.Game.Detector`, saved with the session, reads `PinchIndicators` only): watches womb air and food, air, reserves (fat, falling over a day), infection (blood and water exist, off by default); every 30 ticks and at birth and challenge start/warn/end ticks; rolling mean of 4, rate, persistence 2 checks (infection 1, less when vulnerable), arming (4 healthy checks first), recovery 4 checks past the warning plus 25 %, cooldown 3 days, 12 h between decisions unless urgent, time to critical, priority = ETA bucket × vulnerability (neurons ≤ 5 and ≤ 3 shift the warning 25 % toward healthy) + 3 after a neuron loss, one problem at a time. Omen checkpoint: the LowOxygen challenge's warn tick when it covers birth. Accuracy on the Never runs (gameplay schedule, seeds 1-6, to age 26; harm = death, a lost neuron or 10 stress deaths within 5 days): 46 alarms, 17 followed by harm, 29 resolved alone (hunger 22 of 23, child infection 6 of 6, maternal air 1 of 1: the deliberate "fine alone" problems); deaths 5, missed 0; neuron losses after birth 13, missed 0; warning before harm median 58 ticks (30-4,798), before death 58-1,336.
+**Detector** (`Cell.Sim.Game.Detector`, saved with the session, reads `PinchIndicators` only): watches womb air and food, air, reserves (fat, falling over a day), infection (blood and water exist, off by default); every 30 ticks and at birth and challenge start/warn/end ticks; rolling mean of 4, rate, persistence 2 checks (infection 1, less when vulnerable), arming (4 healthy checks first), recovery 4 checks past the warning plus 25 %, cooldown 3 days, 12 h between decisions unless urgent, time to critical, priority = ETA bucket × vulnerability (neurons ≤ 5 and ≤ 3 shift the warning 25 % toward healthy) + 3 after a neuron loss, one problem at a time. Omen checkpoint: the LowOxygen challenge's warn tick when it covers birth. Accuracy: superseded by K3 (below).
 
 **Decisions and meter.** `GameConfig.Campaign(seed)`: Guardian, gameplay schedule, `Checkpoints`, meter 100 (start 100), recharge 0.3 per day only as ticks pass and none while a decision waits. Options: 1-3 beneficial or partial plus 0-2 ineffective from the catalogue, never one costing more than the meter's maximum or with no target, shuffled by a presentation generator salted from the seed (the world's RNG is never drawn), Do Nothing last at cost 0. Costs 5-60, Energise 55-123. Free commands are refused in the campaign; Sandbox and Observer are unchanged.
 
-**Strategies** (`cell-run game --bots`, `Campaign`, seeds 1-6, 300 days, 15 threads, 332 s; informed = the catalogue's best affordable helper unless the catalogue says the problem resolves alone, keeps 30 in reserve unless urgent; spendthrift = a random affordable miracle at every decision):
-
-| strategy | alive at 26 | deaths (age) | decisions (before 25) | miracles | power spent | neurons at end |
-|---|---|---|---|---|---|---|
-| Never | 1/6 | 15.4, 23.4-23.8 ×4 (sepsis) | 5-9 | 0 | 0 | 0-2 |
-| Informed | 3/6 | 18.4 (famine), 23.4, 23.6 | 8-9 | 2-4 | 45-120 | 0-7 |
-| Spendthrift | 1/6 | 23.4-23.8 ×5 (sepsis) | 6-9 | 4-6 | 135-167 | 2 |
-
-Spendthrift is empty (14-20 left) when the age-23 infection comes; informed seeds 4-6 survive it with 7 neurons. Informed seeds 1 and 3 die because the age-23.5 infection (108-111k) finds 2 neurons or too little power for purge_big.
+**Strategies** (`cell-run game --bots`; informed = the catalogue's best affordable helper unless the catalogue says the problem resolves alone, keeps 30 in reserve unless urgent; spendthrift = a random affordable miracle at every decision): K2's figures (seeds 1-6) are superseded by K3's table below.
 
 Controls against 4bd5754 (old commit built from `git archive` into `out/`): adult S1 seeds 1-2 day hashes, Life S08 and S09 (3 days) all output files, a Classic game to day 44 vitals and alerts: identical. Tests: `DecisionTests` (12: decision raised with Do Nothing last, stepping blocked, unaffordable costs nothing and stays pending, free commands refused / Sandbox and Observer free, replay with decisions, detection and presentation leave the world hash and RNG alone, save/load with a pending decision, uids and the retry point, meter recharge, magnitude and sustained dose, names, campaign config, compiled catalogue equals the JSON); `cell-check.ps1` 158/158 plus guards.
 
@@ -173,6 +166,45 @@ Controls against 4bd5754 (old commit built from `git archive` into `out/`): adul
 - `Preview OptionPreview(int i)`, `bool CanAfford(int i)`, `bool Decide(int i)` (false: nothing spent, still pending). `int DecisionsRaised`, `List<DecisionRecord> Decisions`.
 - `byte[] LastDecisionSave`, `GameSession ReturnToLastDecision()` (the decision pending as it was). `Save()`/`Load()` now CGM3 (CGM1/2 load); observer uids and `NextUid` travel in the save and `Observer.Attach` takes them over.
 - `CreatureNames.Of(ulong seed, long uid)`: a stable orc-like name.
+
+### K3 (9 Dec): balance pass (headless)
+
+**Changed** (existing parameters only; no physiology, cell types, substances or scripted recovery; miracle magnitudes, costs and the recharge rate unchanged at 0.3 a day):
+
+| parameter | old | new | why |
+|---|---|---|---|
+| `GameplaySchedule.Level.MaternalO2` (24 h) | 900 ‰ | 840 ‰ | 900 was raised on 1 of 12 seeds; 840 on 12 of 12, harmful unaided |
+| `GameplaySchedule.Level.MaternalFuel` (8 days) | 150 ‰ | 80 ‰ | fetal sugar never crossed the warning at 150; at 80 it does on every seed, and the fetus rides it out |
+| `GameplaySchedule.Level.InfectionAdult` (age 23.5) | 105k | 90k | at 105k sepsis killed bodies with a whole brain too, whatever the player did |
+| `DetectorSettings.CooldownTicks` | 3 days | 10 days (a campaign year) | no repeated womb-food, hunger or weak-lung alarms (one seed had 14 decisions) |
+
+Bots (tooling, `Cell.Run/Bots.cs`): informed now casts for the womb's air; ranks helpers by the campaign counterfactuals (below), then the laboratory class, then cost; treats infections from 81k (the laboratory's harm onset, was 95k) as needing help; lets a child with more than 5 neurons ride out hunger; casts a miracle dearer than 60 only within 6 h of critical. New tools: `--whatif` (at every never-intervene decision the world is branched and each catalogue miracle cast, 5 days, womb branches to 2 days after birth), `--whatif-into` (writes the per-pinch summary into the catalogue as `campaign_whatif`; the compiled `PinchCatalogue` classes are unchanged), `--tweak`, `--detect`, `--magnitude` (tuning only).
+
+**Three strategies** (`cell-run game --bots --seeds 1-12`, `Campaign`, to age 26, 633 s; out/cell/game/k3-final):
+
+| strategy | alive at 26 | deaths (age, cause) | decisions before 25 | miracles | power spent |
+|---|---|---|---|---|---|
+| Never | 2/12 (17 %) | womb ×2 (day 33, birth: brain), 15.4 famine (brain), 23.4-23.8 sepsis ×7 | 10,8,10,10,2,10,10,10,1,11,10,10 | 0 | 0 |
+| Informed | 11/12 (92 %) | 15.4 (weak lungs, then kidneys) | 10,10,7,10,10,10,10,12,10,10,10,10 | 2-6 (median 4) | 75-150 |
+| Spendthrift | 5/12 (42 %) | 2.4-2.6 ×4 (kidney or heart, a year after oil given in a toddler's hunger), 16.3, 18.4, 18.7 | 3,10,3,3,3,10,10,9,9,9,10,10 | 2-9 | 50-175 |
+
+Spendthrift runs low: its five survivors reach the thin air at 21 with 12-31 power and none casts Clear Mind, a whole day, so all fall to 2 neurons; at 23.5 they have 18-29. Informed abstains at 6 of 10 decisions on most seeds (4-8).
+
+**Womb.** Every seed gets two womb decisions: the mother's air (gestation day 10-12, all 12 seeds) and her food (day 23-28, 11 of 12; seed 9 dies first when unaided). Air: unaided, 2 of 12 lose the whole brain (death at day 33 and at birth); Clear Mind, a whole day (30) is the informed choice, and no informed or spendthrift life was lost in the womb. To birth the what-if is noisy: other oxygen miracles and even Great Honey also averted those two deaths, and neuron counts at birth go both ways; over the 8 days after the stress (run E) only Clear Mind, a whole day kept neurons on every seed it changed (4 kept, 0 lost). Food: fine with no help on 11 of 11, and no miracle changes that (every candidate ineffective): a "do nothing or waste power" decision.
+
+**What the decisions are** (campaign what-if, 12 seeds, out/cell/game/k3-wi2): doing nothing is right for a child's hunger (20 of 20 fine), a child's infection (10 of 10), adult hunger (18 of 19) and the womb's food; one miracle is needed for the thin air at 21 (Clear Mind, a whole day kept the brain on 9 of 12; Breath of the Sky and its strong form, classed beneficial by the laboratory at 43 % air, keep the life but lose the same 5-6 neurons as nothing) and the age-23.5 infection (Great Purge saved 7 of the lives nothing lost, Purge 2, Mend the Skin 1); plausible miracles that miss or harm: Builder's Bread at hunger (5 lives lost), Rich Oil in a toddler's hunger (kidney or heart failure a year later in 4 spendthrift lives; beyond the 5-day window, so the catalogue still says ineffective).
+
+**Choices change later trouble** (seen, not scripted): the same 90k infection at 18 and at 23.5. At 18 every body (6-8 neurons) survives it unaided; at 23.5 it kills 7 of the 10 unaided bodies that reach it, all left with 2 neurons by the thin air at 21. All informed lives that kept the brain at 21 survive 23.5, mostly with only Purge (about 40 power left, Great Purge costs 45) and seed 2 with nothing. Neurons lost in the womb make the age-15 famine fatal (seed 2, 6 neurons).
+
+**Two example timelines** (informed; decision: problem, options offered, *choice*):
+- Seed 1 (alive, 8 neurons, 4 miracles, 120 spent): gestation day 10 womb air (*Clear Mind, a whole day*, Clear Mind, nothing); day 25 womb food (Spark the Heart, *nothing*); 1.4 hunger (Great Honey, Store the Sugar, Rich Oil, *nothing*); 6.4 infection 47k (Spark the Heart, Breath of the Sky, Great Purge, *nothing*); 8.9 hunger (Spring, Great Honey, Rich Oil, *nothing*); 15.1 famine (Spark the Brain, Great Honey, Great Rich Oil, *nothing*); 17.8 infection 84k (*Great Purge*, Purge, nothing); 18.0 famine (Spark the Brain, Great Honey, *nothing*); 20.8 thin air (*Clear Mind, a whole day*, Breath of the Sky a whole day, strong, nothing); 23.3 infection 89k (*Purge*, Great Purge, Spark the Heart, nothing; 41 power).
+- Seed 4 (alive, 2 neurons, 3 miracles): womb air *Clear Mind, a whole day*; womb food, hunger at 1.6 and 9.2, infection at 6.4, famine at 15.1: *nothing* each time; 18.0 infection 82k *Great Purge*; 18.2 famine *nothing*; 21.1 thin air offered only Strong Breath of the Sky and Call for Blood: *Strong Breath* (60) keeps the life, the brain falls to 2; 23.7 infection 84k with 12 power: no purge offered (Wash the Kidneys, Spark the Heart, Breath of the Sky), *nothing*: survived.
+
+**Detector accuracy** (the 12 never-intervene runs): 102 alarms; 31 followed by harm within 5 days, 71 fine with no help (hunger 38 of 39, child infection 10 of 10, womb food 11 of 11, womb air 8 of 12); adult infection 16 of 18 and thin air 10 of 12 followed by harm. Deaths 10: 8 had a decision within the 5 days before; the 2 womb deaths come 3-4 weeks after their womb-air decision (outside the window, not unwarned). Neuron losses after birth 23, none without an alarm. Warning before harm: median 90 ticks (30-4,966); before death 46-1,423 ticks from the last decision.
+
+Controls against 127f059 (built from `git archive` into `out/k3base`): adult S1 seeds 1-2 (3 days) day hashes, Life S08 and S09 (3 days) all output files (but the run time), a Classic game to day 44 vitals, alerts, history and report: identical. Tests: `DecisionTests.LastDecisionCommandAndPlaceNameForTheViewer` (new); no test changed. `cell-check.ps1` 159/159 plus guards.
+
+**Kernel API added for the viewer** (additive, no save change): `GameSession.LastDecisionCommand` (the `Command` the last `Decide` submitted, the object that goes into `History`; null after Do Nothing and after Load); `Decision.Place` and `Decision.PlaceOf(comp)` ("the heart", "the gut lining", "the womb", ...).
 
 ### U1 (9 Dec): campaign controls
 
@@ -206,6 +238,16 @@ K2:
 - Energise (vigour_*) costs 55-123 from its population-based price, so it is often unaffordable.
 - Classification rests on 4 checkpoints (8 for birth) per pinch point; 2 of 4 counts as beneficial.
 - The viewer is not switched: U1 must create `GameConfig.Campaign(seed)` for a Guardian campaign and add the decision panel; Unity was not run.
+
+K3:
+- **Never-intervene deaths are still mostly one infection** (7 of 10 at 23.4-23.8), though they now follow the brain lost at 21 rather than the infection's size alone, and the womb and the age-15 famine add three more; spread over causes is thinner than the target.
+- **Spendthrift dies mostly of its own early miracles** (oil in a toddler's hunger), not of running dry before a late problem; it is clearly worse than informed (5/12 against 11/12) but for a different reason than the brief imagined. Its survivors are dry at 21 and all lose the brain there.
+- **Informed is above the target** (11/12, not about 75 %): it knows the campaign counterfactuals (pinch-level, gathered on the same 12 seeds; no held-out seeds were run). A player without that knowledge meets the thin air at 21 with three plausible air miracles of which only one keeps the brain.
+- **Offers are random**: the best miracle is sometimes not among the three (seed 4 at 21 and 23.7); the brief says so, but it decides some lives.
+- **Womb air is at a knife edge**: 840 ‰ for a day; 825 killed 2 of 12 and 850 harmed only 2 of 12. Any oxygen-ish miracle (and Great Honey) averted the two womb deaths in the what-if; only Clear Mind, a whole day kept neurons in the 8 days after. The laboratory's classes for maternal_o2 still come from 800 ‰ for 3 days.
+- Decisions before 25: 10 on most seeds, 11-12 on two (a weak-lunged seed has extra thin-air alarms after the cooldown), fewer where the life ends early.
+- Low-air classes in the catalogue (breath_day beneficial) are right for survival at 43 % air but miss the neurons at the campaign's 50 %; the campaign_whatif section records that, the classes were left as the laboratory measured them.
+- Not done: no `lab --miracles` rerun (no miracle magnitude changed); old age (past 26) not run.
 
 U1:
 - **Unity would not start on 9 Dec**: "No valid Unity Editor license found" (exit 198), both from Git Bash and PowerShell. The offline entitlement file `%LOCALAPPDATA%\Unity\licenses\UnityEntitlementLicense.xml` was last updated 9 Nov and lapsed 9 Dec 10:07 UTC; the licensing server returns no entitlements. The owner must sign in to Unity Hub (or renew the licence) before anyone runs `viewer-check.ps1`. Until then nothing of U1 has been seen on screen: layout at 1600x900 and in narrow windows, the glow, the bubble, the glide and the capture are unverified, and the `.meta` files of the three new scripts do not exist yet (Unity makes them on the next import; commit them then).

@@ -57,17 +57,25 @@ namespace Cell.Sim.Game
             // pinch_points.json: maternal_o2 harm from 900, death at 800 (3 days; point of no return 10-14 hours in);
             // maternal_fuel: no death even at 150 for 14 days. K2: 900 and 150 (were 950 and 300, which never crossed the early
             // warning): the arterial O2 and sugar cross the catalogue's early warning, so the detector raises them, and the fetus
-            // rides both out alone (laboratory: 0-4 extra cell deaths, back in range)
-            public const int MaternalO2 = 900, MaternalO2Hours = 24;
-            public const int MaternalFuel = 150, MaternalFuelDays = 8;
+            // rides both out alone (laboratory: 0-4 extra cell deaths, back in range).
+            // K3: 840 and 80 (were 900 and 150, which the detector raised on 1-3 of 12 seeds: the fetal sugar stayed above the
+            // warning and the O2 dipped below it only briefly). At 840 for a day the womb's air is raised on 12 of 12 seeds and
+            // costs neurons on about a third unaided (2 of 12 lose the whole brain before birth); Clear Mind, a whole day keeps
+            // them (campaign what-if, GAMEPLAY.md section 6). At 80 the food is raised on 12 of 12 and the fetus rides it out
+            // alone; no miracle changes that (every candidate ineffective)
+            public const int MaternalO2 = 840, MaternalO2Hours = 24;
+            public const int MaternalFuel = 80, MaternalFuelDays = 8;
             // birth_air: death at 40 % or less within half an hour, harm from about 50 %; not scheduled (see Plan)
             public const int BirthAir = 85;
             // hunger_child / hunger_adult: death after 8-14 days; malnutrition_child: harm from 887, death at 362 (30 days)
             public const int HungerChildDays = 2, DryChildDays = 2, MalnutritionFood = 500, MalnutritionDays = 20;
             public const int HungerYouthDays = 4, HungerOverlapDays = 3;
             // infection_child / infection_adult: harm from 80-106k, death from 106-123k. 105k at 23.5 kills 4 of 5 unaided lives
-            // that reach it and 1 of 5 with the reactive bot (120k: the bot's Smites could not save any)
-            public const int InfectionChild = 50000, InfectionYouth = 90000, InfectionAdult = 105000;
+            // that reach it and 1 of 5 with the reactive bot (120k: the bot's Smites could not save any).
+            // K3: 90k at 23.5 (was 105k, which killed bodies with a whole brain as well: in the K3 campaign one infection at
+            // the death boundary decided most lives whatever the player did). At 90k it is the size of the age-18 one, which a
+            // brain of 6-8 neurons rides out, but most bodies that lost their neurons to the thin air at 21 die of it unaided
+            public const int InfectionChild = 50000, InfectionYouth = 90000, InfectionAdult = 90000;
             // low_air_adult: harm from 87-90 %, death at 43 % for 24 hours
             public const int AirYouth = 50, AirYouthHours = 24;
         }
