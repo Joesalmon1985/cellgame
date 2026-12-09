@@ -178,14 +178,17 @@ namespace CellView
             yield return Shot(dir, "c11_esc_menu", log, fails);
             Resume();
 
-            // end of life with the retry button: a staged lethal thin-air branch of this body (after birth: the womb does not breathe)
-            for (int guard = 0; guard < 200 && h.Tick <= GameTime.BirthTick + 60 && !h.Over; guard++)
+            // end of life with the retry button: a staged branch of this body (the CampaignTests womb recipe, which raises a
+            // decision, then the mother's air nearly gone for days until the body fails)
+            int s1 = h.Tick + 300, s2 = s1 + 8 * 60;
+            var plan = new System.Collections.Generic.List<Challenge>
             {
-                AdvanceToDecision(GameTime.BirthTick + 61);
-                if (h.WaitingForDecision) ChooseButton(3);
-            }
-            var plan = new System.Collections.Generic.List<Challenge> { new Challenge { Kind = ChallengeKind.LowOxygen, Level = 15, Warn = h.Tick + 30 - Budget.TicksPerDay, Start = h.Tick + 30, End = h.Tick + 30 + 3 * Budget.TicksPerDay } };
-            var staged = GameSession.Branch(GameConfig.Campaign(seed), Checkpoint.Load(Registry.Default, Checkpoint.Save(h.W)), plan);
+                new Challenge { Kind = ChallengeKind.MaternalHypoxia, Level = 300, Warn = s1 - Budget.TicksPerDay, Start = s1, End = s2 },
+                new Challenge { Kind = ChallengeKind.MaternalShortage, Level = 30, Warn = s1 - Budget.TicksPerDay, Start = s1, End = s1 + 2 * Budget.TicksPerDay },
+                new Challenge { Kind = ChallengeKind.MaternalHypoxia, Level = 30, Warn = s2 - Budget.TicksPerDay, Start = s2, End = s2 + 6 * Budget.TicksPerDay },
+            };
+            var cfg = GameConfig.Campaign(seed); cfg.Detect.WombFrom = 0;
+            var staged = GameSession.Branch(cfg, Checkpoint.Load(Registry.Default, Checkpoint.Save(h.W)), plan);
             StartGame(staged, GuardianSpeed, null);
             h = App.Host; g = h.Game;
             int answered = 0;
@@ -194,7 +197,7 @@ namespace CellView
                 AdvanceToDecision(h.Tick + 120);
                 if (h.WaitingForDecision) { ChooseButton(3); answered++; }
             }
-            log.AppendLine("staged thin air (15 %): " + (h.Over ? "died at " + GameTime.AgeText(h.W) + ", " + h.W.DeathCause : "still alive") + "; decisions answered with Do Nothing " + answered + "; last decision save " + (g.LastDecisionSave != null));
+            log.AppendLine("staged womb stress, then the mother's air at 3 %: " + (h.Over ? "died at " + GameTime.AgeText(h.W) + ", " + h.W.DeathCause : "still alive") + "; decisions answered with Do Nothing " + answered + "; last decision save " + (g.LastDecisionSave != null));
             yield return WaitUntil(() => screen == GameScreen.EndOfLife, 600);
             yield return Frames(20);
             if (screen != GameScreen.EndOfLife) fails.AppendLine("no end screen in the campaign");
