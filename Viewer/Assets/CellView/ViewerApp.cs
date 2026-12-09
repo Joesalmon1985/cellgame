@@ -180,9 +180,6 @@ namespace CellView
             setFocus = View.Focus; setDist = View.Distance;
         }
 
-        float afterDt; int afterFrame;
-        /// <summary>Above this many ticks per second (x240 and the fastest step) some cosmetic upkeep runs every other frame.</summary>
-        public const float ThinAboveTps = 100f;
         /// <summary>Wall time of the territory stamping (Growth.AfterAnimate) in the last visual update, milliseconds.</summary>
         public double LastAfterMs { get; private set; }
 
@@ -194,9 +191,7 @@ namespace CellView
             double g0 = sw.Elapsed.TotalMilliseconds;
             Pop.Animate(dt, ticksPerSecond);
             double a0 = sw.Elapsed.TotalMilliseconds;
-            // U3: at the fastest steps (presentation aggregated) the ground is stamped every other frame; the kernel gets the time
-            afterDt += dt;
-            if (ticksPerSecond <= ThinAboveTps || (++afterFrame & 1) == 0) { Growth.AfterAnimate(Pop, afterDt); afterDt = 0f; }
+            Growth.AfterAnimate(Pop, dt);   // U3 tried stamping every other frame at the fastest steps: a newborn then stood in the dark for a frame (GrowthTests); reverted
             LastAfterMs = sw.Elapsed.TotalMilliseconds - a0;
             FirstPerson.Update(this, dt);
             bool fp = FirstPerson.DrivesCamera;   // U3: the observer camera stays exactly as it was while a creature's eyes are used
@@ -205,6 +200,7 @@ namespace CellView
             if (!fp && Selection.Has && !Selection.Dead && Selection.Follow && Pop.Active[Selection.Slot] != 0)
                 View.Focus = Vector3.Lerp(View.Focus, Pop.Pos[Selection.Slot], Mathf.Clamp01(dt * 4f));   // camera follows the selected creature
             Renderer.SelectedSlot = Selection.Has && !Selection.Dead && !FirstPerson.Active ? Selection.Slot : -1;
+            Renderer.ClearRadius = FirstPerson.Active && FirstPerson.State != FirstPersonView.Phase.Dying ? FirstPerson.ClearRadius : 0f;
             if (FirstPerson.Active) Renderer.Fill(Pop, FirstPerson.CameraPos, FirstPerson.Forward, FirstPerson.FieldOfView);
             else Renderer.Fill(Pop, View.Eye, View.Forward, View.FieldOfView);   // F: culls what is off screen
             Living.Update(Chron, dt, ticksPerSecond > 0f);

@@ -143,11 +143,17 @@ namespace CellView
             string expect = CreatureNames.Of(seed, h.Obs.Uid[cell]);
             log.AppendLine("selected slot " + cell + ": \"" + SelectedName + "\" (CreatureNames.Of " + expect + ")");
             if (SelectedName != expect) fails.AppendLine("selected name differs from CreatureNames.Of");
-            CampaignClick(App.Selection.Uid);
-            log.AppendLine("second click on the same creature: hook raised " + SecondClicks + " time(s), view " + CurrentView);
+            // U3: the second click enters its first-person view (GameCapture.FirstPerson.cs)
+            {
+                var e = FirstPersonShots(dir, log, fails); while (e.MoveNext()) yield return e.Current;
+                log.AppendLine("second click on the same creature: hook raised " + SecondClicks + " time(s)");
+            }
 
-            // a fast step: the fastest, with the existing aggregation
+            // ordinary speeds, then the fastest step, with the existing aggregation
             App.Selection.Clear(); Views.Replace(ViewEntry.Overview); GlideTo(ViewEntry.Overview); FinishGlide();
+            {
+                var e = OrdinarySpeeds(log); while (e.MoveNext()) yield return e.Current;
+            }
             SetCampaignSpeed(CampaignSpeed.Max);
             long s0 = h.TotalTicksStepped; var ws = Stopwatch.StartNew(); int frames = 0; double fsum = 0;
             while (ws.Elapsed.TotalSeconds < 4.0 && !h.WaitingForDecision && !h.Over) { yield return null; frames++; fsum += Time.unscaledDeltaTime; }
@@ -165,6 +171,9 @@ namespace CellView
             log.AppendLine(DecisionText(d));
             yield return Frames(60);
             yield return Shot(dir, "c09_decision2_pending", log, fails);
+            {
+                var e = FirstPersonDecisionShot(dir, log, fails, d); while (e.MoveNext()) yield return e.Current;
+            }
             p0 = g.PowerMilli; int nd = g.Decisions.Count;
             if (!ChooseButton(3)) fails.AppendLine("Do Nothing was refused");
             yield return Frames(30);
@@ -202,11 +211,15 @@ namespace CellView
             if (screen != GameScreen.EndOfLife) fails.AppendLine("no end screen in the campaign");
             if (g.LastDecisionSave == null) fails.AppendLine("no last decision to return to");
             yield return Shot(dir, "c12_end_retry", log, fails);
+            // the retry restores the staged branch's own session at its last decision (power as it was then)
+            int savedPower = GameSession.Load(g.LastDecisionSave).PowerMilli;
             if (ReturnToLastDecision())
             {
                 yield return Frames(60);
-                log.AppendLine("return to the last decision: pending " + (App.Host.WaitingForDecision ? DecisionText(App.Host.Game.PendingDecision) : "NONE"));
+                log.AppendLine("return to the last decision: pending " + (App.Host.WaitingForDecision ? DecisionText(App.Host.Game.PendingDecision) : "NONE") + "; stage card " + (stageCard < 5f ? "SHOWN" : "not shown"));
                 if (!App.Host.WaitingForDecision) fails.AppendLine("return to the last decision did not restore a pending decision");
+                if (stageCard < 5f) fails.AppendLine("the stage title card replayed on the retry");
+                if (App.Host.Game.PowerMilli != savedPower) fails.AppendLine("the retry shows power " + App.Host.Game.PowerMilli + ", the saved session had " + savedPower);
                 yield return Shot(dir, "c13_retry_pending", log, fails);
             }
             else fails.AppendLine("ReturnToLastDecision returned nothing");
@@ -228,6 +241,18 @@ namespace CellView
             {
                 var gr = GrowthCapture(dir, log, fails);
                 while (gr.MoveNext()) yield return gr.Current;
+                goto End;
+            }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cellgame-campaign-only") >= 0)
+            {
+                var e = CampaignCapture(dir, log, fails, r => { });
+                while (e.MoveNext()) yield return e.Current;
+                goto End;
+            }
+            if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-cellgame-video-only") >= 0)
+            {
+                var e = VideoCapture(dir, log, fails);
+                while (e.MoveNext()) yield return e.Current;
                 goto End;
             }
 
@@ -371,6 +396,12 @@ namespace CellView
             log.AppendLine("end of life after " + smites + " smites: " + (h.Over ? h.W.DeathCause + ", " + h.Game.DeathKind() : "still alive") + ", screen " + screen);
             if (screen != GameScreen.EndOfLife) fails.AppendLine("no end-of-life screen");
             yield return Shot(dir, "10_end_of_life", log, fails);
+
+            // 8 U3: about 45 s of real play recorded (video_play/, play.mp4 by viewer-check)
+            {
+                var e = VideoCapture(dir, log, fails);
+                while (e.MoveNext()) yield return e.Current;
+            }
 
         End:
             bool pass = fails.Length == 0;

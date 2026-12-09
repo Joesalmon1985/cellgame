@@ -46,6 +46,8 @@ namespace CellView
 
         public Vector3 EyePosition => eye;
         public float Heading => yaw;
+        /// <summary>Creatures whose centre is this close to the eye are not drawn (a crowd in a vessel would fill the screen).</summary>
+        public float ClearRadius => Mathf.Max(0.5f, (bodyH > 0f ? bodyH : eyeH) * 1.1f);
 
         /// <summary>Starts following a creature (shown, alive). Returns false for an empty slot or a uid mismatch.</summary>
         public bool Enter(ViewerApp app, int slot, long uid, Camera fromCam = null)

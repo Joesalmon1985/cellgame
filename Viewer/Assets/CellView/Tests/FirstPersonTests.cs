@@ -172,6 +172,39 @@ namespace CellView.Tests
             finally { app.Dispose(); }
         }
 
+        /// <summary>U2 leftover: a newborn whose mother is not shown rises out of inhabited ground. Staged: the birth event is
+        /// handed to the population without its mother (OtherSlot -1), as when she is not shown.</summary>
+        [Test]
+        public void Emergence_NewbornWithNoShownMother_RisesOutOfGrownGround()
+        {
+            var app = Grown(GameSession.New(new GameConfig { Seed = 5, Challenges = false }), 2 * Budget.TicksPerDay);
+            try
+            {
+                var h = app.Host; var p = app.Pop;
+                h.Paused = true;
+                int slot = -1; long uid = -1;
+                for (int k = 0; k < 600 && slot < 0; k++)
+                {
+                    h.Advance(1);
+                    var ev = h.FrameEvents;
+                    for (int i = 0; i < ev.Count; i++)
+                        if (ev[i].Kind == ObsKind.Birth && ev[i].OtherSlot >= 0) { var e = ev[i]; e.OtherSlot = -1; e.OtherUid = -1; ev[i] = e; if (slot < 0) { slot = e.Slot; uid = e.Uid; } }
+                }
+                Assert.That(slot, Is.GreaterThanOrEqualTo(0), "a birth within 600 ticks");
+                long n0 = p.Emerged;
+                app.Frame(0.02f);   // applies the events: no mother to bud from
+                Assert.That(p.SlotUid[slot], Is.EqualTo(uid));
+                Assert.That(p.FirstFrom[slot], Is.EqualTo(CreaturePopulation.FromGround));
+                Assert.That(p.Emerged, Is.GreaterThan(n0));
+                var pos = p.Pos[slot];
+                Assert.That(pos.y, Is.LessThan(app.Layout.HeightAt(pos.x, pos.z)), "starts below the surface");
+                Assert.That(app.Growth.RevealedAt(pos.x, pos.z), Is.True, "on ground already grown");
+                for (int i = 0; i < 80; i++) app.Frame(0.05f);
+                Assert.That(p.EmergeStart[slot], Is.LessThan(0f), "risen");
+            }
+            finally { app.Dispose(); }
+        }
+
         [Test]
         public void FirstPerson_SendsNothingToTheKernel()
         {

@@ -179,6 +179,8 @@ namespace CellView
         public int SelectedSlot = -1;
         /// <summary>U3 first person: the creature whose eyes the camera uses (not drawn), and the uid of its remains (not drawn).</summary>
         public int HiddenSlot = -1; public long HiddenUid = -1;
+        /// <summary>U3: creatures with their centre within this distance of the eye are not drawn (0 = off; first person only).</summary>
+        public float ClearRadius;
         public ICreatureOverlay Overlay;
 
         public int InstancesDrawn { get; private set; }     // living creatures (equals World.Live)
@@ -292,7 +294,8 @@ namespace CellView
                 // F: off-screen creatures (outside a generous view cone, beyond a few units) skip all look, matrix and parameter work
                 var pos0 = p.Pos[s];
                 float ex = pos0.x - eye.x, ey = pos0.y - eye.y, ez = pos0.z - eye.z, ed2 = ex * ex + ey * ey + ez * ez;
-                if (cull && ed2 > 100f && (ex * fwd.x + ey * fwd.y + ez * fwd.z) < cosCone * Mathf.Sqrt(ed2)) { living++; Culled++; continue; }
+                if (ed2 < ClearRadius * ClearRadius) { living++; continue; }   // U3: bodies round the first-person eye
+                if (cull && ed2 > 100f &&(ex * fwd.x + ey * fwd.y + ez * fwd.z) < cosCone * Mathf.Sqrt(ed2)) { living++; Culled++; continue; }
                 bool far = ed2 > lod2;
                 var look = CreatureLook.FromKernel(w, s, row, levels[t], types[t]);
                 int wear = w.WearOf(s);

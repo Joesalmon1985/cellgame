@@ -176,12 +176,18 @@ if ($Build) {
         $gdir = Join-Path $out 'game'
         New-Item -ItemType Directory -Force $gdir | Out-Null
         $gp = Start-Process -FilePath $exe -ArgumentList @('-screen-width', '1600', '-screen-height', '900', '-screen-fullscreen', '0', '-cellgame-capture', "`"$gdir`"", '-logFile', "`"$out\game_capture.log`"") -PassThru
-        if (-not $gp.WaitForExit(900000)) { $gp.Kill(); $fail += 'game'; $lines += 'game capture: FAIL (timeout, killed)' }
+        # U3 added first-person stills and a recorded play stretch: the limit is 25 minutes (the run takes about 15)
+        if (-not $gp.WaitForExit(1500000)) { $gp.Kill(); $fail += 'game'; $lines += 'game capture: FAIL (timeout, killed)' }
         else {
             $gt = Join-Path $gdir 'game_capture.txt'
             if (-not (Test-Path $gt) -or -not (Select-String -Path $gt -Pattern 'GAME CAPTURE PASS' -Quiet)) { $fail += 'game'; $lines += "game capture: FAIL (exit $($gp.ExitCode); see $out\game_capture.log)" }
             else { $lines += 'game capture: ok' }
             if (Test-Path $gt) { Get-Content $gt | ForEach-Object { $lines += "  $_" } }
+            # the recorded play stretch (15 fps jpg frames) into play.mp4
+            if ((Get-Command ffmpeg -ErrorAction SilentlyContinue) -and (Test-Path (Join-Path $gdir 'video_play/f0000.jpg'))) {
+                cmd /c "ffmpeg -y -loglevel error -framerate 15 -i `"$gdir\video_play\f%04d.jpg`" -c:v libx264 -pix_fmt yuv420p `"$gdir\play.mp4`" 2>&1" | Out-Null
+                if (Test-Path (Join-Path $gdir 'play.mp4')) { $lines += "  video: out/viewer/game/play.mp4" }
+            }
         }
     }
 }

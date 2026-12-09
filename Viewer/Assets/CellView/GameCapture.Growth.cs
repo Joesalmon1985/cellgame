@@ -82,6 +82,9 @@ namespace CellView
                 {
                     var e = HuntEmergence(dir, log, fails, 8 * 1440, ok => emergeShot = ok);
                     while (e.MoveNext()) yield return e.Current;
+                    // U3: a newborn whose mother is not shown, staged (GameCapture.FirstPerson.cs), whether or not one happened
+                    var se = StagedEmergence(dir, log, fails); while (se.MoveNext()) yield return se.Current;
+                    emergeShot = true;
                 }
                 while (closeups < closeAt.Length && closeAt[closeups] < tick)
                 {
@@ -101,6 +104,11 @@ namespace CellView
                 yield return Frames(m == 0 ? 90 : 45);
                 yield return Shot(dir, name, log, fails);
                 log.AppendLine(GrowthLine());
+                if (name == "g11_day40")
+                {
+                    // U3: a placental creature's eyes through the birth: its death seen from inside, then back
+                    var e = FirstPersonDeath(dir, log, fails); while (e.MoveNext()) yield return e.Current;
+                }
                 if (tick == 12 * 1440)
                 {
                     // performance: the fastest step at day 12 (2,600 creatures), as the campaign capture measures it
