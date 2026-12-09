@@ -127,16 +127,76 @@ U1 run results (9 Dec, built player 1600x900, kernel with `LastDecisionCommand` 
 | U | organ faces (H in the experiment view) |
 | L | names |
 
-## Embryo growth (`Growth.cs`, owner request 8 Dec: "grow from a speck")
+## World growth (U2, `Growth.cs`, `Territory.cs`; replaces the 8 Dec "speck")
 
-During gestation the body is drawn as it really is so far. Everything here is cosmetic and read-only on the kernel; after birth, and in worlds with no womb, it is all off and the adult game is unchanged.
+During gestation the world exists only where its inhabitants are and have been. Everything here is cosmetic and read-only on the kernel. After birth, and in worlds with no womb, it is all off and the adult game is drawn as before.
 
-- **Size.** s = sqrt(live cells / adult design count), from 0.05 to 1. It never shrinks in the womb.
-- **The speck.** Only a disc around the founding cells exists. The disc holds 75 % of the cells and widens with s until it passes the whole outline. Beyond it, the flesh melts into the background and organ faces are hidden. A few early wandering cells can lie outside it.
-- **Camera.** The drawn world is scaled through the camera's view matrix, so the disc is drawn at 0.4 + 0.6 s of the adult body's radius. The camera starts close on the speck and widens as it grows. Creatures are drawn 1 / s larger. Picking and screen positions stay exact.
-- **Organs.** An organ forms as its residents reach 60 % of its design count. Until then it is flat plain tissue with no pattern, glow, face or capillary loop. Embryo regions (placenta, germ layers) are formed from the start.
-- **Vessels.** The trunk channels and their regions form as red cells reach 80; gestation blood levels off near 90. Until then the channels are filled in, and the vessel lining cells show where they will run.
-- **Tests.** `GrowthTests` (4 EditMode tests): the adult world is drawn unchanged, conception is a speck, growth never goes back, and after birth everything is full size.
+**What drives what**
+- **Terrain.** A field on the layout grid (0.8 units) holds ground and vessel. It only rises in the womb. Inputs:
+  - every shown creature reveals the ground round itself;
+  - walkers leave a thin trail;
+  - blood riders and vessel lining cells lay channels. A trunk channel or capillary loop exists only where blood or lining has been;
+  - residents' ground widens as their organ's stage rises, and from stage 3.5 the organ's own shape fills in;
+  - connective tissue spreads one cell per 900 kernel ticks, scaled by the fibroblast count against its design count;
+  - after birth the rest fills in over a few seconds.
+  Ground not there yet sinks 3.2 below plain tissue and melts into the background. The flesh shader samples the field per vertex and per pixel; `WorldLayout.HeightAt` mirrors it.
+- **Organ stages 0 to 5.** The target is `StageTarget`: 0 with no tissue residents, else 1 + 4 x min(residents / (0.8 x design), age / 12 days). Age = tick minus the earliest `CBornTick` of the residents; embryo regions take 3 days. The shown stage rises at most 0.35 per second and never falls in the womb.
+  - Relief and pattern form from 1.3 to 4.
+  - The face appears at 4 and grows to full size by 5.
+  - Activity glow and motion are faint until 5.
+  - Change View lists organs from stage 4.
+- **Labour.** Idle residents of an organ under construction play their type's work and carry material into it (about 10 a frame):
+  - fibroblasts weave fibres;
+  - lining cells build the channel wall;
+  - heart cells gather to the centre;
+  - neurons spark branches;
+  - fat cells pile amber stores;
+  - alveolar cells blow bubbles.
+  This is cosmetic, labelled "(cosmetic: the organ is still forming)". Real Synthesise, Repair, Store, Connect, Move and Divide actions of residents also lay material. The organ shows a drifting fibre weave while it is built.
+- **Creature origins.** All are real Birth and BurstBirth events.
+  - A daughter buds from her shown mother, including a mother born in the same frame, in the mother's pool.
+  - If her pool is elsewhere, she makes a journey on foot. A curved, meandering route walks there laying a trail (`RouteGraph.Trek`). Long developmental walks in the womb are journeys too, not dissolves.
+  - With no shown mother she rises out of inhabited ground. Blood moves with no route still dissolve, as before.
+- **Camera.** While the territory is on, the overview frames the ground grown so far, until the player moves the camera.
+
+**Checks.**
+- EditMode: 68 of 68 pass. `GrowthTests` has 6 tests:
+  - the adult world is unchanged;
+  - conception is a small patch with no adult shapes;
+  - territory and stages never go back, and an organ is nothing before its founders;
+  - stage is a pure function of kernel state and elapsed time;
+  - newborns appear at their mother or on inhabited ground, and nobody stands in the dark;
+  - everything is mature after birth.
+- Build: OK.
+- Game capture: `GAME CAPTURE PASS`, 584 s.
+
+**Capture files** (section 1c of the game capture; campaign seed 5, played frames):
+- `g01_conception` .. `g11_day40`, at conception, 2 h, 8 h and days 1, 2, 4, 8, 12, 20, 30 and 39.98;
+- `g12a_birth_filling` and `g12_after_birth`;
+- `o1..o3_gut_stageN`, the gut at stages 1.6, 2.7 and 5;
+- `j1_born_turns`, `j2_journey` and `j3_arrived`;
+- `e1/e2_emerg*`, only if a newborn rises from the ground.
+
+`-cellgame-growth-only` runs this part alone. `game_capture.txt` logs the share of the body shown, the stages, journeys, labour and timings.
+
+**Performance** (built player, day 12, about 2,600 creatures):
+
+| | Before (U1 capture, a981a05) | After |
+|---|---|---|
+| Fastest step | 169 ticks/s, 19.2 fps, frame 51.5 ms | 278 to 283 ticks/s, 18.8 to 19.6 fps, frame 51.0 to 53.5 ms |
+
+- Visual update at the fastest step: 8.4 ms, of which growth is 2.5 ms (stamping, labour, stages) and animation 3.3 ms.
+- At x1 and when paused, growth takes 0.1 to 0.4 ms.
+- The fill after birth peaks at about 3 ms for a few seconds.
+- Adult x15 visual update: 2.72 ms (was 2.85).
+- Costly stamps are skipped for travellers and riders on ground that is already grown, and only changed texels are converted. Removing the old world-scale camera also put culling back on during gestation.
+- The rise in ticks/s comes at least partly from kernel commits made meanwhile (b5b4b0f, 7d9cd2c). It was not separated out.
+
+**Limitations.**
+- No emergence was seen in the capture: every mother was shown.
+- By day 1 a quarter of the body is shown, because the germ layers' residents are spread over large regions.
+- Fluid channel edges show a vertex-scale sawtooth.
+- Ground that rises after birth also fills in places no creature went.
 
 ## Checks that were run
 
@@ -167,7 +227,7 @@ This is a windowed player run, because batchmode cannot draw IMGUI. It scripts a
 |---|---|
 | 01_menu.png | main menu with version line |
 | 02_help.png | two-column controls overlay |
-| 02g_growth_t0000..t2880.png | embryo growth, Guardian seed 1 at ticks 0, 120, 480, 1440 and 2880: the speck, the widening disc, organs forming; `game_capture.txt` logs live cells, size, view, reach and formed organs for each |
+| g01..g12, o1..o3, j1..j3 (e1, e2) | U2 world growth, see "World growth (U2)" |
 | 03_gestation_hud.png | Guardian seed 1 in gestation, stage card, HUD |
 | 04_adult_hud.png | adult-crisis save loaded at day 290 (age 25), about 1,460 creatures |
 | 05_pause_menu.png | pause menu (Esc) |
