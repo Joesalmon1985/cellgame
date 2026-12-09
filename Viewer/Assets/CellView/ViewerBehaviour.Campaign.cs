@@ -39,7 +39,6 @@ namespace CellView
         // decisions
         int seenDecision = -1, speedBeforeDecision = CampaignSpeed.Start, lastRunning = CampaignSpeed.Start;
         float decisionAge;
-        Command standIn; int standInHistory;
         public int SpeedBeforeDecision => speedBeforeDecision;
 
         // selected creature text
@@ -66,7 +65,7 @@ namespace CellView
             CampaignSpeed.Apply(h, CampaignSpeed.Start);
             Views.Reset(); gliding = false;
             seenDecision = -1; speedBeforeDecision = CampaignSpeed.Start; lastRunning = CampaignSpeed.Start;
-            standIn = null; selName = null; selUid = -1;
+            selName = null; selUid = -1;
         }
 
         /// <summary>O8: a new session at the last decision, pending again; the end screen's retry.</summary>
@@ -103,14 +102,12 @@ namespace CellView
             var h = App.Host; var g = h.Game;
             var d = g != null ? g.PendingDecision : null;
             NoticeDecision(d);
-            int hist = g != null ? g.History.Count : 0;
             if (!CampaignControl.Answer(h, button, speedBeforeDecision, out var o)) return false;
             if (!o.DoNothing)
             {
                 // the existing cast effect: a pulsing ring on the target until the tick applies it, then the burst
-                standIn = new Command { Power = o.Command.Power }; standInHistory = hist;
                 int local = h.W.LocalOfCompSafe(o.Comp >= 0 ? o.Comp : d.Comp);
-                Feed.Bursts.Add(new GameFeed.Burst { Slot = -1, Pos = TargetPos(MiracleTarget.OfRegion(h.W, local)), Waiting = true, Cmd = standIn, Color = new Color(1f, 0.92f, 0.7f) });
+                Feed.Bursts.Add(new GameFeed.Burst { Slot = -1, Pos = TargetPos(MiracleTarget.OfRegion(h.W, local)), Waiting = g.LastDecisionCommand != null, Cmd = g.LastDecisionCommand, Color = new Color(1f, 0.92f, 0.7f) });
             }
             lastRunning = speedBeforeDecision;
             return true;
@@ -233,7 +230,6 @@ namespace CellView
             decisionAge += dt;
             int step = CampaignSpeed.StepOf(h);
             if (step > 0) lastRunning = step;
-            if (standIn != null && g.History.Count > standInHistory) { standIn.Status = g.History[g.History.Count - 1].Status; standIn = null; }
             UpdateGlide(dt);
             // the followed first-person creature's view is the later agent's; a dead selection drops its text after a while
             selRefresh -= dt;
@@ -343,7 +339,7 @@ namespace CellView
             CampaignBottom(pending, cButtons, out var rMeter);
             if (pending)
             {
-                string msg = App.Terms.Region(d.Region) + ":  “" + d.Message + "”";
+                string msg = d.Place + ":  “" + d.Message + "”";
                 ShadowText(new Rect(rMeter.x - 40f, rMeter.y - 46f, rMeter.width + 80f, 40f), msg, cMsg);
             }
             DrawMeter(rMeter, g);
@@ -470,7 +466,7 @@ namespace CellView
             }
             GUI.color = old;
             var lr = new Rect(Mathf.Clamp(edge.x - 140f, 16f, VW - 296f), Mathf.Clamp(edge.y + (dir.y > 0 ? -58f : 30f), top - 40f, VH - 60f), 280f, 26f);
-            ShadowText(lr, App.Terms.Region(d.Region), new GUIStyle(cStatus) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
+            ShadowText(lr, d.Place, new GUIStyle(cStatus) { alignment = TextAnchor.MiddleCenter, normal = { textColor = Gold } });
         }
 
         /// <summary>The selected creature's name and facts as plain text beside it (or under the life text when off screen).</summary>
