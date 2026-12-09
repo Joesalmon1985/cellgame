@@ -64,10 +64,12 @@ namespace CellView
             possSlot = -1; possActions.Clear(); possLines.Clear(); lastOrder = null;
             if (!string.IsNullOrEmpty(message)) Feed.Add(message, AlertLevel.Info, g.W.Tick);
             timelineCount = -1;
+            if (g.Cfg.DecisionsOn) CampaignStart(g);   // U1: the seven-button campaign (ViewerBehaviour.Campaign.cs)
         }
 
         public void NewGame(GameMode mode, ulong seed, bool challenges = true)
         {
+            if (mode == GameMode.Guardian) { NewCampaign(seed); return; }   // U1: Guardian is the checkpoint campaign
             var g = GameSession.New(new GameConfig { Mode = mode, Seed = seed, Challenges = challenges });
             StartGame(g, GuardianSpeed, mode + " game, seed " + seed + ": one founding cell in the womb");
         }
@@ -124,12 +126,13 @@ namespace CellView
                 {
                     if (screen == GameScreen.Pause) Resume();
                     else if (screen == GameScreen.Load) screen = loadBack;
-                    else if (screen == GameScreen.ObserverMenu) screen = GameScreen.MainMenu;
+                    else if (screen == GameScreen.ObserverMenu) { screen = observerFromPause ? GameScreen.Pause : GameScreen.MainMenu; observerFromPause = false; }
                     else if (screen == GameScreen.EndOfLife) screen = GameScreen.None;
                 }
                 return true;
             }
             if (!IsGameView) return false;
+            if (IsCampaign) return CampaignKeys();   // U1: campaign keys (ViewerBehaviour.Campaign.cs)
             var h = App.Host;
             if (Input.GetKeyDown(KeyCode.Escape))
             {
@@ -154,7 +157,7 @@ namespace CellView
             return false;
         }
 
-        bool CanCast => App.Host.IsGame && App.Host.Game.Cfg.Mode != GameMode.Observer && !App.Host.Game.Ended;
+        bool CanCast => App.Host.IsGame && App.Host.Game.Cfg.Mode != GameMode.Observer && !App.Host.Game.Cfg.DecisionsOn && !App.Host.Game.Ended;   // O1: never in the campaign
 
         void Arm(int i) { armed = i; previewAge = 0f; }
 
@@ -280,6 +283,7 @@ namespace CellView
                     endNatural = gs.DeathKind().StartsWith("natural");
                 }
             }
+            if (gs.Cfg.DecisionsOn) CampaignFrame(dt);
         }
 
         // ------------------------------------------------------------------ styles
@@ -407,20 +411,24 @@ namespace CellView
                 DrawVignette();
                 DrawBursts();
                 GUI.enabled = !modal;
-                DrawHud();
-                DrawTrials();
-                DrawSidePanel();
-                DrawPlayback();
-                if (CanCast) { DrawToolbar(); if (armed >= 0) DrawPreview(); }
-                DrawStageCard();
-                DrawAlertBanner();
+                if (IsCampaign) { DrawCampaign(); DrawStageCard(); }   // U1: seven buttons and plain text (ViewerBehaviour.Campaign.cs)
+                else
+                {
+                    DrawHud();
+                    DrawTrials();
+                    DrawSidePanel();
+                    DrawPlayback();
+                    if (CanCast) { DrawToolbar(); if (armed >= 0) DrawPreview(); }
+                    DrawStageCard();
+                    DrawAlertBanner();
+                }
                 GUI.enabled = true;
             }
             switch (screen)
             {
                 case GameScreen.MainMenu: DrawMainMenu(); break;
                 case GameScreen.ObserverMenu: DrawObserverMenu(); break;
-                case GameScreen.Pause: DrawPauseMenu(); break;
+                case GameScreen.Pause: if (IsCampaign) DrawCampaignPause(); else DrawPauseMenu(); break;
                 case GameScreen.Load: DrawLoad(); break;
                 case GameScreen.EndOfLife: DrawEnd(); break;
                 case GameScreen.Generating: DrawGenerating(); break;
@@ -774,7 +782,7 @@ namespace CellView
             if (GUILayout.Button("Random", gBtn, GUILayout.Width(90), GUILayout.Height(32))) gameSeed = UnityEngine.Random.Range(1, 999999).ToString();
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
-            if (GUILayout.Button("Guardian  <size=13>a new life from one cell, limited miracles</size>", gBtnBig, GUILayout.Height(52))) NewGame(GameMode.Guardian, SeedValue());
+            if (GUILayout.Button("Guardian  <size=13>a new life from one cell; the body calls when it needs you</size>", gBtnBig, GUILayout.Height(52))) NewCampaign(SeedValue());
             if (GUILayout.Button("Guardian: adult crisis  <size=13>start at age 25</size>", gBtnBig, GUILayout.Height(52))) StartAdultCrisis();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Sandbox  <size=13>free miracles</size>", gBtnBig, GUILayout.Height(52))) NewGame(GameMode.Sandbox, SeedValue(), sandboxChallenges);
@@ -801,7 +809,7 @@ namespace CellView
             if (GUILayout.Button("Watch a life  <size=13>seed " + gameSeed + ", from conception</size>", gBtnBig, GUILayout.Height(52))) NewGame(GameMode.Observer, SeedValue());
             if (GUILayout.Button("Scientific experiments  <size=13>the viewer's preset list</size>", gBtnBig, GUILayout.Height(52))) { screen = GameScreen.None; menuOpen = true; menuFromMain = true; }
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button("Back (Esc)", gBtn, GUILayout.Height(36))) screen = GameScreen.MainMenu;
+            if (GUILayout.Button("Back (Esc)", gBtn, GUILayout.Height(36))) { screen = observerFromPause ? GameScreen.Pause : GameScreen.MainMenu; observerFromPause = false; }
             GUILayout.EndArea();
         }
 
@@ -885,6 +893,8 @@ namespace CellView
             if (GUILayout.Button("Main menu", gBtn, GUILayout.Height(42))) OpenMainMenu();
             if (GUILayout.Button("Keep looking", gBtn, GUILayout.Height(42))) screen = GameScreen.None;
             GUILayout.EndHorizontal();
+            // O8: try another choice at the last decision (only when there was one)
+            if (g.LastDecisionSave != null && GUILayout.Button("Return to the last decision", gBtnOn, GUILayout.Height(42))) ReturnToLastDecision();
             GUILayout.EndArea();
         }
 
@@ -934,7 +944,8 @@ namespace CellView
             GUILayout.Label("One tick is one simulated minute. One life-year is 10 simulated days; birth comes after 40 days in the womb. Keep the body alive through the trials; miracles recharge slowly with time.", gSmall);
             helpScroll = GUILayout.BeginScrollView(helpScroll);
             GUILayout.BeginHorizontal();
-            int split = System.Array.FindIndex(HelpRows, row => row[0] == "Miracles");
+            var HelpRows = IsCampaign ? CampaignHelpRows : ViewerBehaviour.HelpRows;   // U1: the campaign's own controls
+            int split = System.Array.FindIndex(HelpRows, row => row[0] == (IsCampaign ? "Keys (optional)" : "Miracles"));
             for (int col = 0; col < 2; col++)
             {
                 GUILayout.BeginVertical(GUILayout.Width((r.width - 130f) * 0.5f));

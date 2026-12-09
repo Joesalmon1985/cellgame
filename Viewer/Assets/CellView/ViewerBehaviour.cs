@@ -164,15 +164,19 @@ namespace CellView
             if (GameKeys()) { lastMouse = Input.mousePosition; pressed = false; return; }   // game shell screens and keys (ViewerBehaviour.Game.cs)
             if (!IsGameView && Input.GetKeyDown(KeyCode.M)) menuOpen = !menuOpen;
             if (menuOpen && GUIUtility.keyboardControl != 0) return;   // typing a seed
-            if (Input.GetKeyDown(KeyCode.Space)) h.Paused = !h.Paused;
-            if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) h.RequestStep();   // waits for the last step's transitions
-            // speeds: 1..9 and 0 pick from the table (1 = slowest, 0 = max); - and = step slower / faster
-            for (int i = 0; i < SimHost.Speeds.Length && i < 10; i++) if (Input.GetKeyDown(i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i)) h.SpeedIndex = i;
-            if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) h.SpeedIndex = Mathf.Max(0, h.SpeedIndex - 1);
-            if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) h.SpeedIndex = Mathf.Min(SimHost.Speeds.Length - 1, h.SpeedIndex + 1);
-            if (Input.GetKeyDown(KeyCode.J)) h.StartForward(SimHost.Forward.NextDay);
-            if (Input.GetKeyDown(KeyCode.K)) h.StartForward(IsGameView ? SimHost.Forward.NextAlert : SimHost.Forward.NextEvent);
-            if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.O)) v.Overview();
+            bool campaign = IsCampaign;   // U1: the campaign's time and view keys are its own (ViewerBehaviour.Campaign.cs)
+            if (!campaign)
+            {
+                if (Input.GetKeyDown(KeyCode.Space)) h.Paused = !h.Paused;
+                if (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Period)) h.RequestStep();   // waits for the last step's transitions
+                // speeds: 1..9 and 0 pick from the table (1 = slowest, 0 = max); - and = step slower / faster
+                for (int i = 0; i < SimHost.Speeds.Length && i < 10; i++) if (Input.GetKeyDown(i == 9 ? KeyCode.Alpha0 : KeyCode.Alpha1 + i)) { h.SpeedIndex = i; h.TpsOverride = 0f; }
+                if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) { h.SpeedIndex = Mathf.Max(0, h.SpeedIndex - 1); h.TpsOverride = 0f; }
+                if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) { h.SpeedIndex = Mathf.Min(SimHost.Speeds.Length - 1, h.SpeedIndex + 1); h.TpsOverride = 0f; }
+                if (Input.GetKeyDown(KeyCode.J)) h.StartForward(SimHost.Forward.NextDay);
+                if (Input.GetKeyDown(KeyCode.K)) h.StartForward(IsGameView ? SimHost.Forward.NextAlert : SimHost.Forward.NextEvent);
+                if (Input.GetKeyDown(KeyCode.Home) || Input.GetKeyDown(KeyCode.O)) v.Overview();
+            }
             if (Input.GetKeyDown(KeyCode.C) && App.Selection.Has) App.Selection.Follow = !App.Selection.Follow;
             if (!IsGameView && Input.GetKeyDown(KeyCode.Escape)) { App.Selection.Clear(); App.SelectedRegion = -1; menuOpen = false; }
             if (Input.GetKeyDown(KeyCode.L)) { App.Terms.Alien = !App.Terms.Alien; App.RefreshPanel(); }
@@ -205,7 +209,12 @@ namespace CellView
             if (Input.GetMouseButtonUp(0) && pressed)
             {
                 pressed = false;
-                if ((m - pressMouse).magnitude < 5f) { App.SelectAt(cam.ScreenPointToRay(m)); OnWorldClick(); }
+                if ((m - pressMouse).magnitude < 5f)
+                {
+                    long before = App.Selection.Has ? App.Selection.Uid : -1;
+                    App.SelectAt(cam.ScreenPointToRay(m)); OnWorldClick();
+                    if (IsCampaign) CampaignClick(before);   // U1: name and facts; a second click is the first-person hook
+                }
             }
             if (!overUi)
             {
