@@ -227,7 +227,19 @@ namespace CellView
 
         /// <summary>Cell values at a layout grid vertex (the territory uses the layout grid: same origin and step).</summary>
         public float HiddenCell(int k) => On ? 1f - Shown(Ground[k]) : 0f;
-        public float ChannelUnformedCell(int k) => On ? 1f - Shown(Vessel[k]) : 0f;
+        public float ChannelUnformedCell(int k) => On ? 1f - Shown(VesselSoft(k)) : 0f;
+
+        /// <summary>U3: the vessel field at a vertex softened over its four neighbours (weights 2,1,1,1,1), so a channel's edge
+        /// slopes over two vertices instead of stepping at one (the stair-step seen close up). The flesh shader does the same
+        /// five taps (CellViewFlesh.shader, vessel at texel centres).</summary>
+        public float VesselSoft(int k)
+        {
+            int i = k % W, j = k / W;
+            float a = Vessel[k];
+            float l = i > 0 ? Vessel[k - 1] : a, r = i < W - 1 ? Vessel[k + 1] : a, d = j > 0 ? Vessel[k - W] : a, u = j < H - 1 ? Vessel[k + W] : a;
+            return (2f * Q(a) + Q(l) + Q(r) + Q(d) + Q(u)) / 6f;
+        }
+        static float Q(float v) => Mathf.Round(Mathf.Clamp01(v) * 255f) / 255f;   // as the texture stores it
 
         /// <summary>Ground field at a world point (1 when off).</summary>
         public float GroundAt(float x, float z) => On ? Bilinear(Ground, x, z) : 1f;
@@ -264,7 +276,7 @@ namespace CellView
             Shader.SetGlobalTexture(TexId, tex);
             // texel centres: uv = ((x - min) / step + 0.5) / W
             Shader.SetGlobalVector(RectId, new Vector4(Min.x - 0.5f * Step, Min.y - 0.5f * Step, 1f / (W * Step), 1f / (H * Step)));
-            Shader.SetGlobalVector(OnId, new Vector4(On ? 1f : 0f, 0f, 0f, 0f));
+            Shader.SetGlobalVector(OnId, new Vector4(On ? 1f : 0f, 1f / W, 1f / H, 0f));   // y, z: one texel in uv (the vessel softening)
         }
 
         public void Dispose() { if (tex != null) Looks.Destroy(tex); tex = null; }

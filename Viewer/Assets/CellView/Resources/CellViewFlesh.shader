@@ -44,7 +44,7 @@ Shader "CellView/Flesh"
             float4 _CV_RegD[32];   // region centre x, z, radius, organ cycle phase (rate from the activity; the phase is cosmetic)
 
             struct appdata { float4 vertex : POSITION; float3 normal : NORMAL; float4 color : COLOR; float2 r1 : TEXCOORD0; float2 r2 : TEXCOORD1; float2 r3 : TEXCOORD2; float2 r4 : TEXCOORD3; float2 r5 : TEXCOORD4; };
-            struct v2f { float4 pos : SV_POSITION; float3 wpos : TEXCOORD0; float3 nrm : TEXCOORD1; float4 col : COLOR; float4 cond : TEXCOORD2; float2 extra : TEXCOORD3; float4 org : TEXCOORD4; float outside : TEXCOORD5; float2 grow : TEXCOORD6; };
+            struct v2f { float4 pos : SV_POSITION; float3 wpos : TEXCOORD0; float3 nrm : TEXCOORD1; float4 col : COLOR; float4 cond : TEXCOORD2; float2 extra : TEXCOORD3; float4 org : TEXCOORD4; float outside : TEXCOORD5; float3 grow : TEXCOORD6; };
 
             // organ signature (mirrors OrganShapes.Static in OrganLife.cs): the static relief is baked into the terrain (WorldLayout),
             // so creatures stand on it; here only the pattern mask (y) and the activity-driven motion (x, height change) are made
@@ -145,9 +145,13 @@ Shader "CellView/Flesh"
                     }
                     if (_CV_TerrOn.x > 0.5)
                     {
-                        float4 tr = tex2Dlod(_CV_Terr, float4((wp.xz - _CV_TerrRect.xy) * _CV_TerrRect.zw, 0, 0));
+                        float2 tuv = (wp.xz - _CV_TerrRect.xy) * _CV_TerrRect.zw;
+                        float4 tr = tex2Dlod(_CV_Terr, float4(tuv, 0, 0));
                         hid = 1.0 - smoothstep(0.3, 0.62, tr.r);                              // Territory.Lo, Hi
-                        flatCh = saturate(max(v.r3.x, v.r4.y) * 4.0) * (1.0 - smoothstep(0.3, 0.62, tr.g));   // no lining or blood here yet (x WorldLayout.ChannelFlat)
+                        // U3: the vessel softened over the four neighbouring texels (mirrors Territory.VesselSoft): no stair-step edge
+                        float vs = (2.0 * tr.g + tex2Dlod(_CV_Terr, float4(tuv + float2(_CV_TerrOn.y, 0), 0, 0)).g + tex2Dlod(_CV_Terr, float4(tuv - float2(_CV_TerrOn.y, 0), 0, 0)).g
+                                  + tex2Dlod(_CV_Terr, float4(tuv + float2(0, _CV_TerrOn.z), 0, 0)).g + tex2Dlod(_CV_Terr, float4(tuv - float2(0, _CV_TerrOn.z), 0, 0)).g) / 6.0;
+                        flatCh = saturate(max(v.r3.x, v.r4.y) * 4.0) * (1.0 - smoothstep(0.3, 0.62, vs));   // no lining or blood here yet (x WorldLayout.ChannelFlat)
                     }
                 }
                 wp.y = lerp(wp.y, v.r5.y, flatCh);                                      // the channel fills back to the uncut ground (WorldLayout.Uncut)
@@ -195,7 +199,7 @@ Shader "CellView/Flesh"
                 o.org.w = flat;
                 wp.y = lerp(wp.y, v.r5.x - 3.2, hid);                                   // not grown yet: sunk below the body (Territory.SinkDepth)
                 o.outside = v.r3.y;
-                o.grow = float2(hid, build * (1.0 - flat * 0.5));
+                o.grow = float3(hid, build * (1.0 - flat * 0.5), _CV_TerrOn.x > 0.5 ? saturate(max(v.r3.x, v.r4.y) * 4.0) : 0.0);
                 o.cond = float4(A.x, A.y, A.z, saturate(ws));
                 o.extra = float2(A.w, B.x);
                 o.wpos = wp.xyz;
@@ -290,6 +294,12 @@ Shader "CellView/Flesh"
                 c = cv_fog(c, p);
                 // U2 territory: ground not grown yet melts into the darkness; a faint living membrane glows at the growing edge
                 float hid = i.grow.x;
+                if (_FlatOnly > 0.5 && i.grow.z > 0.01)
+                {
+                    // U3: a channel's fluid ends on a smooth per-pixel contour of the vessel field, not on the vertex grid
+                    float gv = tex2D(_CV_Terr, (p.xz - _CV_TerrRect.xy) * _CV_TerrRect.zw).g + 0.1 * (cv_noise(p * 0.8) - 0.5);
+                    clip(gv - 0.5);
+                }
                 if (_CV_TerrOn.x > 0.5)
                 {
                     // per pixel: the field sampled here, so the edge follows a smooth ragged contour, not the vertex grid
