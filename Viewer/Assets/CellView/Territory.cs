@@ -24,6 +24,7 @@ namespace CellView
         readonly byte[] inBody;      // 1 inside the body outline (connective spread stays inside it)
         readonly float[] bodyQ;      // radial position against the body outline (WorldLayout.BodyQ): below 1 inside
         float[] tmp;
+        int fills;
         /// <summary>True while the territory limits what is drawn (gestation); false = everything shown.</summary>
         public bool On { get; private set; }
         /// <summary>Bounding box (cells) of the ground shown so far; empty when nothing.</summary>
@@ -180,7 +181,7 @@ namespace CellView
         public bool FillStep(float amount)
         {
             if (!On) return true;
-            Spread(amount);
+            if ((fills++ & 3) == 0) Spread(4f * amount);   // grows out from what is there (every fourth call: the costly part)
             bool done = true;
             for (int k = 0; k < Ground.Length; k++)
             {

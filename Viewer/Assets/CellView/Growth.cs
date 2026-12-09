@@ -211,9 +211,11 @@ namespace CellView
                             r = RestRadius + RestGrowth(pool / 3);
                             v = pop.SlotType[s] == Budget.TVesselLining ? LiningRadius : 0f;
                         }
-                        if ((p - stampAt[s]).sqrMagnitude < 0.36f && r <= stampR[s] + 0.25f) continue;
-                        // a traveller on ground (and channel) already grown leaves nothing new: no stamp (the costly part)
-                        if (pop.LegCount[s] > 0 && Terr.Full(p, v > 0f)) { stampAt[s] = p; continue; }
+                        // restamp only after moving a fair part of the radius, or when the radius grew (a big stamp is costly)
+                        float moved = Mathf.Max(0.6f, 0.3f * r);
+                        if ((p - stampAt[s]).sqrMagnitude < moved * moved && r <= stampR[s] + 0.25f) continue;
+                        // a traveller or rider on ground (and channel) already grown, or a resident of a mature organ, leaves nothing new
+                        if ((pop.LegCount[s] > 0 || pool % 3 == 0 || L.Stage[pool / 3] >= Mature) && Terr.Full(p, v > 0f)) { stampAt[s] = p; stampR[s] = r; continue; }
                         Terr.Stamp(p, r, v);
                         stampAt[s] = p; stampR[s] = r;
                     }
