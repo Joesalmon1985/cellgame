@@ -92,7 +92,7 @@ namespace CellView.EditorTools
                 try
                 {
                     var g = Cell.Sim.Game.GameSession.Load(File.ReadAllBytes(dst));
-                    if (g.W.Tick == GameSaves.AdultDay * Cell.Sim.Budget.TicksPerDay) { note = "adult save kept (" + new FileInfo(dst).Length + " bytes)"; return true; }
+                    if (g.W.Tick == GameSaves.AdultDay * Cell.Sim.Budget.TicksPerDay && g.Cfg.Mode == Cell.Sim.Game.GameMode.Sandbox) { note = "adult save kept (" + new FileInfo(dst).Length + " bytes)"; return true; }
                 }
                 catch (Exception e) { Debug.Log("CellView build: adult save does not load (" + e.Message + "), regenerating"); }
             }
@@ -102,7 +102,7 @@ namespace CellView.EditorTools
             if (File.Exists(exe))
             {
                 Directory.CreateDirectory(tmp);
-                var psi = new ProcessStartInfo(exe, "game --mode guardian --seed 1 --save-at " + GameSaves.AdultDay + " --days " + GameSaves.AdultDay + " --out \"" + tmp + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+                var psi = new ProcessStartInfo(exe, "game --mode sandbox --seed 1 --save-at " + GameSaves.AdultDay + " --days " + GameSaves.AdultDay + " --out \"" + tmp + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
                 using (var p = Process.Start(psi)) { p.StandardOutput.ReadToEnd(); p.WaitForExit(); }
                 string made = Path.Combine(tmp, "game-d" + GameSaves.AdultDay + GameSaves.Ext);
                 if (File.Exists(made))
@@ -130,7 +130,7 @@ Launch
 
 Main menu
   Guardian                 a new life from one founding cell (enter a seed); limited miracle power that recharges with time
-  Guardian: adult crisis   start from a bundled save at age 25 (day 290); the trials of adulthood lie ahead
+  Sandbox: adult crisis    a sandbox scenario with free miracles, from a bundled save at age 25 (day 290)
   Sandbox                  as Guardian but miracles are free; trials can be switched off
   Observer                 watch a life with no intervention, or open the scientific experiment presets
   Load game                saves made with Ctrl+S or the pause menu (Esc)

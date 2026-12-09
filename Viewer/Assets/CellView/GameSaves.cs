@@ -14,7 +14,7 @@ namespace CellView
     {
         public const string Ext = ".cgsave";
         public const int AdultDay = 290;
-        public const string AdultFile = "adult-crisis-d290" + Ext;
+        public const string AdultFile = "sandbox-adult-crisis-d290" + Ext;   // O1: a Sandbox scenario (free miracles), not a Guardian start
 
         public static string SaveDir => Path.Combine(Application.persistentDataPath, "saves");
 
@@ -69,11 +69,11 @@ namespace CellView
             return null;
         }
 
-        /// <summary>The adult-crisis world: a Guardian game, seed 1, no intervention, run headless to the end of day 290
+        /// <summary>The adult-crisis world: a Sandbox game (free miracles, O1), seed 1, no intervention, run headless to the end of day 290
         /// (age 25), as `cell-run game --save-at 290`.</summary>
         public static byte[] GenerateAdult(Action<float> progress = null, Func<bool> cancelled = null)
         {
-            var g = GameSession.New(new GameConfig { Mode = GameMode.Guardian, Seed = 1 });
+            var g = GameSession.New(new GameConfig { Mode = GameMode.Sandbox, Seed = 1 });
             int end = AdultDay * Budget.TicksPerDay;
             while (g.W.Tick < end && !g.Ended)
             {

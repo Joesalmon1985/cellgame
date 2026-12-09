@@ -783,11 +783,12 @@ namespace CellView
             GUILayout.FlexibleSpace();
             GUILayout.EndHorizontal();
             if (GUILayout.Button("Guardian  <size=13>a new life from one cell; the body calls when it needs you</size>", gBtnBig, GUILayout.Height(52))) NewCampaign(SeedValue());
-            if (GUILayout.Button("Guardian: adult crisis  <size=13>start at age 25</size>", gBtnBig, GUILayout.Height(52))) StartAdultCrisis();
             GUILayout.BeginHorizontal();
             if (GUILayout.Button("Sandbox  <size=13>free miracles</size>", gBtnBig, GUILayout.Height(52))) NewGame(GameMode.Sandbox, SeedValue(), sandboxChallenges);
             if (GUILayout.Button(sandboxChallenges ? "trials on" : "trials off", sandboxChallenges ? gBtnOn : gBtn, GUILayout.Width(110), GUILayout.Height(52))) sandboxChallenges = !sandboxChallenges;
             GUILayout.EndHorizontal();
+            // O1: the Classic adult start is a sandbox scenario; the only Guardian entry is the campaign
+            if (GUILayout.Button("Sandbox scenario: adult crisis  <size=13>age 25, free miracles</size>", gBtnBig, GUILayout.Height(52))) StartAdultCrisis();
             if (GUILayout.Button("Observer  <size=13>watch a life, or the scientific experiments</size>", gBtnBig, GUILayout.Height(52))) screen = GameScreen.ObserverMenu;
             if (GUILayout.Button("Load game", gBtnBig, GUILayout.Height(46))) OpenLoad(GameScreen.MainMenu);
             if (GUILayout.Button("Controls and help", gBtnBig, GUILayout.Height(46))) helpOpen = true;
