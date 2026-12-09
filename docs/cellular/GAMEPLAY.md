@@ -63,7 +63,7 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 ## 5. Checklist
 
 - [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
-- [ ] K2 miracles evaluated  - [ ] K2 detector and accuracy  - [ ] K2 decisions and meter  - [ ] K2 saves keep uids, retry point  - [ ] K2 three strategies
+- [x] K2 miracles evaluated  - [x] K2 detector and accuracy  - [x] K2 decisions and meter  - [x] K2 saves keep uids, retry point  - [x] K2 three strategies
 - [ ] U1 seven buttons  - [ ] U1 checkpoints on screen  - [ ] U1 Change View and speeds  - [ ] U1 Esc menu, Sandbox, retry  - [ ] U1 capture
 - [ ] U2 lit patch at conception  - [ ] U2 terrain follows populations  - [ ] U2 births, journeys, emergence  - [ ] U2 organs built by labour  - [ ] U2 names
 - [ ] U3 first person  - [ ] U3 performance  - [ ] U3 build and captures
@@ -128,6 +128,52 @@ First movers in fatal runs: ArtO2 within 10-50 ticks (maternal_o2, low air); glu
 
 Tests: `PinchTests` (7: indicator determinism and no side effect, a branch leaves its checkpoint bytes alone, an unstressed branch continues the healthy campaign exactly, maternal segments at 1000 ‰ equal no stress, Classic unchanged, gameplay schedule shape, save keeps the schedule). `cell-check.ps1`: 146/146 plus guards, before each commit. Unity was not run (viewer-sync only).
 
+### K2 (9 Dec): miracles, detector, decisions, meter, saves, strategies
+
+**Miracles** (`MiracleBook`, 26 fixed miracles from the existing powers; magnitude `Command.Value` ×1-6 and sustained Oxygenate `Command.Hours` ≤ 48 are new, all booked to `Iface.Divine`). `cell-run lab --miracles` branches K1's endangered checkpoints (seeds 1-2, first warning and midway; birth_air also at the omen, levels 40 and 45 %) once with nothing and once per miracle, to the run end plus 5 days (gestation: birth plus 6 days), about 360 counterfactuals in about 10 min. Classes against doing nothing: **B** beneficial (better on at least half, worse on at most half as many), P partial (better on at least 2, more than worse), i ineffective, H harmful (none found). Cells: class, lives saved of checkpoints, wN = latest saving cast after the first warning (ticks; instant insults: the real window). Written into `pinch_points.json` (`miracles` per pinch point) and compiled into `PinchCatalogue` (a test keeps them equal).
+
+| miracle | cost | m_o2 | m_fuel | birth | hung_c | maln_c | inf_c | hung_a | air_a | inf_a |
+|---|---|---|---|---|---|---|---|---|---|---|
+| (nothing) | 0 | 0/4 | 0/4 | 2/8 | 0/4 | 0/4 | 0/4 | 0/4 | 0/4 | 0/4 |
+| brain_air_day | 30 | **B** 2/4 w480 | | | | | | | **B** 4/4 w130 | |
+| blood_air(_strong), brain_air, breath_long | 20-60 | i 0-1/4 | i | i 2/8 | | | i | | i 0-1/4 | i |
+| sugar_big | 30 | i | i | | **B** 4/4 w7760 | i | | **B** 4/4 w11050 | | |
+| vigour_brain | 70-123 | i | | i | **B** 2/4 w8500 | | | **B** 2/4 w7260 | i | |
+| sugar, fat_big, insulin, water, amino_big | 5-30 | | i | | i 0-1/4 | i | | i 0-1/4 | | |
+| fat_huge | 60 | | | | i 1/4 | **B** 2/4 | | i | | |
+| purge | 15 | | | | | | **B** 2/4 w90 | | | **B** 2/4 w40 |
+| purge_big | 45 | | | | | | **B** 4/4 w1560 | | | **B** 4/4 w1350 |
+| heal_skin | 15-32 | | | | | | **B** 2/4 w70 | | | i 0/4 |
+| vigour_heart | 55-98 | | i | | | | **B** 2/4 w20 | | | **B** 2/4 w0 |
+| breath_day / breath_day_strong | 30 / 60 | | | i 2/8 | | | | | **B** 4/4 w190 | |
+| brain_air_2d | 50 | | | P 2/8 (keeps neurons) | | | | | | |
+| breath, breath_2d, drive, epo, cleanse_kidney, heal_brain | 0-50 | i | | i 2/8 | | | i | | i | i |
+
+**Detector** (`Cell.Sim.Game.Detector`, saved with the session, reads `PinchIndicators` only): watches womb air and food, air, reserves (fat, falling over a day), infection (blood and water exist, off by default); every 30 ticks and at birth and challenge start/warn/end ticks; rolling mean of 4, rate, persistence 2 checks (infection 1, less when vulnerable), arming (4 healthy checks first), recovery 4 checks past the warning plus 25 %, cooldown 3 days, 12 h between decisions unless urgent, time to critical, priority = ETA bucket × vulnerability (neurons ≤ 5 and ≤ 3 shift the warning 25 % toward healthy) + 3 after a neuron loss, one problem at a time. Omen checkpoint: the LowOxygen challenge's warn tick when it covers birth. Accuracy on the Never runs (gameplay schedule, seeds 1-6, to age 26; harm = death, a lost neuron or 10 stress deaths within 5 days): 46 alarms, 17 followed by harm, 29 resolved alone (hunger 22 of 23, child infection 6 of 6, maternal air 1 of 1: the deliberate "fine alone" problems); deaths 5, missed 0; neuron losses after birth 13, missed 0; warning before harm median 58 ticks (30-4,798), before death 58-1,336.
+
+**Decisions and meter.** `GameConfig.Campaign(seed)`: Guardian, gameplay schedule, `Checkpoints`, meter 100 (start 100), recharge 0.3 per day only as ticks pass and none while a decision waits. Options: 1-3 beneficial or partial plus 0-2 ineffective from the catalogue, never one costing more than the meter's maximum or with no target, shuffled by a presentation generator salted from the seed (the world's RNG is never drawn), Do Nothing last at cost 0. Costs 5-60, Energise 55-123. Free commands are refused in the campaign; Sandbox and Observer are unchanged.
+
+**Strategies** (`cell-run game --bots`, `Campaign`, seeds 1-6, 300 days, 15 threads, 332 s; informed = the catalogue's best affordable helper unless the catalogue says the problem resolves alone, keeps 30 in reserve unless urgent; spendthrift = a random affordable miracle at every decision):
+
+| strategy | alive at 26 | deaths (age) | decisions (before 25) | miracles | power spent | neurons at end |
+|---|---|---|---|---|---|---|
+| Never | 1/6 | 15.4, 23.4-23.8 ×4 (sepsis) | 5-9 | 0 | 0 | 0-2 |
+| Informed | 3/6 | 18.4 (famine), 23.4, 23.6 | 8-9 | 2-4 | 45-120 | 0-7 |
+| Spendthrift | 1/6 | 23.4-23.8 ×5 (sepsis) | 6-9 | 4-6 | 135-167 | 2 |
+
+Spendthrift is empty (14-20 left) when the age-23 infection comes; informed seeds 4-6 survive it with 7 neurons. Informed seeds 1 and 3 die because the age-23.5 infection (108-111k) finds 2 neurons or too little power for purge_big.
+
+Controls against 4bd5754 (old commit built from `git archive` into `out/`): adult S1 seeds 1-2 day hashes, Life S08 and S09 (3 days) all output files, a Classic game to day 44 vitals and alerts: identical. Tests: `DecisionTests` (12: decision raised with Do Nothing last, stepping blocked, unaffordable costs nothing and stays pending, free commands refused / Sandbox and Observer free, replay with decisions, detection and presentation leave the world hash and RNG alone, save/load with a pending decision, uids and the retry point, meter recharge, magnitude and sustained dose, names, campaign config, compiled catalogue equals the JSON); `cell-check.ps1` 158/158 plus guards.
+
+#### Kernel API for the UI
+
+- `GameSession.New(GameConfig.Campaign(seed))` starts a campaign with decisions (`Cfg.DecisionsOn`). Classic `GameConfig` is unchanged.
+- `bool WaitingForDecision`; `Step`/`RunUntil` do nothing while it is true. `event Action<Decision> DecisionRaised`; also an alert with key `decisionN`, `Pause = true`.
+- `Decision PendingDecision`: `Number, Tick, PinchId, Comp, Region, MessageKey, Message, Value, EtaTicks, Options, NothingIndex`. `DecisionOption`: `Name, Effect, Cost, Comp, MiracleId (null for Do Nothing), DoNothing`.
+- `Preview OptionPreview(int i)`, `bool CanAfford(int i)`, `bool Decide(int i)` (false: nothing spent, still pending). `int DecisionsRaised`, `List<DecisionRecord> Decisions`.
+- `byte[] LastDecisionSave`, `GameSession ReturnToLastDecision()` (the decision pending as it was). `Save()`/`Load()` now CGM3 (CGM1/2 load); observer uids and `NextUid` travel in the save and `Observer.Attach` takes them over.
+- `CreatureNames.Of(ulong seed, long uid)`: a stable orc-like name.
+
 ## 7. Limitations and open questions
 
 (Agents and coordinator.)
@@ -140,3 +186,11 @@ K1:
 - **Points of no return** exist only for lasting stresses (ending the stress early). For instant insults (infection, blood loss) the window is death minus warning, an upper bound; K2's miracle counterfactuals on the saved checkpoints will give the real one.
 - **The schedule is not the default.** `GameConfig.Schedule` stays Classic so that the viewer (not run by K1) is unchanged; K2 or U1 should switch the campaign to Gameplay. Saves are now CGM2 (CGM1 still loads as Classic).
 - Recovery is judged at the run end (4-30 days after the stress); fat stores refill more slowly than that, so hunger shows "low" recovery although every survivor was refilling.
+
+K2:
+- **Malnutrition is detected as hunger**: both show as falling fat; the blood cannot tell them apart in time, so a malnutrition decision offers hunger miracles. Blood-loss and water watches exist but are off (K1: not harmful at these time scales).
+- **No miracle saves birth_air** (40 %) **or maternal_fuel** (38 ‰): only brain_air_2d keeps neurons. The schedule's womb magnitudes became 900 ‰ (air) and 150 ‰ (food), the K1 onset, because 950/300 never crossed the warning; maternal food still is never detected (fetal glucose stays above the warning) and maternal air only on seeds 3 and 5.
+- **Informed beats both on survival, but only 3 of 6**: the age-23.5 infection at the death boundary decides most lives, and the meter (0.3 a day) cannot pay purge_big (45) after an age-21 thin-air decision for every seed. Hunger alarms are almost all "resolves alone" (22 of 23): the cost of reserves, not lives.
+- Energise (vigour_*) costs 55-123 from its population-based price, so it is often unaffordable.
+- Classification rests on 4 checkpoints (8 for birth) per pinch point; 2 of 4 counts as beneficial.
+- The viewer is not switched: U1 must create `GameConfig.Campaign(seed)` for a Guardian campaign and add the decision panel; Unity was not run.

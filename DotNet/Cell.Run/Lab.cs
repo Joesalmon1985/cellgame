@@ -63,6 +63,7 @@ namespace Cell.Run
 
         public static int Cmd(Dictionary<string, string> o)
         {
+            if (o.ContainsKey("miracles")) return LabMiracles.Cmd(o);
             outRoot = Program.Opt(o, "out", outRoot);
             var seeds = Program.Opt(o, "seeds", "1,2,3").Split(',').Select(int.Parse).ToList();
             var only = Program.Opt(o, "only", "").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries).ToHashSet();

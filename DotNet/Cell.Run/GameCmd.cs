@@ -12,6 +12,8 @@ namespace Cell.Run
     ///   --mode guardian|sandbox|observer  --schedule classic|gameplay (K1)  --seed N  --days D (absolute, default until death or 1240)  --no-challenges
     ///   --wear-odds N  --somatic P  --save-at D1,D2 (game saves, .cgsave)  --load FILE  --out DIR
     ///   --script FILE: lines "tick power comp cell param value" (cell -1 = none) submitted at those ticks
+    ///   --trace N: every N ticks all PinchIndicators to trace.csv
+    ///   K2: --strategy never|informed|spendthrift (one checkpoint campaign answered by a bot); --bots (Bots.Cmd)
     /// Writes alerts.txt, vitals.csv (daily), report.txt and history.txt.</summary>
     public static class GameCmd
     {
@@ -69,6 +71,19 @@ namespace Cell.Run
 
         public static int Cmd(Dictionary<string, string> o)
         {
+            if (o.ContainsKey("bots")) return Bots.Cmd(o);
+            if (o.ContainsKey("detect-trace")) return Bots.DetectTrace(o);
+            if (o.ContainsKey("strategy"))
+            {
+                // K2: one checkpoint campaign (GameConfig.Campaign) answered by a bot strategy
+                var cc = GameConfig.Campaign((ulong)Program.OptI(o, "seed", 1));
+                if (o.ContainsKey("recharge")) cc.RechargeMilliPerDay = Program.OptI(o, "recharge", cc.RechargeMilliPerDay);
+                var st = (Bots.Strategy)Enum.Parse(typeof(Bots.Strategy), Program.Opt(o, "strategy", "never"), true);
+                string od = Program.Opt(o, "out", Path.Combine("out", "cell", "game", "campaign-" + st.ToString().ToLowerInvariant() + "-s" + cc.Seed));
+                var r = Bots.Play(cc, st, Program.OptI(o, "days", 300) * Budget.TicksPerDay, od);
+                Console.WriteLine($"campaign {st} seed {cc.Seed}: {(r.Died ? "died " + Bots.Age(r.DeathTick) + " (" + r.Cause + ")" : "alive at " + Bots.Age(r.EndTick))}, decisions {r.Decisions}, miracles {r.Miracles}, power spent {r.PowerSpent} ({r.Wall:F0} s); {Path.GetFullPath(od)}");
+                return 0;
+            }
             var cfg = new GameConfig
             {
                 Mode = (GameMode)Enum.Parse(typeof(GameMode), Program.Opt(o, "mode", "guardian"), true),
@@ -99,6 +114,9 @@ namespace Cell.Run
             var alerts = new StreamWriter(Path.Combine(outDir, "alerts.txt"));
             var vit = new StreamWriter(Path.Combine(outDir, "vitals.csv"));
             vit.WriteLine("tick,age_tenths,stage,condition,weakest,power,live,art_o2,art_glucose,stored_fat,fat_full_permille,body_water,pathogen,mean_damage_permille,ageing_permille,senescent_stem_permille,clones,ledger_ok,neurons,heart,kidney,fat_cells");
+            int traceEvery = Program.OptI(o, "trace", 0);
+            StreamWriter trace = null;
+            if (traceEvery > 0) { trace = new StreamWriter(Path.Combine(outDir, "trace.csv")); trace.WriteLine("tick," + string.Join(",", PinchIndicators.Names)); }
             var sw = Stopwatch.StartNew();
             int si = 0, unbalanced = 0;
             Console.WriteLine($"game: mode {cfg.Mode} schedule {g.Cfg.Schedule} seed {cfg.Seed} wear-odds {cfg.WearOddsTicks} somatic {cfg.SomaticPermille} challenges {g.Plan.Count}");
@@ -108,6 +126,7 @@ namespace Cell.Run
                 if (bot && g.W.Tick % 60 == 0 && g.W.Tick > GameTime.BirthTick) Bot(g);
                 g.Step();
                 foreach (var a in g.TakeAlerts()) alerts.WriteLine($"{GameSession.TickText(a.Tick),-18} {a}");
+                if (trace != null && g.W.Tick % traceEvery == 0) trace.WriteLine(g.W.Tick + "," + string.Join(",", PinchIndicators.ReadAll(g.W)));
                 if (g.W.Tick % Budget.TicksPerDay == 0)
                 {
                     var v = g.V; var chk = g.W.CheckLedgers(); if (!chk.Balanced) unbalanced++;
@@ -117,7 +136,7 @@ namespace Cell.Run
                     if (day % 50 == 0) Console.WriteLine($"  day {day} {GameTime.AgeText(g.W)} {g.Stage} condition {v.Condition} ({v.Weakest}) live {v.Live} ageing {v.AgeingPermille} {sw.Elapsed.TotalSeconds:F0}s");
                 }
             }
-            alerts.Close(); vit.Close();
+            alerts.Close(); vit.Close(); trace?.Close();
             File.WriteAllLines(Path.Combine(outDir, "history.txt"), g.History.Select(c => c.ToString()));
             var rep = g.Report();
             rep.Add($"ledger days unbalanced: {unbalanced}; runtime {sw.Elapsed.TotalSeconds:F1} s ({(g.W.Tick / Math.Max(0.001, sw.Elapsed.TotalSeconds)):F0} ticks/s)");
