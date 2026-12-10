@@ -193,7 +193,10 @@ namespace CellView
                 // look along the channel: of the directions within 100 degrees of the travel (or the body's facing), the one
                 // where the ground stays lowest a few bodies ahead (the fluid), nearest straight ahead on ties
                 float baseYaw = travelKnown ? travelYaw : channelKnown ? channelYaw : facing, best = baseYaw, bestCost = float.MaxValue;
-                for (int i = -5; i <= 5; i++)
+                // on a route: look at the route a few bodies ahead (the channel it will follow); else search the low ground
+                bool onRoute = p.AheadOnRoute(s, Mathf.Max(3f, h * 6f), out var ahead) && (ahead - new Vector2(feet.x, feet.z)).sqrMagnitude > h * h;
+                if (onRoute) { var dv = ahead - new Vector2(feet.x, feet.z); best = Mathf.Atan2(dv.x, dv.y) * Mathf.Rad2Deg; }
+                for (int i = -5; i <= 5 && !onRoute; i++)
                 {
                     float a = baseYaw + i * 10f;
                     var d = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
@@ -232,9 +235,10 @@ namespace CellView
             {
                 // position: quick but smooth; height: slower (no bob from steps or uneven ground); heading: gentle, slower for
                 // riders so bends in the channel do not whip the view
-                float kp = 1f - Mathf.Exp(-dt * (riding ? 6f : 9f)), ky = 1f - Mathf.Exp(-dt * (riding ? 1.6f : 3.5f)), kh = 1f - Mathf.Exp(-dt * 2.5f);
+                float kp = 1f - Mathf.Exp(-dt * (riding ? 10f : 9f)), ky = 1f - Mathf.Exp(-dt * (riding ? 1.6f : 3.5f)), kh = 1f - Mathf.Exp(-dt * 2.5f);
                 eye.x = Mathf.Lerp(eye.x, target.x, kp); eye.z = Mathf.Lerp(eye.z, target.z, kp);
-                eye.y = Mathf.Lerp(eye.y, target.y, kh);
+                // riders climb and dive fast along their channel: their eye level follows quickly (no gait to smooth away)
+                eye.y = Mathf.Lerp(eye.y, target.y, riding ? 1f - Mathf.Exp(-dt * 10f) : kh);
                 eyeH = Mathf.Lerp(eyeH, targetH, kh); bodyH = h;
                 yaw = Mathf.LerpAngle(yaw, facing, ky);
                 pitchBase = Mathf.Lerp(pitchBase, pitch, kh);

@@ -1,4 +1,4 @@
-﻿using System.Collections;
+using System.Collections;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -41,29 +41,35 @@ namespace CellView
             bool OnFoot(int s, int pass) => p.Active[s] != 0 && p.Swimming[s] == 0 && p.BudStart[s] < 0f && !w.Reg.TypeById[w.TypeIdOf(s)].Light
                 && !w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Lymph") &&!w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Phag")
                 && App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z)
-                && (pass == 1 ? p.LegCount[s] > 0 && p.SlotPool[s] / 3 == p.DispPool[s] / 3 : p.LegCount[s] == 0 && p.Speed[s] > 0.3f);
+                && (pass == 2 ? p.LegCount[s] > 0 || p.Speed[s] > 0.05f : pass == 1 ? p.LegCount[s] > 0 && p.SlotPool[s] / 3 == p.DispPool[s] / 3 : p.LegCount[s] == 0 && p.Speed[s] > 0.3f);
+            // the creature that covered most ground on foot over a second at x4 (none of the time in a fluid)
             int walker = -1;
-            for (int pass = 0; pass < 2 && walker < 0; pass++)
-                for (int s = 0; s < p.Cap && walker < 0; s++) if (OnFoot(s, pass)) walker = s;
-            // some journeys turn out to go by blood: try walkers until one is still on foot after a moment
-            for (int tries = 0; walker >= 0 && tries < 12; tries++)
             {
-                EnterFirstPerson(walker, p.SlotUid[walker]);
-                yield return Frames(20);
-                int ws = App.FirstPerson.Slot;
-                if (ws >= 0 && !App.FirstPerson.Riding && p.Swimming[ws] == 0 && (p.LegCount[ws] > 0 || p.Speed[ws] > 0.3f)) break;
-                int next = -1;
-                for (int pass = 0; pass < 2 && next < 0; pass++)
-                    for (int s = walker + 1; s < p.Cap && next < 0; s++) if (OnFoot(s, pass)) next = s;
-                walker = next;
+                SetCampaignSpeed(6);
+                var start = new Vector3[p.Cap]; var uidAt = new long[p.Cap]; var ok = new bool[p.Cap];
+                for (int s = 0; s < p.Cap; s++) { ok[s] = OnFoot(s, 2) || (p.Active[s] != 0 && p.Swimming[s] == 0 && !w.Reg.TypeById[w.TypeIdOf(s)].Light); start[s] = p.Pos[s]; uidAt[s] = p.SlotUid[s]; }
+                for (int f = 0; f < 40; f++)
+                {
+                    yield return null;
+                    for (int s = 0; s < p.Cap; s++) if (ok[s] && (p.Active[s] == 0 || p.SlotUid[s] != uidAt[s] || p.Swimming[s] != 0)) ok[s] = false;
+                }
+                float bestD = 0.25f;
+                for (int s = 0; s < p.Cap; s++)
+                {
+                    if (!ok[s] || !App.Growth.RevealedAt(p.Pos[s].x, p.Pos[s].z) || w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Phag") || w.Reg.TypeById[w.TypeIdOf(s)].Name.Contains("Lymph")) continue;
+                    float d = new Vector2(p.Pos[s].x - start[s].x, p.Pos[s].z - start[s].z).magnitude;
+                    if (d > bestD) { bestD = d; walker = s; }
+                }
+                SetCampaignSpeed(5);
+                if (walker >= 0) { EnterFirstPerson(walker, p.SlotUid[walker]); log.AppendLine("  walker moved " + bestD.ToString("0.0", CultureInfo.InvariantCulture) + " units in 40 frames at x4"); }
             }
             if (walker >= 0)
             {
                 yield return Frames(60);
                 log.AppendLine("  walker " + w.Reg.TypeById[w.TypeIdOf(App.FirstPerson.Slot >= 0 ? App.FirstPerson.Slot : walker)].Name + ": " + FpLine());
-                yield return Shot(dir, "f02_fp_walker_on_journey", log, fails);
+                yield return Shot(dir, "f02_fp_walker_on_foot", log, fails);
             }
-            else log.AppendLine("  no walker on a journey to walk with");
+            else log.AppendLine("  no creature walking on foot at this moment");
             // a blood rider in a channel: the "riding the current" view, then on until it reaches another region
             int rider = -1;
             for (int s = 0; s < p.Cap && rider < 0; s++)

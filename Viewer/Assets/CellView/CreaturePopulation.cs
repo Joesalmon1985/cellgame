@@ -829,6 +829,19 @@ namespace CellView
 
         Leg[] LegsOf(int s) => legs[s] ?? (legs[s] = new Leg[RouteGraph.MaxLegs]);
 
+        /// <summary>U3 (first person): the point `dist` further along a travelling creature's route (its end if nearer);
+        /// false when it is not on a route.</summary>
+        public bool AheadOnRoute(int s, float dist, out Vector2 point)
+        {
+            point = default;
+            if (s < 0 || s >= Cap || LegCount[s] == 0 || legs[s] == null) return false;
+            var buf = legs[s]; int li = legIndex[s]; float d = legDist[s] + dist;
+            while (li < LegCount[s] - 1 && d >= buf[li].Len) { d -= buf[li].Len; li++; }
+            if (li >= LegCount[s]) return false;
+            point = buf[li].At(Mathf.Min(d, buf[li].Len), out _);
+            return true;
+        }
+
         /// <summary>Starts the relocation from where the creature is shown to its kernel pool (or its own place there).</summary>
         float BeginMove(int s, bool developmental, PlayTier tier, float tps)
         {
