@@ -63,7 +63,7 @@ Every agent: small commits; `AgentScripts/cell-check.ps1` after kernel changes, 
 ## 5. Checklist
 
 - [x] K1 baseline  - [x] K1 gameplay scenario  - [x] K1 laboratory runner  - [x] K1 catalogue (6 to 12 pinch points)
-- [x] K3 balance pass (headless)
+- [x] K3 balance pass (headless)  - [x] K4 follow-up decisions, best helper offered
 - [x] K2 miracles evaluated  - [x] K2 detector and accuracy  - [x] K2 decisions and meter  - [x] K2 saves keep uids, retry point  - [x] K2 three strategies
 - [x] U1 seven buttons  - [x] U1 checkpoints on screen  - [x] U1 Change View and speeds  - [x] U1 Esc menu, Sandbox, retry  - [x] U1 capture (run by U2 and U3, 9 Dec)
 - [x] U2 lit patch at conception  - [x] U2 terrain follows populations  - [x] U2 births, journeys, emergence (emergence staged by U3)  - [x] U2 organs built by labour  - [x] U2 names
@@ -180,15 +180,15 @@ Controls against 4bd5754 (old commit built from `git archive` into `out/`): adul
 
 Bots (tooling, `Cell.Run/Bots.cs`): informed now casts for the womb's air; ranks helpers by the campaign counterfactuals (below), then the laboratory class, then cost; treats infections from 81k (the laboratory's harm onset, was 95k) as needing help; lets a child with more than 5 neurons ride out hunger; casts a miracle dearer than 60 only within 6 h of critical. New tools: `--whatif` (at every never-intervene decision the world is branched and each catalogue miracle cast, 5 days, womb branches to 2 days after birth), `--whatif-into` (writes the per-pinch summary into the catalogue as `campaign_whatif`; the compiled `PinchCatalogue` classes are unchanged), `--tweak`, `--detect`, `--magnitude` (tuning only).
 
-**Three strategies** (`cell-run game --bots --seeds 1-12`, `Campaign`, to age 26, 633 s; out/cell/game/k3-final):
+**Three strategies** (K4 rerun replaces K3's table: `cell-run game --bots --seeds 1-12`, `Campaign`, to age 26, 547 s, build 934c260; out/cell/k4/bots26. K3 had Informed 11/12, Spendthrift 5/12, Never 2/12):
 
 | strategy | alive at 26 | deaths (age, cause) | decisions before 25 | miracles | power spent |
 |---|---|---|---|---|---|
 | Never | 2/12 (17 %) | womb ×2 (day 33, birth: brain), 15.4 famine (brain), 23.4-23.8 sepsis ×7 | 10,8,10,10,2,10,10,10,1,11,10,10 | 0 | 0 |
-| Informed | 11/12 (92 %) | 15.4 (weak lungs, then kidneys) | 10,10,7,10,10,10,10,12,10,10,10,10 | 2-6 (median 4) | 75-150 |
-| Spendthrift | 5/12 (42 %) | 2.4-2.6 ×4 (kidney or heart, a year after oil given in a toddler's hunger), 16.3, 18.4, 18.7 | 3,10,3,3,3,10,10,9,9,9,10,10 | 2-9 | 50-175 |
+| Informed | 10/12 (83 %) | 19.5 (seed 8: gut lining lost in the famine at 18.4, then kidneys), 23.5 (seed 9: sepsis, 40 power, Great Purge 45) | 10,10,11,10,10,10,10,12,10,10,10,10 | 3-4 | 105-135 |
+| Spendthrift | 5/12 (42 %) | 2.4 ×2, 2.6 (oil or honey in a toddler's famine, gut lost; kidney or heart), 15.6, 16.3 (water at a famine, gut lost), 18.7, 23.4 | 5,10,5,5,9,10,11,7,9,11,10,10 | 4-10 | 105-175 |
 
-Spendthrift runs low: its five survivors reach the thin air at 21 with 12-31 power and none casts Clear Mind, a whole day, so all fall to 2 neurons; at 23.5 they have 18-29. Informed abstains at 6 of 10 decisions on most seeds (4-8).
+Whole life (`--seeds 1-4 --days 1300`, out/cell/k4/oldage, 280 s): nobody reaches 130. Never dies at 15.4, 23.6, 23.8 and 47.1 (sepsis); Informed at 38.1 (sepsis), 42.3 (brain), 69.1 and 89.1 (sepsis; 19-22 decisions, 6-9 miracles, the age-80+ infections at 106k come every 10-11 years and the meter cannot pay Great Purge each time); Spendthrift at 2.4, 2.4, 2.6, 23.4.
 
 **Womb.** Every seed gets two womb decisions: the mother's air (gestation day 10-12, all 12 seeds) and her food (day 23-28, 11 of 12; seed 9 dies first when unaided). Air: unaided, 2 of 12 lose the whole brain (death at day 33 and at birth); Clear Mind, a whole day (30) is the informed choice, and no informed or spendthrift life was lost in the womb. To birth the what-if is noisy: other oxygen miracles and even Great Honey also averted those two deaths, and neuron counts at birth go both ways; over the 8 days after the stress (run E) only Clear Mind, a whole day kept neurons on every seed it changed (4 kept, 0 lost). Food: fine with no help on 11 of 11, and no miracle changes that (every candidate ineffective): a "do nothing or waste power" decision.
 
@@ -205,6 +205,18 @@ Spendthrift runs low: its five survivors reach the thin air at 21 with 12-31 pow
 Controls against 127f059 (built from `git archive` into `out/k3base`): adult S1 seeds 1-2 (3 days) day hashes, Life S08 and S09 (3 days) all output files (but the run time), a Classic game to day 44 vitals, alerts, history and report: identical. Tests: `DecisionTests.LastDecisionCommandAndPlaceNameForTheViewer` (new); no test changed. `cell-check.ps1` 159/159 plus guards.
 
 **Kernel API added for the viewer** (additive, no save change): `GameSession.LastDecisionCommand` (the `Command` the last `Decide` submitted, the object that goes into `History`; null after Do Nothing and after Load); `Decision.Place` and `Decision.PlaceOf(comp)` ("the heart", "the gut lining", "the womb", ...).
+
+### K4 (10 Dec): follow-up decisions and fair options (headless)
+
+**The toddler's oil trap** (`cell-run fork`: a campaign played to a decision, branched, miracles cast at set hours, traced). Great Rich Oil in the age-1.5 famine: each gut lining creature does one thing a tick and its oil rules come before taking amino acids from its pool, while the famine leaves no protein in the gut. No lining creature divides; they live half a day, so the lining empties 10-13 h after the oil (28 to 0) and, with no gut stem cells, never returns. The body lives on its fat for 8-14 days, then sugar fails and the kidney tubules or heart die (2.4-2.6). Rich Oil (half the dose) is carried across in about 5 h and the lining renews, unless a famine has thinned it first.
+
+**Changed.** (1) A gut lining watch (`Indicator.GutCells`; new pinch `gut_overload`, warn 14, healthy 25-37, mean of 2, urgent), raised only while fat lies in the gut (`Indicator.LumenFat` ≥ 20,000): a famine alone thins the lining to 8-16 and it renews with the next meal. Builder's Bread puts protein in the gut and the lining divides again. (2) A blood sugar watch after birth (`low_sugar`, ArtGlucose warn 4,500; healthy never below 5,211): Builder's Bread in the age-9 poor harvest empties the blood's sugar within 5-6 h, so the neurons die 7-16 h later; Great Honey or Honey rescues. (3) Low arterial air with normal outside air is `air_demand`, not `low_air` (see below). (4) Each catalogue entry names a `best_miracle` (JSON) / `Entry.Best`; `BuildDecision` swaps it in for the first helper drawn when the draw missed it (same draws, so presentations elsewhere are unchanged). Saves are CGM4 (CGM3 loads with the new watches off). Catalogue JSON and compiled entries checked equal by test.
+
+**Follow-up decisions** (forks, out/cell/k4/fork): oil detected on 9 of 9 (5 child, 4 adult at 18), 6-10 h after the oil, 2-13 h before the lining is gone; doing nothing there: 0 of 9 alive; Builder's Bread: 7 of 9 (the two others died at the first meal after the famine, below). Protein trap detected 4 of 4 at 4-5 h, 0-1 h before critical; Great Honey 4 of 4, nothing 1 of 4. In the 36 bot lives: 7 gut, 6 sugar and 11 air-demand decisions.
+
+**Age 15.4** (never seed 2, K3's informed seed 3): not thin air. At the first meal after the 4-day famine the body refills its sugar stores in a burst and arterial air falls 66k to 24k in about an hour; a brain of 6 neurons dies with it. The message was "The lungs cannot find enough air"; it is now "The creatures are using up the air faster than the lungs can bring it in." The decision comes too late (eta 0-1 h; no miracle saved more than 1 of 4). The real choice is the famine decision before it: Great Honey there, now always offered, keeps informed seed 3 alive.
+
+Controls against 52170fa (built from `git archive`): adult S1 seeds 1-2 day hashes, Life scenarios 8 and 9 (3 days) all output files, Classic game to day 44 vitals, alerts, history and report but the run time: identical. Tests added: `TheBestHelperIsAlwaysOffered`, `GutWatchAndAirMapping`; `CompiledCatalogueMatchesTheJson` also checks `best_miracle`; no existing test changed. `cell-check.ps1` 161/161 plus guards; `viewer-sync.ps1` OK.
 
 ### U1 (9 Dec): campaign controls
 
@@ -277,3 +289,10 @@ U3:
 - Natural emergence is still never seen (every mother shown); only the staged one is.
 - `V6Tests.SingleStep_WaitsForTheStepsTransitions` failed once in a full EditMode run and passed alone: timing-sensitive under load.
 - Not done: the full `viewer-check.ps1` (left to the coordinator with K4's kernel), no hand play.
+
+K4:
+- **Not every gut loss is raised.** Rich Oil or water cast when a famine has already thinned the lining ends it within the hour (spendthrift seeds 1, 10): the alarm comes at 0, too late. A long famine alone ended informed seed 8's lining at 18.4 with an empty gut: Builder's Bread at 8-10 creatures would have saved it, but the same values recover in shorter famines (an empty-gut floor at 9 was tried: 4 false alarms, no life gained), so it is not raised. A famine harms the lining; the hunger entry still calls the famine itself fine with no help.
+- **Informed is one life lower than K3's** (10/12 against 11/12): seed 8 above, and seed 9 meets the 23.5 infection with 40 power when Great Purge costs 45. The best-helper guarantee saved K3's 15.4 death.
+- **Refeeding after a long famine** (air_demand) kills brains of 6 or fewer with no useful warning (eta 0-1 h).
+- Follow-up classes rest on 4-9 forks per entry, all on the seeds they were tuned on.
+- Not run: `viewer-check.ps1` (Unity licence), the 5-day `--whatif` campaign rerun with the new entries (the 12-day `campaign_whatif` predates them).
