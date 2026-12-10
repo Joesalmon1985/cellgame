@@ -9041,7 +9041,9 @@
           }
         ]
       },
-      "best_miracle": "amino_big"
+      "best_miracle": "amino_big",
+      "raise_condition": "raised only while fat waits in the gut lumen (Indicator.LumenFat >= DetectorSettings.GutLumenFatMin, 20000): in a famine the empty lining thins to 8-16 and renews with the next meal (child famine forks, informed seeds 6 and 8, spendthrift 7: alive with nothing; a floor at 9 for an empty gut was tried and withdrawn: 4 false alarms in 12 informed lives, informed survival unchanged)",
+      "not_covered": "a long famine alone can end the lining with nothing in the lumen (informed seed 8 at age 18.4 in one K4 run: 19 -> 0 over 9 hours; Builder's Bread at 8-10 cells renewed it, at 6 too late): not raised, because the same values recover in shorter famines"
     },
     {
       "id": "low_sugar",
